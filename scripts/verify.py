@@ -1,0 +1,381 @@
+"""Run the gateway's reproducible integration, RTSP, or sustained-load checks."""
+
+import argparse
+import concurrent.futures
+import contextlib
+import hashlib
+import json
+import math
+import os
+import platform
+import socket
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+
+EXAMPLE = Path("examples/bundle.json")
+REVIEW = Path("web/index.html")
+ROUTE = [36, 40, 44, 48, 52, 56, 60]
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+def base_url(port):
+    return f"http://127.0.0.1:{port}"
+
+
+def request(base, path, record=None, status=200):
+    body = None if record is None else json.dumps(record, separators=(",", ":")).encode()
+    headers = {} if body is None else {"Content-Type": "application/json"}
+    req = urllib.request.Request(base + path, body, headers)
+    try:
+        with urllib.request.urlopen(req, timeout=4) as response:
+            result = response.read()
+            actual = response.status
+    except urllib.error.HTTPError as error:
+        result = error.read()
+        actual = error.code
+    if actual != status:
+        raise AssertionError(f"{path}: expected HTTP {status}, received {actual}: {result[:256]!r}")
+    return result
+
+
+def get(base, path):
+    return json.loads(request(base, path))
+
+
+def post(base, row, status=200):
+    return json.loads(request(base, "/v1/frames", row, status=status))
+
+
+def wait_for(predicate, seconds=20):
+    deadline = time.monotonic() + seconds
+    while time.monotonic() < deadline:
+        try:
+            result = predicate()
+            if result:
+                return result
+        except (OSError, urllib.error.URLError):
+            pass
+        time.sleep(0.1)
+    raise AssertionError(f"condition did not become true within {seconds}s")
+
+
+def write_json(path, data):
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def read_bundle():
+    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+
+
+def frame(bundle, camera, session, seq, x, *, interval=200_000, boxes=1):
+    detections = [{"xyxy": [x - 15, 25, x + 15, 55], "score": 0.9, "class_id": 1}]
+    for i in range(1, boxes):
+        left = 2 + (i % 9) * 10
+        top = 1 + (i // 9) * 3
+        detections.append({"xyxy": [left, top, left + 6, top + 2], "score": 0.91, "class_id": 1})
+    return {
+        "kind": "frame", "schema_version": 1, "camera_id": camera, "session_id": session,
+        "seq": seq, "pts_us": (seq - 1) * interval, "width": 100, "height": 100,
+        "model_sha256": bundle["model_sha256"], "detections": detections,
+    }
+
+
+def stop(process, *, crash=False):
+    if process.poll() is None:
+        process.kill() if crash else process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait()
+
+
+def spawn(stack, command, log):
+    log_path = stack.enter_context(log.open("ab", buffering=0))
+    process = subprocess.Popen(command, stdout=log_path, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+    stack.callback(stop, process)
+    return process
+
+
+def gateway(stack, executable, workspace, out, port, destination="-"):
+    process = spawn(stack, [
+        executable, "serve", workspace / "bundle.json", workspace / "events.sqlite",
+        f"127.0.0.1:{port}", destination, REVIEW,
+    ], out / "gateway.log")
+    try:
+        wait_for(lambda: get(base_url(port), "/healthz").get("status") == "ready", seconds=10)
+    except AssertionError as error:
+        tail = (out / "gateway.log").read_text(encoding="utf-8", errors="replace")[-1500:]
+        raise AssertionError(f"gateway did not start: {tail}") from error
+    return process
+
+
+def replay_check(exe, workspace, bundle):
+    records = [frame(bundle, "external", "recorded", n, x) for n, x in enumerate(ROUTE, 1)]
+    ndjson = workspace / "recorded.ndjson"
+    ndjson.write_text("".join(json.dumps(row) + "\n" for row in records), encoding="utf-8")
+    references = [{
+        "camera_id": "external", "session_id": "recorded",
+        "rule_id": 1, "direction": "left_to_right", "pts_us": 700000,
+    }]
+    truth = workspace / "truth.json"
+    write_json(truth, references)
+    bundle_path = workspace / "bundle.json"
+    candidate = workspace / "bad-candidate.json"
+    write_json(candidate, bundle | {"minimum_score": 1.0})
+    command = [exe, "replay", bundle_path, ndjson]
+    a = subprocess.check_output(command)
+    b = subprocess.check_output(command)
+    assert a == b
+    line_event, = [record for row in a.splitlines() if (record := json.loads(row))["kind"] == "line.crossed"]
+    assert int(line_event["pts_us"]) == 700000
+    assert line_event["evidence_from_seq"] == 4 and line_event["evidence_to_seq"] == 6
+    reject = subprocess.run(
+        [exe, "compare", bundle_path, candidate, ndjson, ndjson, truth], capture_output=True, check=False
+    )
+    assert reject.returncode == 3, reject.stderr
+    report = json.loads(reject.stdout)
+    assert not report["passed"] and report["baseline"]["score"]["f1"] == 1.0
+    assert len(report["changes"]["missing"]) == 1
+    return {"replay_sha256": hashlib.sha256(a).hexdigest(),
+            "regression_exit": reject.returncode, "baseline_f1": report["baseline"]["score"]["f1"]}
+
+
+def integration(stack, args, workspace):
+    bundle = read_bundle()
+    write_json(workspace / "bundle.json", bundle)
+    report = replay_check(args.exe, workspace, bundle)
+    gateway_port, receiver_port = free_port(), free_port()
+    base = base_url(gateway_port)
+    receiver = base_url(receiver_port)
+    destination = receiver + "/events"
+    proc = gateway(stack, args.exe, workspace, args.output, gateway_port, destination)
+    started = time.monotonic()
+    for seq, x in enumerate(ROUTE, 1):
+        row = frame(bundle, "external", "stream-a", seq, x)
+        assert post(base, row)["status"] == "accepted"
+    events_before = get(base, "/v1/events")
+    assert len(events_before["events"]) == 1
+    assert len(get(base, "/v1/occupancy?camera=external")["windows"]) == 1
+    assert post(base, row)["status"] == "duplicate"
+    post(base, row | {"pts_us": row["pts_us"] + 1}, status=409)
+    post(base, row | {"seq": 8, "detections": [{"xyxy": [-1, 0, 8, 9], "score": .9, "class_id": 1}]}, status=422)
+    assert b"Vision Events" in request(base, "/")
+    stop(proc, crash=True)
+    gateway(stack, args.exe, workspace, args.output, gateway_port, destination)
+    assert get(base, "/v1/events") == events_before
+    assert post(base, row)["status"] == "duplicate"
+    assert get(base, "/healthz")["outbox_pending"] in (1, "1")
+    gap = get(base, "/v1/gaps")["gaps"][0]
+    assert gap["reason"] == "gateway_restart"
+    for seq, x in enumerate([40, 44, 56, 60, 62], 1):
+        row = frame(bundle, "external", "stream-b", seq, x)
+        if seq == 3:
+            response = post(base, {
+                "kind": "gap", "schema_version": 1, "camera_id": "external",
+                "session_id": "stream-b", "reason": "test_disconnect",
+            })
+            assert response["status"] == "gap"
+        post(base, row)
+    assert len(get(base, "/v1/events")["events"]) == 1
+    post(base, frame(bundle, "external", "stream-a", 8, 63), status=409)
+    time.sleep(max(0, args.outage_seconds - (time.monotonic() - started)))
+    outage = time.monotonic() - started
+    receiver_db = workspace / "receiver.sqlite"
+    spawn(stack, [sys.executable, "examples/receiver.py", receiver_db, "--port", str(receiver_port)],
+          args.output / "receiver.log")
+    wait_for(lambda: get(receiver, "/healthz")["received"] == 1, seconds=40)
+    wait_for(lambda: int(get(base, "/healthz")["outbox_pending"]) == 0, seconds=10)
+    with sqlite3.connect(receiver_db) as conn:
+        received, = conn.execute("SELECT id FROM received").fetchone()
+    assert received == events_before["events"][0]["event_id"]
+    assert b"vision_outbox_deliveries_total 1\n" in request(base, "/metrics")
+    report.update({"receiver_outage_seconds": round(outage, 3), "committed_before_crash": 1,
+                   "received_after_restart": 1, "pending_after_recovery": 0,
+                   "conflicting_input": 409, "retired_input": 409,
+                   "false_crossings_across_gap": 0})
+    return report
+
+
+def load(stack, args, workspace):
+    bundle = read_bundle()
+    template = next(item for item in bundle["cameras"] if item["id"] == "external")
+    ids = [f"load-{i}" for i in range(4)]
+    bundle["cameras"] = [template | {"id": name} for name in ids]
+    write_json(workspace / "bundle.json", bundle)
+    port = free_port()
+    proc = gateway(stack, args.exe, workspace, args.output, port)
+    base = base_url(port)
+    started = time.monotonic()
+    frames_per_source = math.ceil(args.load_seconds * 10)
+
+    def feed(camera):
+        buckets = [0] * 1001
+        peak = 0
+        for n in range(1, frames_per_source + 1):
+            if not args.unpaced:
+                time.sleep(max(0, started + (n - 1) / 10 - time.monotonic()))
+            step = (n - 1) % 14
+            center = ROUTE[step] if step < len(ROUTE) else ROUTE[13 - step]
+            tick = time.monotonic()
+            response = post(base, frame(bundle, camera, "load", n, center, interval=100_000, boxes=args.boxes))
+            assert response["status"] == "accepted"
+            milliseconds = (time.monotonic() - tick) * 1000
+            buckets[min(1000, math.ceil(milliseconds))] += 1
+            if n % 100 == 0:
+                peak = max(peak, rss_kib(proc.pid))
+        return buckets, peak
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(feed, ids))
+    samples = [sum(values[i] for values, _ in results) for i in range(1001)]
+    total = frames_per_source * 4
+    count = 0
+    for p95, frequency in enumerate(samples):
+        count += frequency
+        if count >= total * .95:
+            break
+    metrics = request(base, "/metrics").decode()
+    assert f"vision_frames_committed_total {total}\n" in metrics
+    return {"streams": 4, "source_fps": 10, "boxes_per_frame": args.boxes,
+            "simulated_seconds": args.load_seconds, "paced": not args.unpaced,
+            "committed_frames": total, "elapsed_seconds": round(time.monotonic() - started, 3),
+            "request_to_ack_p95_ms_upper_bin": p95, "p95_histogram_cap_ms": 1000,
+            "gateway_peak_rss_kib_sampled": max(n for _, n in results),
+            "database_bytes": (workspace / "events.sqlite").stat().st_size,
+            "database_wal_bytes": (workspace / "events.sqlite-wal").stat().st_size,
+            "metrics": metrics}
+
+
+def rss_kib(pid):
+    for row in Path(f"/proc/{pid}/status").read_text().splitlines():
+        if row.startswith("VmRSS:"):
+            return int(row.split()[1])
+    return 0
+
+
+def rtsp(stack, args, workspace):
+    write_json(workspace / "bundle.json", read_bundle())
+    port, media_port = free_port(), free_port()
+    base = base_url(port)
+    gateway(stack, args.exe, workspace, args.output, port)
+    config = workspace / "mediamtx.yml"
+    config.write_text(
+        f"logLevel: warn\nrtspAddress: 127.0.0.1:{media_port}\nrtspTransports: [tcp]\n"
+        "rtmp: false\nhls: false\nwebrtc: false\nsrt: false\nmoq: false\npaths:\n  all_others:\n",
+        encoding="utf-8",
+    )
+    spawn(stack, [args.mediamtx, config], args.output / "mediamtx.log")
+
+    def can_connect():
+        with socket.create_connection(("127.0.0.1", media_port), timeout=0.5):
+            return True
+
+    wait_for(can_connect)
+
+    def source(name):
+        return f"rtsp://127.0.0.1:{media_port}/{name}"
+
+    def publisher(name):
+        return spawn(stack, [
+            args.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "warning", "-re",
+            "-stream_loop", "-1", "-i", args.data / f"{name}.webm", "-an",
+            "-vf", "scale=1280:720", "-c:v", "libx264", "-threads", "2",
+            "-preset", "ultrafast", "-tune", "zerolatency", "-g", "25",
+            "-rtsp_transport", "tcp", "-f", "rtsp", source(name),
+        ], args.output / f"{name}-publisher.log")
+
+    first = publisher("street")
+    publisher("night")
+    inference = {}
+    for name in ("street", "night"):
+        inference[name] = spawn(stack, [
+            sys.executable, "scripts/video.py", source(name), "--camera", name,
+            "--model", args.data / "ssd_mobilenet_v1_12.onnx", "--endpoint", base + "/v1/frames",
+            "--seconds", "22", "--threads", "1", "--fps", "5",
+            "--summary", args.output / f"{name}.json",
+        ], args.output / f"{name}-adapter.log")
+
+    def cameras():
+        return {src["camera_id"]: src for src in get(base, "/healthz")["sources"]}
+
+    def both_present():
+        states = cameras()
+        if all(states.get(cam, {}).get("online") and int(states[cam]["last_seq"]) >= 5 for cam in ("street", "night")):
+            return states
+        return None
+
+    before = wait_for(both_present, seconds=25)
+    stop(first, crash=True)
+    wait_for(lambda: not cameras()["street"]["online"], seconds=12)
+    during = cameras()["night"]
+    assert during["online"] and during["session_id"] == before["night"]["session_id"]
+    assert int(during["last_seq"]) > int(before["night"]["last_seq"])
+    publisher("street")
+
+    def resumed():
+        state = cameras()["street"]
+        if state["online"] and state["session_id"] != before["street"]["session_id"]:
+            return state
+        return None
+
+    wait_for(resumed, seconds=20)
+    gaps = get(base, "/v1/gaps")["gaps"]
+    assert any(gap["camera_id"] == "street" and gap["reason"] in ("stream_lost", "source_timeout") for gap in gaps)
+    stats = {}
+    for name, process in inference.items():
+        if process.wait(timeout=40) != 0:
+            raise RuntimeError(f"{name} RTSP adapter failed")
+        result = json.loads((args.output / f"{name}.json").read_text(encoding="utf-8"))
+        assert result["acknowledged_frames"] >= 30
+        assert result["decode_to_ack_p95_ms"] is not None
+        stats[name] = result
+    return {"input_resolution": "1280x720", "two_streams": True, "reconnected": True,
+            "unaffected_stream_advanced": True, "source_gap_recorded": True,
+            "streams": stats, "target_p95_ms": 1000}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--suite", choices=("integration", "load", "rtsp"), default="integration")
+    parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
+    parser.add_argument("--output", type=Path, default=Path("_build/verification"))
+    parser.add_argument("--outage-seconds", type=float, default=2)
+    parser.add_argument("--load-seconds", type=float, default=120)
+    parser.add_argument("--unpaced", action="store_true")
+    parser.add_argument("--boxes", type=int, default=24)
+    parser.add_argument("--cpu-limit", type=int, default=4)
+    parser.add_argument("--mediamtx", default="mediamtx")
+    parser.add_argument("--ffmpeg", default="ffmpeg")
+    parser.add_argument("--data", type=Path, default=Path("_build/data"))
+    args = parser.parse_args()
+    if not (args.outage_seconds >= 0 and args.load_seconds > 0 and 1 <= args.boxes <= 100 and args.cpu_limit > 0):
+        parser.error("invalid run limits")
+    affinity = sorted(os.sched_getaffinity(0))[:args.cpu_limit]
+    os.sched_setaffinity(0, affinity)
+    args.exe = args.exe.resolve()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="moon-vision-events-") as scratch:
+        with contextlib.ExitStack() as stack:
+            run = {"integration": integration, "load": load, "rtsp": rtsp}[args.suite]
+            report = run(stack, args, Path(scratch))
+    report["platform"] = f"{platform.system()} {platform.machine()}"
+    report["logical_cpus_available"] = len(affinity)
+    write_json(args.output / f"{args.suite}.json", report)
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

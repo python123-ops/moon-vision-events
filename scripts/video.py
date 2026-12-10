@@ -1,0 +1,360 @@
+"""Decode video and emit DetectionFrame v1 from a supported ONNX vehicle detector."""
+
+import argparse
+import collections
+import hashlib
+import json
+import os
+import queue
+import sys
+import threading
+import time
+import urllib.error
+import urllib.request
+import uuid
+from pathlib import Path
+
+import av
+import numpy as np
+import onnxruntime as ort
+
+
+VEHICLES = {3, 6, 8}  # COCO car, bus, truck
+OUTPUTS = ["detection_boxes", "detection_classes", "detection_scores", "num_detections"]
+
+
+class CaptureComplete(Exception):
+    """The requested live capture duration has elapsed."""
+
+
+def file_hash(path):
+    with open(path, "rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+class Detector:
+    def __init__(self, path, threads, width):
+        self.model = cpu_model(path, threads)
+        model_input, = self.model.get_inputs()
+        if model_input.type != "tensor(uint8)" or model_input.shape[-1] != 3 or not {
+            out.name for out in self.model.get_outputs()
+        }.issuperset(OUTPUTS):
+            raise ValueError("the adapter expects the pinned SSD-MobileNetV1-12 ONNX tensor contract")
+        self.input_name = model_input.name
+        self.digest = file_hash(path)
+        self.width = width
+
+    def detect(self, frame):
+        width = min(self.width, frame.width)
+        height = max(1, round(frame.height * width / frame.width))
+        rgb = frame.reformat(width=width, height=height, format="rgb24").to_ndarray()
+        boxes, classes, scores, count = self.model.run(OUTPUTS, {self.input_name: rgb[None]})
+        detections = []
+        limit = int(count[0])
+        for box, category, score in zip(boxes[0, :limit], classes[0, :limit], scores[0, :limit], strict=True):
+            if len(detections) == 128:
+                break
+            if not np.all(np.isfinite(box)) or not np.isfinite(score) or not np.isfinite(category):
+                continue
+            if int(category) not in VEHICLES or not 0.0 <= score <= 1.0:
+                continue
+            y1, x1, y2, x2 = np.clip(box, 0.0, 1.0).astype(float)
+            if x1 < x2 and y1 < y2:
+                detections.append({
+                    "xyxy": [x1 * frame.width, y1 * frame.height, x2 * frame.width, y2 * frame.height],
+                    "score": float(score),
+                    "class_id": 1,
+                })
+        return detections
+
+
+def cpu_model(path, threads):
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = threads
+    options.inter_op_num_threads = 1
+    options.log_severity_level = 3
+    return ort.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"])
+
+
+class YoloXTiny:
+    """Decode Megvii's 416-square YOLOX-Tiny ONNX export."""
+
+    def __init__(self, path, threads):
+        self.model = cpu_model(path, threads)
+        model_input, = self.model.get_inputs()
+        self.width = 416
+        if model_input.type != "tensor(float)" or model_input.shape[1:] != [3, 416, 416]:
+            raise ValueError("expected the official 416x416 YOLOX-Tiny ONNX input")
+        self.input_name = model_input.name
+        self.digest = file_hash(path)
+        cells, strides = [], []
+        for stride in (8, 16, 32):
+            side = self.width // stride
+            y, x = np.indices((side, side), dtype=np.float32)
+            cells.append(np.column_stack((x.ravel(), y.ravel())))
+            strides.append(np.full(side * side, stride, dtype=np.float32))
+        self.cells = np.concatenate(cells)
+        self.strides = np.concatenate(strides)[:, None]
+
+    def detect(self, frame):
+        scale = min(self.width / frame.width, self.width / frame.height)
+        w, h = max(1, int(frame.width * scale)), max(1, int(frame.height * scale))
+        padded = np.full((self.width, self.width, 3), 114, dtype=np.uint8)
+        padded[:h, :w] = frame.reformat(width=w, height=h, format="bgr24").to_ndarray()
+        tensor = np.ascontiguousarray(padded.transpose(2, 0, 1)[None], dtype=np.float32)
+        result, = self.model.run(None, {self.input_name: tensor})
+        if result.shape != (1, len(self.cells), 85):
+            raise ValueError("unexpected YOLOX-Tiny output dimensions")
+        rows = result[0]
+        classes = rows[:, 5:].argmax(axis=1)
+        scores = rows[:, 4] * rows[np.arange(len(rows)), classes + 5]
+        relevant = np.isin(classes, [2, 5, 7]) & (0.1 <= scores) & (scores <= 1.0)
+        keep = np.flatnonzero(relevant & np.isfinite(rows[:, :4]).all(axis=1))
+        if keep.size == 0:
+            return []
+        centers = (rows[keep, :2] + self.cells[keep]) * self.strides[keep]
+        half = np.exp(np.clip(rows[keep, 2:4], -16, 16)) * self.strides[keep] * 0.5
+        boxes = np.column_stack((centers - half, centers + half)) / scale
+        boxes[:, [0, 2]] = boxes[:, [0, 2]].clip(0, frame.width)
+        boxes[:, [1, 3]] = boxes[:, [1, 3]].clip(0, frame.height)
+        area = (boxes[:, 2] - boxes[:, 0]) * (boxes[:, 3] - boxes[:, 1])
+        confidence = scores[keep]
+        order = np.argsort(-confidence, kind="stable")[:300]
+        order = order[area[order] > 0]
+        detections = []
+        while order.size > 0 and len(detections) < 128:
+            index = order[0]
+            detections.append({"xyxy": boxes[index].tolist(), "score": float(confidence[index]), "class_id": 1})
+            rest = order[1:]
+            lo = np.maximum(boxes[index, :2], boxes[rest, :2])
+            hi = np.minimum(boxes[index, 2:], boxes[rest, 2:])
+            intersection = np.prod(np.maximum(hi - lo, 0), axis=1)
+            union = area[index] + area[rest] - intersection
+            order = rest[intersection <= 0.45 * union]
+        return detections
+
+
+def load_detector(name, path, threads, width):
+    if name == "yolox-tiny":
+        return YoloXTiny(path, threads)
+    return Detector(path, threads, width)
+
+
+def samples(source, live, fps, duration, realtime):
+    options = {"rtsp_transport": "tcp"} if live else {}
+    with av.open(source, options=options, timeout=(5.0, 3.0) if live else None) as video:
+        video.streams.video[0].codec_context.thread_count = 2
+        origin = previous = None
+        next_sample = sequence = 0
+        interval = 1_000_000 / fps
+        start = time.monotonic()
+        for frame in video.decode(video=0):
+            if frame.pts is None or frame.time_base is None:
+                raise ValueError("frame has no presentation timestamp")
+            absolute = int(frame.pts * frame.time_base * 1_000_000)
+            if previous is not None and absolute < previous:
+                raise ValueError("presentation timestamps went backwards")
+            previous = absolute
+            if origin is None:
+                origin = absolute
+            position = absolute - origin
+            if duration and position >= duration * 1_000_000:
+                if live:
+                    raise CaptureComplete
+                return
+            if position < next_sample:
+                continue
+            if realtime:
+                time.sleep(max(0.0, start + position / 1_000_000 - time.monotonic()))
+            sequence += 1
+            next_sample = (int(position / interval) + 1) * interval
+            yield sequence, position, frame, time.monotonic_ns()
+
+
+def live_samples(args):
+    """Drop the oldest queued frame under pressure while retaining source sequence numbers."""
+    incoming = queue.Queue(maxsize=2)
+    stop = threading.Event()
+
+    def read():
+        outcome = None
+        try:
+            for item in samples(args.source, True, args.fps, args.seconds, False):
+                if stop.is_set():
+                    return
+                while not stop.is_set():
+                    try:
+                        incoming.put_nowait(item)
+                        break
+                    except queue.Full:
+                        try:
+                            incoming.get_nowait()
+                        except queue.Empty:
+                            pass
+        except (OSError, ValueError, av.error.FFmpegError, CaptureComplete) as error:
+            outcome = error
+        finally:
+            while not stop.is_set():
+                try:
+                    incoming.put(outcome, timeout=0.25)
+                    break
+                except queue.Full:
+                    pass
+
+    producer = threading.Thread(target=read, daemon=True)
+    producer.start()
+    try:
+        while True:
+            item = incoming.get(timeout=15)
+            if item is None:
+                break
+            if isinstance(item, Exception):
+                raise item
+            yield item
+    finally:
+        stop.set()
+        producer.join(timeout=6)
+        if producer.is_alive():
+            raise RuntimeError("decoder failed to stop before its timeout")
+
+
+def serialize(record):
+    return json.dumps(record, separators=(",", ":"), allow_nan=False)
+
+
+def publish(endpoint, data, token):
+    headers = {"Content-Type": "application/json"}
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(endpoint, data=data.encode("utf-8"), headers=headers)
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(request, timeout=3) as response:
+                response.read(4096)
+                return True
+        except urllib.error.HTTPError as error:
+            if error.code < 500:
+                raise RuntimeError(f"gateway rejected frame: {error.code} {error.read(4096)!r}") from error
+        except (TimeoutError, OSError, urllib.error.URLError):
+            pass
+        time.sleep(0.1 * (attempt + 1))
+    return False
+
+
+def run(args, detector, record_file):
+    live = args.source.lower().startswith(("rtsp://", "rtsps://"))
+    if live and args.session_id:
+        raise ValueError("RTSP sessions receive fresh IDs after each connection")
+    fixed_session = args.session_id or (None if live else f"file-{file_hash(args.source)[:16]}")
+    latencies = collections.deque(maxlen=4096)
+    captured = acknowledged = dropped = connections = skipped_samples = 0
+    token = os.environ.get("MOON_VISION_TOKEN")
+
+    def emit(record):
+        row = serialize(record)
+        if record_file is not None:
+            record_file.write(row + "\n")
+            record_file.flush()
+        if args.endpoint:
+            return publish(args.endpoint, row, token)
+        print(row, flush=True)
+        return True
+
+    for attempt in range(1 + args.reconnects if live else 1):
+        session = fixed_session or f"live-{uuid.uuid4().hex}"
+        previous_sequence = 0
+        source_frames = live_samples(args) if live else samples(
+            args.source, False, args.fps, args.seconds, args.realtime
+        )
+        try:
+            connections += 1
+            for sequence, timestamp, frame, decoded_at in source_frames:
+                skipped_samples += sequence - previous_sequence - 1
+                previous_sequence = sequence
+                captured += 1
+                accepted = emit({
+                    "kind": "frame",
+                    "schema_version": 1,
+                    "camera_id": args.camera,
+                    "session_id": session,
+                    "seq": sequence,
+                    "pts_us": timestamp,
+                    "width": frame.width,
+                    "height": frame.height,
+                    "model_sha256": detector.digest,
+                    "detections": detector.detect(frame),
+                })
+                if accepted:
+                    acknowledged += 1
+                    latencies.append(round((time.monotonic_ns() - decoded_at) / 1e6, 3))
+                else:
+                    dropped += 1
+            if not live:
+                break
+        except CaptureComplete:
+            break
+        except (OSError, ValueError, queue.Empty, av.error.FFmpegError) as error:
+            if not live:
+                raise
+            print(f"{args.camera}: RTSP decode interrupted ({type(error).__name__})", file=sys.stderr)
+        finally:
+            source_frames.close()
+        emit({
+            "kind": "gap",
+            "schema_version": 1,
+            "camera_id": args.camera,
+            "session_id": session,
+            "reason": "stream_lost",
+        })
+        if attempt < args.reconnects:
+            time.sleep(min(2 ** attempt, 5))
+    return {
+        "camera": args.camera,
+        "model_sha256": detector.digest,
+        "fps_requested": args.fps,
+        "model_input_max_width": detector.width,
+        "cpu_threads": args.threads,
+        "connections": connections,
+        "sampled_frames": captured,
+        "acknowledged_frames": acknowledged,
+        "failed_posts": dropped,
+        "decoder_queue_drops": skipped_samples,
+        "latency_samples": len(latencies) if args.endpoint else 0,
+        "decode_to_ack_p95_ms": float(np.percentile(latencies, 95)) if args.endpoint and latencies else None,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source")
+    parser.add_argument("--model", required=True)
+    parser.add_argument("--detector", choices=("ssd", "yolox-tiny"), default="ssd")
+    parser.add_argument("--camera", required=True)
+    parser.add_argument("--session-id")
+    parser.add_argument("--endpoint", help="gateway /v1/frames endpoint")
+    parser.add_argument("--fps", type=float, default=5)
+    parser.add_argument("--width", type=int, default=640)
+    parser.add_argument("--threads", type=int, default=2)
+    parser.add_argument("--seconds", type=float, default=0)
+    parser.add_argument("--realtime", action="store_true", help="pace file samples at their media timestamps")
+    parser.add_argument("--reconnects", type=int, default=20)
+    parser.add_argument("--record", type=Path)
+    parser.add_argument("--summary", type=Path)
+    args = parser.parse_args()
+    if not (1 <= args.fps <= 60 and 64 <= args.width <= 4096 and 1 <= args.threads <= 16
+            and 0 <= args.seconds and 0 <= args.reconnects <= 1000):
+        parser.error("invalid sampling, resize, thread, duration, or retry limits")
+    detector = load_detector(args.detector, args.model, args.threads, args.width)
+    if args.record:
+        with args.record.open("w", encoding="utf-8", newline="\n") as stream:
+            result = run(args, detector, stream)
+    else:
+        result = run(args, detector, None)
+    if args.summary:
+        args.summary.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(result), file=sys.stderr)
+    return 0 if result["acknowledged_frames"] else 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

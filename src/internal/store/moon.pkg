@@ -1,0 +1,7 @@
+import {
+  "moonbit-community/sqlite3",
+  "moonbitlang/core/json",
+  "python123-ops/moon-vision-events/engine",
+}
+
+supported_targets = "native"

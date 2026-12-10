@@ -1,0 +1,69 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "python123-ops/moon-vision-events/internal/store"
+
+import {
+  "moonbit-community/sqlite3",
+  "moonbitlang/core/json",
+  "python123-ops/moon-vision-events/engine",
+}
+
+// Values
+
+// Errors
+pub(all) suberror StoreError {
+  Capacity
+  UnsupportedSchema(Int64)
+}
+
+// Types and methods
+pub(all) enum Admission {
+  Accepted
+  Duplicate
+  Conflict
+  Retired
+}
+
+pub(all) struct Counts {
+  frames : Int64
+  events : Int64
+  gaps : Int64
+  deliveries : Int64
+  delivery_failures : Int64
+  pending : Int64
+  sqlite_pages : Int64
+  sqlite_free_pages : Int64
+}
+
+pub(all) struct Delivery {
+  event_id : String
+  destination : String
+  payload : String
+  attempts : Int32
+}
+
+pub struct Store {
+  db : @sqlite3.Connection
+}
+pub fn Store::ack(Self, String) -> Unit raise
+pub fn Store::admit(Self, @engine.DetectionFrame, String) -> Admission raise
+pub fn Store::bundle(Self, String) -> @json.Json? raise
+pub fn Store::claim(Self) -> Delivery? raise
+pub fn Store::close(Self) -> Unit raise
+pub fn Store::counts(Self) -> Counts raise
+pub fn Store::events(Self, Int64, String?, Int32) -> @json.Json raise
+pub fn Store::gaps(Self, Int64, Int32) -> @json.Json raise
+pub fn Store::mark_failed(Self, String) -> Unit raise
+pub fn Store::mark_gap(Self, @engine.Gap) -> Bool raise
+pub fn Store::mark_idle(Self, Int64, String) -> Array[String] raise
+pub fn Store::occupancy(Self, String?, Int32) -> @json.Json raise
+pub fn Store::open(String) -> Self raise
+pub fn Store::pending_count(Self) -> Int64 raise
+pub fn Store::prune(Self) -> Unit raise
+pub fn Store::register_bundle(Self, @engine.Bundle) -> Unit raise
+pub fn Store::retry(Self, Delivery) -> Unit raise
+pub fn Store::save_frame(Self, @engine.DetectionFrame, String, @engine.FrameResult, String?) -> Unit raise
+pub fn Store::sources(Self) -> Array[@json.Json] raise
+
+// Type aliases
+
+// Traits

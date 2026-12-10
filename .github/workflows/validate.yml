@@ -1,0 +1,30 @@
+name: Validate
+on:
+  push:
+  pull_request:
+
+jobs:
+  native:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install MoonBit
+        run: |
+          bash scripts/install-moon.sh "$RUNNER_TEMP/moon"
+          echo "MOON_HOME=$RUNNER_TEMP/moon" >> "$GITHUB_ENV"
+          echo "$RUNNER_TEMP/moon/bin" >> "$GITHUB_PATH"
+      - name: Check, test and build
+        run: |
+          moon update
+          moon fmt --check
+          moon check --target native --deny-warn
+          moon test --target native --deny-warn
+          moon build --target native --release
+          python3 -m py_compile scripts/*.py examples/receiver.py
+      - name: Verify replay, recovery and delivery
+        run: python3 scripts/verify.py --output _build/verification
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration
+          path: _build/verification

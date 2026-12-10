@@ -1,0 +1,72 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "python123-ops/moon-vision-events/evaluation"
+
+import {
+  "moonbitlang/core/json",
+  "python123-ops/moon-vision-events/engine",
+}
+
+// Values
+pub fn evaluate(Array[ReferenceEvent], Array[ReferenceEvent], tolerance_us? : Int64) -> EventReport raise @engine.VisionError
+
+pub fn of_event(@engine.VisionEvent) -> ReferenceEvent
+
+pub fn parse_reference(String) -> Array[ReferenceEvent] raise
+
+pub fn regression(Score, Score, maximum_loss? : Double) -> Bool
+
+// Errors
+
+// Types and methods
+#derive(@json.ToJson)
+pub(all) struct EventReport {
+  score : Score
+  scenes : Array[SceneScore]
+  matched : Array[Match]
+  missing : Array[ReferenceEvent]
+  added : Array[ReferenceEvent]
+}
+pub fn EventReport::to_json(Self) -> @json.Json
+
+#derive(@json.ToJson)
+pub(all) struct Match {
+  reference : ReferenceEvent
+  candidate : ReferenceEvent
+  offset_us : Int64
+}
+pub fn Match::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct ReferenceEvent {
+  camera_id : String
+  session_id : String
+  rule_id : Int32
+  direction : String
+  pts_us : Int64
+}
+pub fn ReferenceEvent::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ReferenceEvent::to_json(Self) -> @json.Json
+
+#derive(@json.ToJson)
+pub(all) struct SceneScore {
+  camera_id : String
+  session_id : String
+  metrics : Score
+}
+pub fn SceneScore::to_json(Self) -> @json.Json
+
+#derive(@json.ToJson)
+pub(all) struct Score {
+  tp : Int32
+  fp : Int32
+  fn_count : Int32
+  precision : Double
+  recall : Double
+  f1 : Double
+  count_wape : Double?
+}
+pub fn Score::to_json(Self) -> @json.Json
+
+// Type aliases
+
+// Traits

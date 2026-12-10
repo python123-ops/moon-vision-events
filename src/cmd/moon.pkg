@@ -1,0 +1,19 @@
+import {
+  "moonbitlang/async",
+  "moonbitlang/async/fs",
+  "moonbitlang/async/http",
+  "moonbitlang/async/io",
+  "moonbitlang/async/socket",
+  "moonbitlang/async/stdio",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/core/env",
+  "moonbitlang/core/string",
+  "python123-ops/moondeteval",
+  "python123-ops/moon-vision-events/engine",
+  "python123-ops/moon-vision-events/evaluation",
+  "python123-ops/moon-vision-events/internal/store",
+}
+
+pkgtype(kind: "executable")
+
+supported_targets = "native"

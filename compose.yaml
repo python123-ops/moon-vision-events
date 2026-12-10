@@ -1,0 +1,41 @@
+x-image: &image
+  build:
+    context: .
+    args:
+      PYTHON_IMAGE: ${PYTHON_IMAGE:-public.ecr.aws/docker/library/python:3.12-slim-bookworm}
+  image: moon-vision-events:local
+
+services:
+  gateway:
+    <<: *image
+    command:
+      - serve
+      - examples/bundle.json
+      - /state/events.sqlite
+      - 0.0.0.0:8787
+      - http://receiver:8788/events
+      - web/index.html
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8787}:8787"]
+    volumes: ["gateway-state:/state"]
+    depends_on: [receiver]
+    restart: unless-stopped
+
+  receiver:
+    <<: *image
+    entrypoint: ["python", "examples/receiver.py"]
+    command: ["/state/received.sqlite", "--host", "0.0.0.0"]
+    volumes: ["receiver-state:/state"]
+
+  demo:
+    <<: *image
+    profiles: [demo]
+    entrypoint: ["python", "scripts/demo.py"]
+    command: ["--gateway", "http://gateway:8787", "--data", "/fixtures", "--output", "/reports"]
+    depends_on: [gateway]
+    volumes: ["${VISION_FIXTURES:-fixtures}:/fixtures", "reports:/reports"]
+
+volumes:
+  gateway-state: {}
+  receiver-state: {}
+  fixtures: {}
+  reports: {}

@@ -1,0 +1,149 @@
+# Moon Vision Events
+
+固定机位视觉事件网关。将 RTSP、录像或已有检测框转为车辆越线和区域占用数据。事件可以按录像时间复核，通过 Webhook 投递，并用于评估检测模型或规则的改动。
+
+MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
+
+`v0.1.0` 是参赛预览版。网关已通过断流重连、进程崩溃恢复和 Webhook 补发测试。当前预训练模型在公开标注集上的越线精度低于部署门槛。
+
+## 运行演示
+
+在 Linux x86-64 上使用 Docker Compose。命令启动网关和示例接收端，运行有开放许可的街道录像，再发送一组外部检测框。
+
+~~~sh
+docker compose run --build --rm demo
+~~~
+
+打开 [本地复核页](http://127.0.0.1:8787/)。选择机位和事件，加载同一会话的录像即可跳到确认帧。页面在浏览器本地读取所选文件。查看完用 docker compose down 停止服务。
+
+如果容器所在网络无法访问素材地址，可以在宿主机预取素材，随后让容器直接使用校验过的文件。
+
+~~~sh
+python3 scripts/fetch-demo.py
+VISION_FIXTURES=./_build/data docker compose run --build --rm demo
+~~~
+
+已有本地录像时，直接指定文件路径和机位。用 RTSP 地址替换文件路径，适配器会在失联后重连并生成新会话。
+
+~~~sh
+python scripts/fetch-demo.py --night
+python scripts/video.py _build/data/street.webm \
+  --model _build/data/ssd_mobilenet_v1_12.onnx --camera street \
+  --endpoint http://127.0.0.1:8787/v1/frames \
+  --record _build/street.ndjson --summary _build/street-adapter.json
+~~~
+
+## 原生构建和回放
+
+需要 Git、curl、GCC、OpenSSL 开发文件和 Python 3.12。项目用 MoonBit 0.10.20+65efd5b93 构建。安装脚本将工具链装入指定目录。
+
+~~~sh
+bash scripts/install-moon.sh "$PWD/_build/toolchain"
+export MOON_HOME="$PWD/_build/toolchain"
+export PATH="$MOON_HOME/bin:$PATH"
+moon update
+moon fmt --check
+moon test --target native --deny-warn
+moon build --target native --release
+
+exe=_build/native/release/build/cmd/cmd.exe
+"$exe" replay examples/bundle.json examples/detections.ndjson
+python -m pip install -r requirements.txt
+~~~
+
+样例检测流含七帧，可复现一次越线。replay 输出 NDJSON，包括确认事件、连续观测的占用时段贡献和缺测记录。serve 用 SQLite 聚合时段贡献，一条记录对应一个机位、会话、连续段、规则版本、区域和时间窗口。
+
+~~~sh
+python examples/receiver.py _build/received.sqlite
+~~~
+
+在另一个终端启动网关。
+
+~~~sh
+_build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
+  _build/events.sqlite 127.0.0.1:8787 http://127.0.0.1:8788/events web/index.html
+~~~
+
+## 接入约定
+
+| 操作 | 接口 |
+| --- | --- |
+| 发送一帧或报告断流 | POST /v1/frames，Content-Type 为 application/json，正文上限 32 KiB |
+| 按机位查询越线 | GET /v1/events?after=0&limit=100&camera=street，使用 next_cursor 翻页 |
+| 查询缺测、占用 | GET /v1/gaps、GET /v1/occupancy |
+| 查看流水线版本 | GET /v1/bundle?BUNDLE_ID |
+| 查看源状态、积压和指标 | GET /healthz、GET /metrics |
+
+- 按 [检测框样例](examples/detections.ndjson) 发送一行 JSON。xyxy 为原图连续像素坐标。seq 在同一会话内从正整数递增。pts_us 为媒体时间，单位微秒。每帧最多 128 框。微秒值可输入安全整数或十进制字符串。响应中的 64 位整数字段使用十进制字符串。
+- 源断开时可提交 kind 为 gap 的 v1 消息，提供 camera_id、session_id 和 reason。分辨率变化、PTS 倒退、帧序列缺口和进程重启都会截断连续段。每路指定一个生产者。重发最近已提交帧会返回 duplicate，内容冲突或来自已退役会话的帧返回 409。
+- 越线方向相对于从 start 指向 end 的线定义。轨迹底边中心必须在连续观察中穿过有限线段，满足稳定帧数后才确认事件。pts_us 是插值的穿越时间，confirmed_pts_us 对应证据框。bundle_id 绑定规则和模型哈希，以历史版本解释当时输出。
+- 事件、待投递记录和输入水位在同一个 SQLite 事务提交。Webhook 收到 2xx 后出队。接收端应先按 event_id 持久化去重，再响应 2xx。网关默认保留七天的已投递事件和观测统计，待投递事件保留到确认。待投递队列上限为一万条，数据库上限为 131072 页。部署时将 SQLite 放在本地持久卷。
+- 默认监听本机回环地址。服务放在共享网络时，通过可信反向代理管理访问，并为生产者设置 MOON_VISION_TOKEN。该可选令牌校验帧写入，查询接口由部署边界控制。
+
+示例接收端可替换成任意支持同一 Webhook 协议的程序。源服务也可以将第三方推理元数据转换为 DetectionFrame v1，通过同一个接口投递。
+
+## 版本验收
+
+使用同一片源，冻结机位、会话、帧号和视频时间。如果只改规则，重复传入同一份检测流。替换模型时，分别对同一片源推理并传入对应的版本配置。
+
+~~~sh
+"$exe" compare baseline.json candidate.json baseline.ndjson candidate.ndjson truth.json
+"$exe" bbox coco-annotations.json coco-predictions.json
+~~~
+
+truth.json 是过线事件数组。每条包含 camera_id、session_id、rule_id、direction 和 pts_us。比较按机位、会话、规则、方向和 ±0.5 秒做一对一匹配。候选版本要求 F1 至少 0.90，计数加权绝对误差至多 0.10，整体及各片段的相关指标退化至多 0.02。退出码为 3 时仍会输出漏计、误计和匹配偏差。确认通过并保存原配置后，再用新配置重启网关。回滚时加载前一份通过的配置。bbox 命令调用 MoonDetEval 评估检测框，便于定位错误来自检测还是事件规则。
+
+~~~sh
+python3 scripts/verify.py --output _build/verification
+python3 scripts/verify.py --outage-seconds 600 --output _build/outage
+python3 scripts/verify.py --suite load --load-seconds 28800 --output _build/soak
+python scripts/verify.py --suite rtsp --mediamtx mediamtx --ffmpeg ffmpeg \
+  --data _build/data --output _build/rtsp
+~~~
+
+RTSP 核验使用 MediaMTX 和带 libx264 的 FFmpeg，将公开录像以 720p 发布为两路本地流，验证一路失联时另一路继续推进。长稳脚本支持实际按四路各 10 fps 发帧。按计划的八小时压力测试将提交 115.2 万帧。
+
+配好 GRAM-RTM 开发包和单独下载的 Urban1 图像归档后，可以运行独立标注评测。只提供开发包时，脚本使用作者附带的检测结果。图像分支使用同一个 SSD-MobileNetV1-12 适配器。标注 XML 以零起始编号，检测和图像以一起始编号。参考穿越时间来自人工标注轨迹按 25 fps 名义时基计算。
+
+~~~sh
+python scripts/gram.py --labels _build/data/gram-labels.zip \
+  --images _build/data/urban1.zip --model _build/data/ssd_mobilenet_v1_12.onnx \
+  --exe "$exe" --output _build/urban1
+~~~
+
+评估第二个预训练模型时，下载 [YOLOX-Tiny ONNX 权重](https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx)，核对 SHA-256 为 `427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7`。评测脚本自动写入独立配置。直播切换时，向适配器传入 `--detector yolox-tiny`，并用对应模型哈希更新网关配置。
+
+~~~sh
+python scripts/gram.py --labels _build/data/gram-labels.zip \
+  --images _build/data/urban1.zip --model _build/data/yolox_tiny.onnx --detector yolox-tiny \
+  --exe "$exe" --output _build/urban1-yolox
+python scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
+  --exe "$exe" --output _build/urban1-oracle
+~~~
+
+## 实测
+
+Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导出 144 个参考越线事件。两种预训练模型和人工框对照均使用同样的跟踪器、规则和时间容差。
+
+| 输入 | AP50 | 越线 F1 | 计数 WAPE | 漏计 | 误计 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| SSD-MobileNetV1-12 | 0.207 | 0.076 | 0.910 | 138 | 7 |
+| YOLOX-Tiny | 0.386 | 0.337 | 0.597 | 110 | 24 |
+| 人工标注框 | 1.000 | 0.703 | 0.458 | 66 | 0 |
+
+按同一段录像比较 SSD 和 YOLOX 时，候选版本通过相对回归比较，因达不到绝对准确率门槛而退出 3。人工框仍漏计 66 个事件，跟踪和事件确认需要继续检验。
+
+- 两路 720p RTSP 每路请求 5 fps，解码到提交确认的 P95 为 49.8 ms 和 39.3 ms。一路失联时，另一路继续推进。恢复的流以新会话入库。
+- 四路检测流以各 10 fps 持续运行 180 秒，提交 7,200 帧，HTTP 请求到提交确认的 P95 不超过 16 ms。八小时长稳实测待完成。
+- Webhook 接收端离线 600 秒，期间强制终止网关。网关重启后补发同一个事件 ID，接收端仅保存一条记录，积压归零。
+- 夜间录像已验证解码、推理、事件生成和 RTSP 接入。夜间计数精度还需要独立的参考标注。
+
+[完整验证结果及复现命令](verification.json)
+
+## 来源
+
+- 复用 [MBMOT 0.3.1](https://github.com/python123-ops/mbmot/releases/tag/v0.3.1) 的跟踪和空间状态以及 [MoonDetEval 0.2.2](https://github.com/python123-ops/moondeteval/releases/tag/v0.2.2) 的检测指标。新增功能为多路接入、带证据的有限线段事件、投递事务和业务事件级验收。
+- 演示素材为 Wikimedia Commons 的 Street traffic.webm 和 Cars driving at night.webm。原作者在素材页列为 YouTube Editor，许可 CC BY 3.0。演示按原始时间采样，RTSP 核验对素材做了缩放和转码。 [白天录像](https://commons.wikimedia.org/wiki/File:Street_traffic.webm) · [夜间录像](https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm)
+- 预训练模型来自 ONNX Model Zoo，页面标注 Apache-2.0。学术评测用 Universidad de Alcalá 发布的 GRAM-RTM，作者要求仅用于测试。数据通过来源地址下载。 [模型卡](https://huggingface.co/onnxmodelzoo/ssd_mobilenet_v1_12) · [GRAM-RTM](https://gram.web.uah.es/data/datasets/rtm/index.html)
+
+项目以 Apache-2.0 发布。

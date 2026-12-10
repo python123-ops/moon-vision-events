@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "moonbitlang/x/crypto",
+  "python123-ops/mbmot",
+  "python123-ops/mbmot/analytics",
+}

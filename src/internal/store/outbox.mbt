@@ -1,0 +1,90 @@
+///|
+pub(all) struct Delivery {
+  event_id : String
+  destination : String
+  payload : String
+  attempts : Int32
+}
+
+///|
+pub fn Store::pending_count(self : Store) -> Int64 raise {
+  self.scalar("SELECT count(*) FROM outbox")
+}
+
+///|
+pub fn Store::claim(self : Store) -> Delivery? raise {
+  let stmt = self.statement(
+    (
+      #|SELECT o.event_id, o.destination, e.payload, o.attempts FROM outbox o
+      #|JOIN events e ON e.id=o.event_id WHERE o.next_s<=unixepoch()
+      #|ORDER BY o.next_s,e.cursor LIMIT 1
+    ),
+    [],
+  )
+  defer stmt.finalize()
+  if stmt.step() {
+    let attempts : Int64 = stmt.column(index=3)
+    Some({
+      event_id: stmt.column(index=0),
+      destination: stmt.column(index=1),
+      payload: stmt.column(index=2),
+      attempts: attempts.to_int(),
+    })
+  } else {
+    None
+  }
+}
+
+///|
+pub fn Store::ack(self : Store, event_id : String) -> Unit raise {
+  self.transaction(() => {
+    self.exec("DELETE FROM outbox WHERE event_id=?", args=[Text(event_id)])
+    if self.db.changes() == 1L {
+      self.increase("deliveries")
+    }
+  })
+}
+
+///|
+pub fn Store::retry(self : Store, delivery : Delivery) -> Unit raise {
+  let delay = (1 << delivery.attempts.min(6)).min(30).to_int64()
+  self.transaction(() => {
+    self.exec(
+      "UPDATE outbox SET attempts=min(attempts+1,31), next_s=unixepoch()+? WHERE event_id=?",
+      args=[Integer(delay), Text(delivery.event_id)],
+    )
+    if self.db.changes() == 1L {
+      self.increase("delivery_failures")
+    }
+  })
+}
+
+///|
+pub(all) struct Counts {
+  frames : Int64
+  events : Int64
+  gaps : Int64
+  deliveries : Int64
+  delivery_failures : Int64
+  pending : Int64
+  sqlite_pages : Int64
+  sqlite_free_pages : Int64
+}
+
+///|
+pub fn Store::counts(self : Store) -> Counts raise {
+  {
+    frames: self.scalar("SELECT value FROM counters WHERE name='frames'"),
+    events: self.scalar("SELECT count(*) FROM events"),
+    gaps: self.scalar("SELECT count(*) FROM gaps"),
+    deliveries: self.scalar(
+      "SELECT value FROM counters WHERE name='deliveries'",
+    ),
+    delivery_failures: self.scalar(
+      "SELECT value FROM counters WHERE name='delivery_failures'",
+    ),
+    pending: self.pending_count(),
+    sqlite_pages: self.scalar("PRAGMA page_count"),
+    sqlite_free_pages: self.scalar("PRAGMA freelist_count"),
+  }
+}

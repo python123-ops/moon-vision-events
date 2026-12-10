@@ -1,0 +1,261 @@
+{
+  "schema_version": 1,
+  "release": "v0.1.0",
+  "recorded_on": "2026-12-10",
+  "toolchain": {
+    "moonbit": "0.10.20+65efd5b93",
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4,
+    "pyav": "15.1.0",
+    "onnxruntime": "1.22.1",
+    "mediamtx": "1.22.1"
+  },
+  "native": {
+    "commands": [
+      "moon fmt --check",
+      "moon check --target native --deny-warn",
+      "moon test --target native --deny-warn",
+      "moon build --target native --release"
+    ],
+    "moonbit_tests_passed": 4
+  },
+  "integration": {
+    "replay_sha256": "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+    "regression_exit": 3,
+    "baseline_f1": 1,
+    "receiver_outage_seconds": 2.0,
+    "committed_before_crash": 1,
+    "received_after_restart": 1,
+    "pending_after_recovery": 0,
+    "conflicting_input": 409,
+    "retired_input": 409,
+    "false_crossings_across_gap": 0,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4
+  },
+  "outage": {
+    "replay_sha256": "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+    "regression_exit": 3,
+    "baseline_f1": 1,
+    "receiver_outage_seconds": 600.0,
+    "committed_before_crash": 1,
+    "received_after_restart": 1,
+    "pending_after_recovery": 0,
+    "conflicting_input": 409,
+    "retired_input": 409,
+    "false_crossings_across_gap": 0,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4
+  },
+  "four_detection_streams": {
+    "streams": 4,
+    "source_fps": 10,
+    "boxes_per_frame": 24,
+    "simulated_seconds": 180.0,
+    "paced": true,
+    "committed_frames": 7200,
+    "elapsed_seconds": 179.918,
+    "request_to_ack_p95_ms_upper_bin": 16,
+    "p95_histogram_cap_ms": 1000,
+    "gateway_peak_rss_kib_sampled": 5996,
+    "database_bytes": 897024,
+    "database_wal_bytes": 1104192,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4,
+    "rejected_requests": 0
+  },
+  "two_rtsp_streams": {
+    "input_resolution": "1280x720",
+    "two_streams": true,
+    "reconnected": true,
+    "unaffected_stream_advanced": true,
+    "source_gap_recorded": true,
+    "streams": {
+      "street": {
+        "camera": "street",
+        "model_sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058",
+        "fps_requested": 5.0,
+        "model_input_max_width": 640,
+        "cpu_threads": 1,
+        "connections": 3,
+        "sampled_frames": 112,
+        "acknowledged_frames": 112,
+        "failed_posts": 0,
+        "decoder_queue_drops": 4,
+        "latency_samples": 112,
+        "decode_to_ack_p95_ms": 49.811849999999964
+      },
+      "night": {
+        "camera": "night",
+        "model_sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058",
+        "fps_requested": 5.0,
+        "model_input_max_width": 640,
+        "cpu_threads": 1,
+        "connections": 1,
+        "sampled_frames": 108,
+        "acknowledged_frames": 108,
+        "failed_posts": 0,
+        "decoder_queue_drops": 2,
+        "latency_samples": 108,
+        "decode_to_ack_p95_ms": 39.31005
+      }
+    },
+    "target_p95_ms": 1000,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4
+  },
+  "compose": {
+    "committed_video_frames": 100,
+    "failed_posts": 0,
+    "external_crossings": 1,
+    "webhook_receipts_for_external_event": 1,
+    "all_webhook_receipts": 3,
+    "review_page_http_200_and_matches_source": true,
+    "fixture_delivery": "Checksum-verified files mounted from the host. A fresh container download timed out during TLS in this environment."
+  },
+  "open_clip_replays": {
+    "sample_fps": 5,
+    "count_type": "Gateway outputs. No independent crossing labels for these clips.",
+    "clips": {
+      "street": {
+        "sampled_frames": 175,
+        "detections": 1539,
+        "line_events": 2,
+        "video_reference": "https://commons.wikimedia.org/wiki/File:Street_traffic.webm"
+      },
+      "night": {
+        "sampled_frames": 800,
+        "detections": 5399,
+        "line_events": 4,
+        "video_reference": "https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm"
+      }
+    }
+  },
+  "urban1": {
+    "dataset": "GRAM-RTM 2013.4, Urban1",
+    "dataset_home": "https://gram.web.uah.es/data/datasets/rtm/index.html",
+    "labels_url": "https://gram.web.uah.es/data/datasets/rtm/GRAM-RTMv4.zip",
+    "labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "urban1_image_zip_sha256": "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50",
+    "nominal_source_fps": 25,
+    "sample_stride": 5,
+    "sampled_frames": 4687,
+    "reference_crossings": 144,
+    "reference_method": "Interpolate the bottom centers of manually tracked boxes through the designated finite segment, using the nominal 25 fps time base.",
+    "line_start_normalized": [
+      0.03,
+      0.63
+    ],
+    "line_end_normalized": [
+      0.8,
+      0.63
+    ],
+    "event_match_tolerance_us": 500000,
+    "inputs": {
+      "ssd": {
+        "input": {
+          "name": "SSD-MobileNetV1-12",
+          "sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058"
+        },
+        "events": {
+          "tp": 6,
+          "fp": 7,
+          "fn_count": 138,
+          "precision": 0.46153846153846156,
+          "recall": 0.041666666666666664,
+          "f1": 0.07643312101910828,
+          "count_wape": 0.9097222222222222
+        },
+        "box_ap": 0.10410277906560565,
+        "box_ap50": 0.20676628582840106,
+        "occupancy_window_mae": 0.5044444444444445,
+        "occupancy_coverage_fraction": 1.0
+      },
+      "yolox_tiny": {
+        "input": {
+          "name": "YOLOX-Tiny",
+          "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
+        },
+        "events": {
+          "tp": 34,
+          "fp": 24,
+          "fn_count": 110,
+          "precision": 0.5862068965517241,
+          "recall": 0.2361111111111111,
+          "f1": 0.33663366336633666,
+          "count_wape": 0.5972222222222222
+        },
+        "box_ap": 0.22226512213588742,
+        "box_ap50": 0.38598900743075276,
+        "occupancy_window_mae": 0.713645390070922,
+        "occupancy_coverage_fraction": 1.0
+      },
+      "manual_boxes": {
+        "input": {
+          "name": "Urban1 manual boxes (oracle)",
+          "sha256": "78981670d849fa5ca25e3430cb669c02312b6c3439f037489f50e9fe25bdc160"
+        },
+        "events": {
+          "tp": 78,
+          "fp": 0,
+          "fn_count": 66,
+          "precision": 1,
+          "recall": 0.5416666666666666,
+          "f1": 0.7027027027027027,
+          "count_wape": 0.4583333333333333
+        },
+        "box_ap": 1,
+        "box_ap50": 1,
+        "occupancy_window_mae": 0.03363356973995272,
+        "occupancy_coverage_fraction": 1.0
+      },
+      "supplied_boxes": {
+        "input": {
+          "name": "Urban1 detection_results.txt supplied with GRAM-RTM 2013.4",
+          "sha256": "c27bf94fd001ca88040e3ebaf910b476d61bb5770e664fabb35241bf0586947d"
+        },
+        "events": {
+          "tp": 0,
+          "fp": 0,
+          "fn_count": 144,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0,
+          "count_wape": 1
+        },
+        "box_ap": 0.2426301087063098,
+        "box_ap50": 0.4546677406576457,
+        "occupancy_window_mae": 0.20929078014184396,
+        "occupancy_coverage_fraction": 1.0
+      }
+    },
+    "ssd_to_yolox_gate": {
+      "input_timeline_fingerprint": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "minimum_f1": 0.9,
+      "maximum_count_wape": 0.1,
+      "maximum_relative_regression": 0.02,
+      "overall_regression": false,
+      "absolute_limits_met": false,
+      "exit_status": 3
+    }
+  },
+  "acceptance_remaining": {
+    "eight_hour_paced_soak": "Not measured. The paced test covered 180 seconds.",
+    "night_crossing_accuracy": "No independently annotated night crossings were evaluated.",
+    "production_accuracy": "None of the evaluated pipelines met both absolute event thresholds on Urban1.",
+    "field_acceptance": "Open-source video only. No site-specific deployment data was used."
+  },
+  "reproduction_commands": {
+    "integration": "python3 scripts/verify.py --output _build/verification",
+    "outage": "python3 scripts/verify.py --outage-seconds 600 --output _build/outage",
+    "paced_detection_load": "python3 scripts/verify.py --suite load --load-seconds 180 --output _build/load",
+    "rtsp": "python scripts/verify.py --suite rtsp --mediamtx mediamtx --ffmpeg ffmpeg --data _build/data --output _build/rtsp",
+    "compose_with_cached_fixtures": "VISION_FIXTURES=./_build/data docker compose run --build --rm demo",
+    "urban1_binary": "exe=_build/native/release/build/cmd/cmd.exe",
+    "urban1_ssd": "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/ssd_mobilenet_v1_12.onnx --exe \"$exe\" --output _build/urban1",
+    "urban1_yolox": "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_tiny.onnx --detector yolox-tiny --exe \"$exe\" --output _build/urban1-yolox",
+    "urban1_manual_boxes": "python scripts/gram.py --labels _build/data/gram-labels.zip --oracle --exe \"$exe\" --output _build/urban1-oracle",
+    "urban1_supplied_boxes": "python scripts/gram.py --labels _build/data/gram-labels.zip --exe \"$exe\" --output _build/urban1-supplied",
+    "compare_ssd_to_yolox": "\"$exe\" compare _build/urban1/bundle.json _build/urban1-yolox/bundle.json _build/urban1/detections.ndjson _build/urban1-yolox/detections.ndjson _build/urban1/truth.json"
+  }
+}

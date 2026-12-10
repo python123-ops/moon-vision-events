@@ -1,0 +1,175 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "python123-ops/moon-vision-events/engine"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn decode_int64_fields(@json.Json, ArrayView[String]) -> @json.Json raise VisionError
+
+pub fn identifier(String) -> Bool
+
+pub fn parse_bundle(String) -> Bundle raise
+
+pub fn parse_input(String) -> Input raise
+
+pub fn sha256_text(String) -> String
+
+// Errors
+pub(all) suberror VisionError {
+  Invalid(String)
+}
+
+// Types and methods
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Bundle {
+  schema_version : Int32
+  model_sha256 : String
+  minimum_score : Double
+  stable_frames : Int32
+  max_gap_us : Int64
+  window_us : Int64
+  cameras : Array[Camera]
+}
+pub fn Bundle::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Bundle::id(Self) -> String
+pub fn Bundle::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Camera {
+  id : String
+  lines : Array[LineRule]
+  regions : Array[RegionRule]
+}
+pub fn Camera::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Camera::to_json(Self) -> @json.Json
+
+type CameraState
+
+#derive(@json.ToJson)
+pub(all) struct CoverageGap {
+  camera_id : String
+  session_id : String
+  reason : String
+  after_seq : Int32
+  after_pts_us : Int64
+}
+pub fn CoverageGap::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Detection {
+  xyxy : Array[Double]
+  score : Double
+  class_id : Int32
+}
+pub fn Detection::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Detection::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct DetectionFrame {
+  schema_version : Int32
+  camera_id : String
+  session_id : String
+  seq : Int32
+  pts_us : Int64
+  width : Int32
+  height : Int32
+  model_sha256 : String
+  detections : Array[Detection]
+}
+pub fn DetectionFrame::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DetectionFrame::to_json(Self) -> @json.Json
+pub fn DetectionFrame::validate(Self) -> Unit raise VisionError
+
+pub struct Engine {
+  bundle : Bundle
+  bundle_id : String
+  cameras : Map[String, CameraState]
+}
+pub fn Engine::apply(Self, DetectionFrame) -> FrameResult raise
+pub fn Engine::interrupt(Self, Gap) -> CoverageGap? raise VisionError
+pub fn Engine::new(Bundle) -> Self raise
+pub fn Engine::reset_camera(Self, String) -> Unit raise VisionError
+
+pub(all) struct FrameResult {
+  events : Array[VisionEvent]
+  occupancy : Array[Occupancy]
+  gap : CoverageGap?
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct Gap {
+  schema_version : Int32
+  camera_id : String
+  session_id : String
+  reason : String
+}
+pub fn Gap::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Gap::to_json(Self) -> @json.Json
+
+pub(all) enum Input {
+  Frame(DetectionFrame)
+  Discontinuity(Gap)
+}
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct LineRule {
+  id : Int32
+  start : Array[Double]
+  end : Array[Double]
+}
+pub fn LineRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LineRule::to_json(Self) -> @json.Json
+
+#derive(@json.ToJson)
+pub(all) struct Occupancy {
+  bundle_id : String
+  camera_id : String
+  session_id : String
+  segment_first_seq : Int32
+  region_id : Int32
+  window_start_us : Int64
+  window_us : Int64
+  observed_us : Int64
+  occupied_us : Int64
+  vehicle_us : Int64
+  peak : Int32
+}
+pub fn Occupancy::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct RegionRule {
+  id : Int32
+  vertices : Array[Array[Double]]
+}
+pub fn RegionRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RegionRule::to_json(Self) -> @json.Json
+
+#derive(@json.FromJson, @json.ToJson)
+pub(all) struct VisionEvent {
+  schema_version : Int32
+  event_id : String
+  bundle_id : String
+  model_sha256 : String
+  camera_id : String
+  session_id : String
+  segment_first_seq : Int32
+  kind : String
+  rule_id : Int32
+  direction : String
+  pts_us : Int64
+  confirmed_pts_us : Int64
+  track_id : Int32
+  evidence_from_seq : Int32
+  evidence_to_seq : Int32
+  frame_width : Int32
+  frame_height : Int32
+  xyxy : Array[Double]
+}
+pub fn VisionEvent::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VisionEvent::to_json(Self) -> @json.Json
+
+// Type aliases
+
+// Traits

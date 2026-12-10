@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Vision Events · 事件复核</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font: 15px/1.55 Inter, "Noto Sans SC", system-ui, sans-serif;
+      color: #ebf2f1;
+      background: #101718;
+      --muted: #a0b3b0;
+      --edge: #2d403e;
+      --accent: #75e0b2;
+      --panel: #182222;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header, main { max-width: 1320px; margin: 0 auto; padding-inline: clamp(18px, 4vw, 52px); }
+    header { display: flex; gap: 20px; justify-content: space-between; align-items: center;
+      padding-block: 28px 22px; border-bottom: 1px solid var(--edge); }
+    h1, h2, p { margin: 0; }
+    h1 { font-size: clamp(25px, 3vw, 34px); letter-spacing: -.04em; line-height: 1.15; }
+    h2 { font-size: 16px; }
+    .status { color: var(--muted); display: flex; align-items: center; gap: 9px; text-align: right; }
+    .dot { width: 8px; height: 8px; flex: 0 0 8px; border-radius: 50%; background: #f3b06d; }
+    .dot[data-ready="true"] { background: var(--accent); }
+    main { padding-block: 24px 42px; }
+    .summary { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--edge);
+      margin-bottom: 26px; border-radius: 12px; background: var(--panel); }
+    .summary div { padding: 15px 17px; min-width: 0; }
+    .summary div + div { border-left: 1px solid var(--edge); }
+    .summary dt, thead, .muted, .meta dt { color: var(--muted); font-size: 13px; }
+    .summary dd { margin: 4px 0 0; font-size: 24px; font-variant-numeric: tabular-nums; }
+    .cols { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+    .panel { background: var(--panel); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; }
+    .bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap;
+      gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--edge); }
+    .tools { display: flex; flex-wrap: wrap; gap: 7px; }
+    button, select, .pick { border: 1px solid #3d5550; border-radius: 7px; color: inherit; background: #1e2d2b;
+      font: inherit; padding: 6px 11px; cursor: pointer; }
+    button:hover, .pick:hover, select:hover { border-color: var(--accent); }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible, select:focus-visible, .pick:focus-within, summary:focus-visible {
+      outline: 2px solid var(--accent); outline-offset: 2px;
+    }
+    .pick { display: inline-flex; flex: 0 0 auto; }
+    .pick input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+    .table { overflow: auto; max-height: 480px; }
+    table { width: 100%; border-collapse: collapse; white-space: nowrap; }
+    td, th { padding: 10px 12px; text-align: left; border-bottom: 1px solid #273735; }
+    th { font-weight: 600; }
+    .row { display: inline-block; color: var(--accent); background: transparent; border: 0; padding: 3px 5px; }
+    tr[aria-selected="true"] td { background: #233b34; }
+    .frame { display: grid; position: relative; aspect-ratio: 16 / 9; background: #0b1213; place-items: center; }
+    .frame video { min-width: 0; min-height: 0; width: 100%; height: 100%; object-fit: contain; }
+    .frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+    .frame p { position: absolute; padding: 16px; text-align: center; color: var(--muted); pointer-events: none; }
+    .body { padding: 12px 16px; }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin: 10px 0; }
+    .meta dd { margin: 1px 0 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .empty { padding: 24px 16px; color: var(--muted); }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; padding: 12px 16px; }
+    .hot { color: var(--accent); }
+    @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+    @media (max-width: 420px) { .summary div { padding: 10px 9px; } .summary dd { font-size: 19px; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div><h1>Vision Events</h1><p class="muted">固定机位事件复核</p></div>
+    <div class="status" role="status"><span class="dot" id="dot"></span><span id="status">连接网关</span></div>
+  </header>
+  <main>
+    <dl class="summary">
+      <div><dt>在线机位</dt><dd id="online">–</dd></div>
+      <div><dt>待投递</dt><dd id="pending">–</dd></div>
+      <div><dt>本页越线</dt><dd id="count">–</dd></div>
+    </dl>
+    <div class="cols">
+      <section class="panel" aria-labelledby="events-title">
+        <div class="bar">
+          <h2 id="events-title">越线事件</h2>
+          <div class="tools">
+            <select id="camera" aria-label="筛选机位"><option value="">所有机位</option></select>
+            <button id="prev" disabled>上一页</button>
+            <button id="next" disabled>下一页</button>
+            <button id="export" disabled>导出 JSON</button>
+          </div>
+        </div>
+        <div class="table">
+          <table aria-label="越线事件">
+            <thead><tr><th>媒体时间</th><th>机位</th><th>规则</th><th>方向</th></tr></thead>
+            <tbody id="events"></tbody>
+          </table>
+          <p class="empty" id="empty">等待事件</p>
+        </div>
+      </section>
+      <section class="panel" aria-labelledby="evidence-title">
+        <div class="bar">
+          <h2 id="evidence-title">画面证据</h2>
+          <label class="pick">选择同一会话的录像<input id="file" type="file" accept="video/*"></label>
+        </div>
+        <div class="frame">
+          <video id="video" controls preload="metadata" playsinline></video>
+          <canvas id="overlay" aria-hidden="true"></canvas>
+          <p id="prompt">选择事件，加载对应录像</p>
+        </div>
+        <div class="body">
+          <p id="evidence" class="muted" aria-live="polite">选择左侧事件查看会话和帧范围</p>
+          <dl class="meta" id="metadata"></dl>
+        </div>
+      </section>
+    </div>
+    <details class="panel">
+      <summary>区域占用与数据覆盖</summary>
+      <div class="table">
+        <table aria-label="区域占用">
+          <thead><tr><th>机位</th><th>区域</th><th>媒体时间窗口</th><th>占用</th><th>覆盖率</th></tr></thead>
+          <tbody id="regions"></tbody>
+        </table>
+        <p class="empty" id="no-regions">等待连续观测</p>
+      </div>
+    </details>
+  </main>
+  <script>
+    const byId = (id) => document.getElementById(id);
+    const select = byId("camera");
+    const video = byId("video");
+    const overlay = byId("overlay");
+    const pageSize = 100;
+    let after = "0";
+    let nextCursor = "0";
+    const cursors = [];
+    let rows = [];
+    let chosen = null;
+    let clip = null;
+    let busy = false;
+    const cameras = new Set();
+    const clock = (microseconds) => {
+      const seconds = Number(microseconds) / 1e6;
+      return String(Math.floor(seconds / 60)).padStart(2, "0") + ":" +
+        (seconds % 60).toFixed(3).padStart(6, "0");
+    };
+    const percentage = (value) => new Intl.NumberFormat("zh-CN", {
+      style: "percent", maximumFractionDigits: 1
+    }).format(value);
+    const cell = (row, value) => { row.insertCell().textContent = value; };
+
+    function drawEvidence() {
+      const w = overlay.clientWidth, h = overlay.clientHeight;
+      const density = devicePixelRatio || 1;
+      overlay.width = w * density;
+      overlay.height = h * density;
+      if (!chosen || !video.videoWidth || !video.paused ||
+          Math.abs(video.currentTime - Number(chosen.confirmed_pts_us) / 1e6) > 0.12) return;
+      const scale = Math.min(w / video.videoWidth, h / video.videoHeight);
+      const mediaWidth = video.videoWidth * scale;
+      const mediaHeight = video.videoHeight * scale;
+      const [x1, y1, x2, y2] = chosen.xyxy;
+      const context = overlay.getContext("2d");
+      context.scale(density, density);
+      context.strokeStyle = "#75e0b2";
+      context.lineWidth = 2;
+      context.strokeRect((w - mediaWidth) / 2 + x1 / chosen.frame_width * mediaWidth,
+        (h - mediaHeight) / 2 + y1 / chosen.frame_height * mediaHeight,
+        (x2 - x1) / chosen.frame_width * mediaWidth, (y2 - y1) / chosen.frame_height * mediaHeight);
+    }
+
+    function seek() {
+      if (!chosen || !video.videoWidth) return;
+      const position = Number(chosen.confirmed_pts_us) / 1e6;
+      if (position > video.duration) {
+        byId("evidence").textContent = "事件时间超出当前录像范围";
+        return;
+      }
+      video.pause();
+      video.currentTime = position;
+      byId("evidence").textContent = "已定位确认帧 " + clock(chosen.confirmed_pts_us);
+      drawEvidence();
+    }
+
+    function review(event) {
+      chosen = event;
+      byId("evidence").textContent = "已选中事件 " + clock(event.pts_us);
+      const details = [
+        ["会话", event.session_id], ["证据帧", event.evidence_from_seq + "–" + event.evidence_to_seq],
+        ["规则版本", event.bundle_id], ["事件 ID", event.event_id]
+      ];
+      byId("metadata").replaceChildren();
+      for (const [name, value] of details) {
+        const pair = document.createElement("div");
+        const title = document.createElement("dt");
+        const description = document.createElement("dd");
+        title.textContent = name;
+        description.textContent = value;
+        pair.append(title, description);
+        byId("metadata").append(pair);
+      }
+      markSelected();
+      seek();
+    }
+
+    function markSelected() {
+      for (const row of byId("events").rows) {
+        row.setAttribute("aria-selected", String(row.dataset.id === chosen?.event_id));
+      }
+    }
+
+    function events(records) {
+      if (records.length === rows.length && records.at(-1)?.event_id === rows.at(-1)?.event_id &&
+          records[0]?.event_id === rows[0]?.event_id) return;
+      rows = records;
+      byId("events").replaceChildren();
+      for (const event of records) {
+        const row = byId("events").insertRow();
+        row.dataset.id = event.event_id;
+        const open = document.createElement("button");
+        open.className = "row";
+        open.textContent = clock(event.pts_us);
+        open.addEventListener("click", () => review(event));
+        row.insertCell().append(open);
+        cell(row, event.camera_id);
+        cell(row, event.rule_id);
+        cell(row, event.direction === "left_to_right" ? "左至右" : "右至左");
+      }
+      byId("empty").hidden = records.length > 0;
+      byId("export").disabled = records.length === 0;
+      markSelected();
+    }
+
+    async function json(path) {
+      const response = await fetch(path, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      return response.json();
+    }
+
+    async function refresh() {
+      if (busy) return;
+      busy = true;
+      const camera = select.value;
+      const cursor = after;
+      const scope = camera ? "&camera=" + encodeURIComponent(camera) : "";
+      try {
+        const [health, page, occupancy] = await Promise.all([
+          json("/healthz"),
+          json("/v1/events?limit=" + pageSize + "&after=" + cursor + scope),
+          json("/v1/occupancy?limit=30" + scope)
+        ]);
+        if (camera !== select.value || cursor !== after) return;
+        byId("dot").dataset.ready = "true";
+        byId("status").textContent = "网关已连接";
+        byId("online").textContent = health.sources.filter((source) => source.online).length;
+        byId("pending").textContent = health.outbox_pending;
+        byId("count").textContent = page.events.length;
+        for (const source of health.sources) {
+          if (!cameras.has(source.camera_id)) {
+            select.add(new Option(source.camera_id, source.camera_id));
+            cameras.add(source.camera_id);
+          }
+        }
+        nextCursor = String(page.next_cursor);
+        byId("prev").disabled = cursors.length === 0;
+        byId("next").disabled = page.events.length < pageSize;
+        events(page.events);
+        byId("regions").replaceChildren();
+        byId("no-regions").hidden = occupancy.windows.length > 0;
+        for (const region of occupancy.windows) {
+          const row = byId("regions").insertRow();
+          cell(row, region.camera_id);
+          cell(row, region.region_id);
+          cell(row, clock(region.window_start_us));
+          cell(row, percentage(region.occupancy_fraction));
+          cell(row, percentage(region.coverage_fraction));
+        }
+      } catch {
+        byId("dot").dataset.ready = "false";
+        byId("status").textContent = "网关暂不可达";
+      } finally {
+        busy = false;
+      }
+    }
+
+    select.addEventListener("change", () => { cursors.length = 0; after = "0"; void refresh(); });
+    byId("prev").addEventListener("click", () => { if (!busy) { after = cursors.pop() ?? "0"; void refresh(); } });
+    byId("next").addEventListener("click", () => { if (!busy) { cursors.push(after); after = nextCursor; void refresh(); } });
+    byId("file").addEventListener("change", (event) => {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (clip) URL.revokeObjectURL(clip);
+      clip = URL.createObjectURL(file);
+      video.src = clip;
+      byId("prompt").hidden = true;
+    });
+    byId("export").addEventListener("click", () => {
+      const file = URL.createObjectURL(new Blob([JSON.stringify(rows, null, 2)], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = file;
+      link.download = "vision-events.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(file), 30000);
+    });
+    video.addEventListener("loadedmetadata", seek);
+    for (const event of ["seeked", "play", "pause"]) video.addEventListener(event, drawEvidence);
+    new ResizeObserver(drawEvidence).observe(overlay);
+    void refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

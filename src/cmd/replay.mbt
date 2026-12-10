@@ -1,0 +1,201 @@
+///|
+priv struct LineReader {
+  input : &@io.Reader
+  mut chunk : Bytes
+  mut offset : Int32
+}
+
+///|
+fn LineReader::new(input : &@io.Reader) -> LineReader {
+  { input, chunk: b"", offset: 0, }
+}
+
+///|
+async fn LineReader::next(self : LineReader) -> String? {
+  let row : Array[Byte] = []
+  for ;; {
+    if self.offset == self.chunk.length() {
+      match self.input.read_some(max_len=16_384) {
+        None =>
+          return if row.is_empty() {
+            None
+          } else {
+            Some(@utf8.decode(Bytes::from_array(row)[:]))
+          }
+        Some(chunk) => {
+          self.chunk = chunk
+          self.offset = 0
+        }
+      }
+    }
+    let value = self.chunk[self.offset]
+    self.offset += 1
+    if value == b'\n' {
+      return Some(@utf8.decode(Bytes::from_array(row)[:]))
+    }
+    guard row.length() < 32_768 else {
+      raise @engine.Invalid("NDJSON line exceeds 32768 bytes")
+    }
+    row.push(value)
+  }
+}
+
+///|
+priv struct ReplaySummary {
+  fingerprint : String
+  frames : Int32
+  gap_count : Int32
+  events : Array[@evaluation.ReferenceEvent]
+}
+
+///|
+async fn replay_reader(
+  runtime : @engine.Engine,
+  input : &@io.Reader,
+  emit : Bool,
+) -> ReplaySummary {
+  let lines = LineReader::new(input)
+  let mut fingerprint = ""
+  let mut rows = 0
+  let mut frames = 0
+  let mut gaps = 0
+  let events = []
+  while lines.next() is Some(line) {
+    rows += 1
+    if line.trim().is_empty() {
+      continue
+    }
+    try {
+      match @engine.parse_input(line) {
+        Frame(frame) => {
+          let result = runtime.apply(frame)
+          frames += 1
+          if emit {
+            for event in result.events {
+              write_line(ToJson::to_json(event))
+            }
+            for occupancy in result.occupancy {
+              write_line({ "kind": "occupancy", "data": occupancy })
+            }
+          } else {
+            fingerprint = @engine.sha256_text(
+              "\{fingerprint}/frame/\{frame.camera_id}/\{frame.session_id}/\{frame.seq}/\{frame.pts_us}/\{frame.width}/\{frame.height}",
+            )
+            for event in result.events {
+              guard events.length() < 50_000 else {
+                raise @engine.Invalid("comparison exceeds 50000 events")
+              }
+              events.push(@evaluation.of_event(event))
+            }
+          }
+          if result.gap is Some(gap) {
+            gaps += 1
+            if emit {
+              write_line({ "kind": "gap", "data": gap })
+            }
+          }
+        }
+        Discontinuity(gap) => {
+          if !emit {
+            fingerprint = @engine.sha256_text(
+              "\{fingerprint}/gap/\{gap.camera_id}/\{gap.session_id}/\{gap.reason}",
+            )
+          }
+          if runtime.interrupt(gap) is Some(record) {
+            gaps += 1
+            if emit {
+              write_line({ "kind": "gap", "data": record })
+            }
+          }
+        }
+      }
+    } catch {
+      error => {
+        if @async.is_cancellation_error(error) {
+          raise error
+        }
+        raise @engine.Invalid("NDJSON line \{rows}: \{error}")
+      }
+    }
+  }
+  guard frames > 0 else { raise @engine.Invalid("no frames in input") }
+  { fingerprint, frames, gap_count: gaps, events, }
+}
+
+///|
+async fn replay(
+  bundle : @engine.Bundle,
+  path : String,
+  emit : Bool,
+) -> ReplaySummary {
+  let runtime = @engine.Engine::new(bundle)
+  if path == "-" {
+    replay_reader(runtime, @stdio.stdin, emit)
+  } else {
+    let file = @fs.open(path, mode=ReadOnly)
+    defer file.close()
+    replay_reader(runtime, file, emit)
+  }
+}
+
+///|
+async fn compare(
+  base_bundle : @engine.Bundle,
+  next_bundle : @engine.Bundle,
+  base_path : String,
+  next_path : String,
+  truth_path : String,
+) -> Int32 {
+  let truth = @evaluation.parse_reference(read_text(truth_path, 8_388_608L))
+  let base = replay(base_bundle, base_path, false)
+  let candidate = replay(next_bundle, next_path, false)
+  guard base.fingerprint == candidate.fingerprint else {
+    raise @engine.Invalid(
+      "baseline and candidate must cover the same source frames and gaps",
+    )
+  }
+  let before = @evaluation.evaluate(truth, base.events)
+  let after = @evaluation.evaluate(truth, candidate.events)
+  let changes = @evaluation.evaluate(base.events, candidate.events)
+  let baseline_by_scene = Map([])
+  for scene in before.scenes {
+    baseline_by_scene[(scene.camera_id, scene.session_id)] = scene.metrics
+  }
+  let failures = []
+  for scene in after.scenes {
+    if baseline_by_scene.get((scene.camera_id, scene.session_id)) is Some(old) &&
+      @evaluation.regression(old, scene.metrics) {
+      failures.push("\{scene.camera_id}/\{scene.session_id}")
+    }
+  }
+  let total_regression = @evaluation.regression(before.score, after.score)
+  let limits_met = after.score.f1 >= 0.90 &&
+    after.score.count_wape is Some(wape) &&
+    wape <= 0.10
+  let passed = limits_met && !total_regression && failures.is_empty()
+  write_line({
+    "schema_version": 1,
+    "data_fingerprint": base.fingerprint,
+    "frames": base.frames,
+    "baseline_bundle_id": base_bundle.id(),
+    "candidate_bundle_id": next_bundle.id(),
+    "baseline_gap_count": base.gap_count,
+    "candidate_gap_count": candidate.gap_count,
+    "event_tolerance_us": 500_000,
+    "minimum_f1": 0.90,
+    "maximum_count_wape": 0.10,
+    "absolute_limits_met": limits_met,
+    "max_metric_regression": 0.02,
+    "passed": passed,
+    "overall_regression": total_regression,
+    "regressed_scenes": failures,
+    "baseline": before,
+    "candidate": after,
+    "changes": changes,
+  })
+  if passed {
+    0
+  } else {
+    3
+  }
+}

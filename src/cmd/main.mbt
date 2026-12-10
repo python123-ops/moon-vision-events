@@ -1,0 +1,110 @@
+///|
+async fn read_text(path : String, maximum : Int64) -> String {
+  let input = @fs.open(path, mode=ReadOnly)
+  defer input.close()
+  let length = input.size()
+  guard length >= 0L && length <= maximum else {
+    raise @engine.Invalid("file exceeds configured length limit")
+  }
+  @utf8.decode(input.read_exactly(length.to_int())[:])
+}
+
+///|
+async fn load_bundle(path : String) -> @engine.Bundle {
+  @engine.parse_bundle(read_text(path, 524_288L))
+}
+
+///|
+async fn write_line(value : Json) -> Unit {
+  @stdio.stdout.write(value.stringify() + "\n")
+}
+
+///|
+fn optional_argument(args : ArrayView[String], index : Int32) -> String? {
+  match args.get(index) {
+    Some("-") | None => None
+    Some(value) => Some(value)
+  }
+}
+
+///|
+async fn run(args : ArrayView[String]) -> Int32 {
+  match args {
+    ["serve", bundle_path, db, .. rest] if rest.length() <= 3 => {
+      let listen = optional_argument(rest, 0).unwrap_or("127.0.0.1:8787")
+      let webhook = optional_argument(rest, 1)
+      if webhook is Some(url) &&
+        !url.has_prefix("http://") &&
+        !url.has_prefix("https://") {
+        raise @engine.Invalid("webhook must use HTTP or HTTPS")
+      }
+      if webhook is Some(url) {
+        ignore(webhook_target(url))
+      }
+      let page = match optional_argument(rest, 2) {
+        Some(path) => Some(read_text(path, 262_144L))
+        None => None
+      }
+      serve(load_bundle(bundle_path), db, listen, webhook, page)
+      0
+    }
+    ["replay", bundle, source] => {
+      ignore(replay(load_bundle(bundle), source, true))
+      0
+    }
+    ["compare", baseline, candidate, baseline_frames, candidate_frames, truth] if baseline_frames !=
+      "-" &&
+      candidate_frames != "-" =>
+      compare(
+        load_bundle(baseline),
+        load_bundle(candidate),
+        baseline_frames,
+        candidate_frames,
+        truth,
+      )
+    ["bbox", annotations, detections] => {
+      let dataset = @moondeteval.parse_coco_dataset(
+        read_text(annotations, 134_217_728L),
+      )
+      let output = @moondeteval.parse_coco_detections(
+        read_text(detections, 134_217_728L),
+      )
+      let report = @moondeteval.evaluate(dataset, output)
+      write_line(report.to_json())
+      0
+    }
+    ["--version"] => {
+      @stdio.stdout.write("moon-vision-events 0.1.0\n")
+      0
+    }
+    _ => {
+      let usage =
+        #|moon-vision-events 0.1.0
+        #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
+        #|  replay BUNDLE DETECTIONS_OR_DASH
+        #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
+        #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
+        #|
+      @stdio.stderr.write(usage)
+      if args is ["--help"] {
+        0
+      } else {
+        2
+      }
+    }
+  }
+}
+
+///|
+async fn main {
+  let args = @env.args()
+  let status = run(args[1:]) catch {
+    error => {
+      @stdio.stderr.write("moon-vision-events: \{error}\n")
+      2
+    }
+  }
+  if status != 0 {
+    @env.exit(status)
+  }
+}

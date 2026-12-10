@@ -1,0 +1,7 @@
+.git
+.github
+.mooncakes
+.venv
+_build
+demo-data
+**/__pycache__
