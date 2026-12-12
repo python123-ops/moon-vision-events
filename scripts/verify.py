@@ -75,8 +75,8 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def read_bundle():
-    return json.loads(EXAMPLE.read_text(encoding="utf-8"))
+def read_bundle(schema_version):
+    return json.loads(EXAMPLE.read_text(encoding="utf-8")) | {"schema_version": schema_version}
 
 
 def frame(bundle, camera, session, seq, x, *, interval=200_000, boxes=1):
@@ -149,12 +149,16 @@ def replay_check(exe, workspace, bundle):
     report = json.loads(reject.stdout)
     assert not report["passed"] and report["baseline"]["score"]["f1"] == 1.0
     assert len(report["changes"]["missing"]) == 1
-    return {"replay_sha256": hashlib.sha256(a).hexdigest(),
+    digest = hashlib.sha256(a).hexdigest()
+    if bundle["schema_version"] == 1:
+        # This digest was recorded for the same replay in v0.1.0.
+        assert digest == "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412"
+    return {"replay_sha256": digest,
             "regression_exit": reject.returncode, "baseline_f1": report["baseline"]["score"]["f1"]}
 
 
 def integration(stack, args, workspace):
-    bundle = read_bundle()
+    bundle = read_bundle(args.bundle_schema)
     write_json(workspace / "bundle.json", bundle)
     report = replay_check(args.exe, workspace, bundle)
     gateway_port, receiver_port = free_port(), free_port()
@@ -209,8 +213,41 @@ def integration(stack, args, workspace):
     return report
 
 
+def bundle_switch(stack, args, workspace):
+    port = free_port()
+    base = base_url(port)
+    bundle_path = workspace / "bundle.json"
+    bundle_ids = []
+    expected_events = []
+    for schema in (1, 2):
+        bundle = read_bundle(schema)
+        write_json(bundle_path, bundle)
+        proc = gateway(stack, args.exe, workspace, args.output, port)
+        bundle_id = get(base, "/healthz")["bundle_id"]
+        bundle_ids.append(bundle_id)
+        assert get(base, "/v1/events")["events"] == expected_events
+        for seq, x in enumerate(ROUTE, 1):
+            row = frame(bundle, "external", f"bundle-v{schema}", seq, x)
+            assert post(base, row)["status"] == "accepted"
+        events = get(base, "/v1/events")["events"]
+        assert events[:-1] == expected_events and len(events) == len(expected_events) + 1
+        assert events[-1]["bundle_id"] == bundle_id
+        expected_events = events
+        stop(proc)
+
+    assert bundle_ids[0] != bundle_ids[1]
+    write_json(bundle_path, read_bundle(1))
+    gateway(stack, args.exe, workspace, args.output, port)
+    assert get(base, "/healthz")["bundle_id"] == bundle_ids[0]
+    assert get(base, "/v1/events")["events"] == expected_events
+    for schema, bundle_id in enumerate(bundle_ids, 1):
+        assert get(base, f"/v1/bundle?{bundle_id}")["schema_version"] == schema
+    return {"schema_sequence": [1, 2, 1], "archived_bundles": len(bundle_ids),
+            "retained_events": len(expected_events), "event_ids_preserved": True}
+
+
 def load(stack, args, workspace):
-    bundle = read_bundle()
+    bundle = read_bundle(args.bundle_schema)
     template = next(item for item in bundle["cameras"] if item["id"] == "external")
     ids = [f"load-{i}" for i in range(4)]
     bundle["cameras"] = [template | {"id": name} for name in ids]
@@ -267,7 +304,7 @@ def rss_kib(pid):
 
 
 def rtsp(stack, args, workspace):
-    write_json(workspace / "bundle.json", read_bundle())
+    write_json(workspace / "bundle.json", read_bundle(args.bundle_schema))
     port, media_port = free_port(), free_port()
     base = base_url(port)
     gateway(stack, args.exe, workspace, args.output, port)
@@ -319,10 +356,15 @@ def rtsp(stack, args, workspace):
 
     before = wait_for(both_present, seconds=25)
     stop(first, crash=True)
-    wait_for(lambda: not cameras()["street"]["online"], seconds=12)
-    during = cameras()["night"]
-    assert during["online"] and during["session_id"] == before["night"]["session_id"]
-    assert int(during["last_seq"]) > int(before["night"]["last_seq"])
+
+    def unaffected_advanced():
+        states = cameras()
+        night = states["night"]
+        return (not states["street"]["online"] and night["online"] and
+                night["session_id"] == before["night"]["session_id"] and
+                int(night["last_seq"]) > int(before["night"]["last_seq"]))
+
+    wait_for(unaffected_advanced, seconds=12)
     publisher("street")
 
     def resumed():
@@ -335,21 +377,25 @@ def rtsp(stack, args, workspace):
     gaps = get(base, "/v1/gaps")["gaps"]
     assert any(gap["camera_id"] == "street" and gap["reason"] in ("stream_lost", "source_timeout") for gap in gaps)
     stats = {}
+    target_p95_ms = 1000
     for name, process in inference.items():
         if process.wait(timeout=40) != 0:
             raise RuntimeError(f"{name} RTSP adapter failed")
         result = json.loads((args.output / f"{name}.json").read_text(encoding="utf-8"))
         assert result["acknowledged_frames"] >= 30
-        assert result["decode_to_ack_p95_ms"] is not None
+        latency = result["decode_to_ack_p95_ms"]
+        assert latency is not None and latency <= target_p95_ms
         stats[name] = result
     return {"input_resolution": "1280x720", "two_streams": True, "reconnected": True,
             "unaffected_stream_advanced": True, "source_gap_recorded": True,
-            "streams": stats, "target_p95_ms": 1000}
+            "streams": stats, "target_p95_ms": target_p95_ms}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--suite", choices=("integration", "load", "rtsp"), default="integration")
+    suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
+    parser.add_argument("--suite", choices=suites, default="integration")
+    parser.add_argument("--bundle-schema", type=int, choices=(1, 2), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
@@ -369,9 +415,10 @@ def main():
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="moon-vision-events-") as scratch:
         with contextlib.ExitStack() as stack:
-            run = {"integration": integration, "load": load, "rtsp": rtsp}[args.suite]
-            report = run(stack, args, Path(scratch))
+            report = suites[args.suite](stack, args, Path(scratch))
     report["platform"] = f"{platform.system()} {platform.machine()}"
+    if args.suite != "bundle-switch":
+        report["bundle_schema"] = args.bundle_schema
     report["logical_cpus_available"] = len(affinity)
     write_json(args.output / f"{args.suite}.json", report)
     print(json.dumps(report, indent=2))

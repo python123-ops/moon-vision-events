@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-12",
+  "baseline_commit": "af85c65d95c1225f25327c44922e2e5a83db7f98",
+  "candidate_bundle_schema": 2,
+  "dataset": {
+    "dataset": "GRAM-RTM 2013.4, Urban1",
+    "dataset_home": "https://gram.web.uah.es/data/datasets/rtm/index.html",
+    "labels_url": "https://gram.web.uah.es/data/datasets/rtm/GRAM-RTMv4.zip",
+    "labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "urban1_image_zip_sha256": "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50",
+    "nominal_source_fps": 25,
+    "reference_crossings": 144,
+    "reference_method": "Interpolate the bottom centers of manually tracked boxes through the designated finite segment, using the nominal 25 fps time base.",
+    "line_start_normalized": [
+      0.03,
+      0.63
+    ],
+    "line_end_normalized": [
+      0.8,
+      0.63
+    ],
+    "event_match_tolerance_us": 500000
+  },
+  "deployment_thresholds": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1
+  },
+  "frozen_5_fps_inputs": {
+    "ssd": {
+      "input": {
+        "name": "SSD-MobileNetV1-12",
+        "sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058"
+      },
+      "frames": 4687,
+      "data_fingerprint": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "baseline_bundle_id": "85f41d82a728a1cb563899a63d5f7a9a36e6ef4af98483505707485e0c0db691",
+      "candidate_bundle_id": "ea27bd0018e1d46467b72de865f7198400255e3d4596809f4fdb592327f5b5ae",
+      "baseline_gap_count": 0,
+      "candidate_gap_count": 0,
+      "schema_1": {
+        "tp": 6,
+        "fp": 7,
+        "fn_count": 138,
+        "precision": 0.46153846153846156,
+        "recall": 0.041666666666666664,
+        "f1": 0.07643312101910828,
+        "count_wape": 0.9097222222222222
+      },
+      "schema_2": {
+        "tp": 10,
+        "fp": 17,
+        "fn_count": 134,
+        "precision": 0.37037037037037035,
+        "recall": 0.06944444444444445,
+        "f1": 0.11695906432748537,
+        "count_wape": 0.8125
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "compare_exit": 3
+    },
+    "yolox_tiny": {
+      "input": {
+        "name": "YOLOX-Tiny",
+        "sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
+      },
+      "frames": 4687,
+      "data_fingerprint": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "baseline_bundle_id": "515f92d1c84975b4ad84067937cbbd742837a2312ce54c04db746e404c11cfb2",
+      "candidate_bundle_id": "dc52b0996971f5456c9821e1dcdd5988c0cfd64e98f8cf1339583d1de83c42b5",
+      "baseline_gap_count": 0,
+      "candidate_gap_count": 0,
+      "schema_1": {
+        "tp": 34,
+        "fp": 24,
+        "fn_count": 110,
+        "precision": 0.5862068965517241,
+        "recall": 0.2361111111111111,
+        "f1": 0.33663366336633666,
+        "count_wape": 0.5972222222222222
+      },
+      "schema_2": {
+        "tp": 78,
+        "fp": 56,
+        "fn_count": 66,
+        "precision": 0.582089552238806,
+        "recall": 0.5416666666666666,
+        "f1": 0.5611510791366906,
+        "count_wape": 0.1388888888888889
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "compare_exit": 3
+    },
+    "manual_boxes": {
+      "input": {
+        "name": "Urban1 manual boxes (oracle)",
+        "sha256": "78981670d849fa5ca25e3430cb669c02312b6c3439f037489f50e9fe25bdc160"
+      },
+      "frames": 4687,
+      "data_fingerprint": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "baseline_bundle_id": "f02f833b65ff78fb57d6d013a0aee95761fdc5708f9e5dccab32c4aa35bf6a91",
+      "candidate_bundle_id": "31a68e6fcdd4e14011469b2a4e48e1440dff617163947b4461d700a99e5403e4",
+      "baseline_gap_count": 0,
+      "candidate_gap_count": 0,
+      "schema_1": {
+        "tp": 78,
+        "fp": 0,
+        "fn_count": 66,
+        "precision": 1,
+        "recall": 0.5416666666666666,
+        "f1": 0.7027027027027027,
+        "count_wape": 0.4583333333333333
+      },
+      "schema_2": {
+        "tp": 88,
+        "fp": 0,
+        "fn_count": 56,
+        "precision": 1,
+        "recall": 0.6111111111111112,
+        "f1": 0.7586206896551724,
+        "count_wape": 0.3888888888888889
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "compare_exit": 3
+    },
+    "supplied_boxes": {
+      "input": {
+        "name": "Urban1 detection_results.txt supplied with GRAM-RTM 2013.4",
+        "sha256": "c27bf94fd001ca88040e3ebaf910b476d61bb5770e664fabb35241bf0586947d"
+      },
+      "frames": 4687,
+      "data_fingerprint": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "baseline_bundle_id": "56777985a524547fc20b8c8a429d9b8586811e792715c21c0f5f6e8f33d15b0d",
+      "candidate_bundle_id": "d859f0b516e567a2ef8dd0430606fed33a4a99ff6a617b9719559f44b58bb6d4",
+      "baseline_gap_count": 0,
+      "candidate_gap_count": 0,
+      "schema_1": {
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 144,
+        "precision": 0,
+        "recall": 0,
+        "f1": 0,
+        "count_wape": 1
+      },
+      "schema_2": {
+        "tp": 1,
+        "fp": 0,
+        "fn_count": 143,
+        "precision": 1,
+        "recall": 0.006944444444444444,
+        "f1": 0.013793103448275862,
+        "count_wape": 0.9930555555555556
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "compare_exit": 3
+    }
+  },
+  "manual_boxes_at_25_fps": {
+    "input": {
+      "name": "Urban1 manual boxes (oracle)",
+      "sha256": "c3e0342340e2116f3b07feb11c021adbd5b8585929966fd40507671e89355308"
+    },
+    "frames": 23435,
+    "data_fingerprint": "ae4e6d2fdb257a95349a2eba370ebe34c1fddb4db719e01f53e009f04ebc7117",
+    "baseline_bundle_id": "3fe0387bf360a7cd27fd975934477a15d16180be4c165410488027a6d8d1d040",
+    "candidate_bundle_id": "581de721c24062bced67199d76f7a438595fda7a848f897e273efa60a9ff9580",
+    "baseline_gap_count": 1,
+    "candidate_gap_count": 1,
+    "schema_1": {
+      "tp": 144,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "schema_2": {
+      "tp": 144,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "absolute_limits_met": true,
+    "overall_regression": false,
+    "compare_exit": 0
+  },
+  "native": {
+    "moonbit": "0.10.20+65efd5b93",
+    "unit_tests_passed": 9,
+    "public_moonbit_interfaces_changed": false,
+    "released_v1_example_replay_is_byte_exact": true
+  },
+  "integration": {
+    "bundle_schema_1": {
+      "replay_sha256": "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+      "regression_exit": 3,
+      "baseline_f1": 1,
+      "receiver_outage_seconds": 2.032,
+      "committed_before_crash": 1,
+      "received_after_restart": 1,
+      "pending_after_recovery": 0,
+      "conflicting_input": 409,
+      "retired_input": 409,
+      "false_crossings_across_gap": 0,
+      "platform": "Linux x86_64",
+      "bundle_schema": 1,
+      "logical_cpus_available": 4
+    },
+    "bundle_schema_2": {
+      "replay_sha256": "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
+      "regression_exit": 3,
+      "baseline_f1": 1,
+      "receiver_outage_seconds": 2.017,
+      "committed_before_crash": 1,
+      "received_after_restart": 1,
+      "pending_after_recovery": 0,
+      "conflicting_input": 409,
+      "retired_input": 409,
+      "false_crossings_across_gap": 0,
+      "platform": "Linux x86_64",
+      "bundle_schema": 2,
+      "logical_cpus_available": 4
+    },
+    "bundle_switch_and_rollback": {
+      "schema_sequence": [
+        1,
+        2,
+        1
+      ],
+      "archived_bundles": 2,
+      "retained_events": 2,
+      "event_ids_preserved": true,
+      "platform": "Linux x86_64",
+      "logical_cpus_available": 4
+    }
+  },
+  "paced_load_v2": {
+    "streams": 4,
+    "source_fps": 10,
+    "boxes_per_frame": 24,
+    "simulated_seconds": 180.0,
+    "paced": true,
+    "committed_frames": 7200,
+    "elapsed_seconds": 179.921,
+    "request_to_ack_p95_ms_upper_bin": 22,
+    "p95_histogram_cap_ms": 1000,
+    "gateway_peak_rss_kib_sampled": 5984,
+    "database_bytes": 897024,
+    "database_wal_bytes": 1095952,
+    "platform": "Linux x86_64",
+    "bundle_schema": 2,
+    "logical_cpus_available": 4,
+    "committed_crossings": 1028,
+    "rejected_requests": 0
+  },
+  "rtsp_v2": {
+    "input_resolution": "1280x720",
+    "two_streams": true,
+    "reconnected": true,
+    "unaffected_stream_advanced": true,
+    "source_gap_recorded": true,
+    "streams": {
+      "street": {
+        "camera": "street",
+        "model_sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058",
+        "fps_requested": 5.0,
+        "model_input_max_width": 640,
+        "cpu_threads": 1,
+        "connections": 2,
+        "sampled_frames": 112,
+        "acknowledged_frames": 112,
+        "failed_posts": 0,
+        "decoder_queue_drops": 4,
+        "latency_samples": 112,
+        "decode_to_ack_p95_ms": 63.27529999999997
+      },
+      "night": {
+        "camera": "night",
+        "model_sha256": "b8fba5e404077d4048d27fcd1667e85e27e192eb9bf51e696c46a3acd7d21058",
+        "fps_requested": 5.0,
+        "model_input_max_width": 640,
+        "cpu_threads": 1,
+        "connections": 1,
+        "sampled_frames": 107,
+        "acknowledged_frames": 107,
+        "failed_posts": 0,
+        "decoder_queue_drops": 3,
+        "latency_samples": 107,
+        "decode_to_ack_p95_ms": 53.62379999999999
+      }
+    },
+    "target_p95_ms": 1000,
+    "platform": "Linux x86_64",
+    "bundle_schema": 2,
+    "logical_cpus_available": 4
+  },
+  "scope": [
+    "The 5 fps comparisons reuse identical recorded detection inputs for both bundle versions.",
+    "The 25 fps diagnostic feeds labeled boxes through MBMOT and the engine. The detector comparisons use 5 fps.",
+    "The paced test covers 180 seconds. Night RTSP verifies transport and recovery. Night crossing accuracy requires separate reference events."
+  ],
+  "reproduction_commands": {
+    "build": "moon fmt --check && moon check --target native --deny-warn && moon test --target native --deny-warn && moon build --target native --release",
+    "native_executable": "exe=_build/native/release/build/cmd/cmd.exe",
+    "v1_integration": "python3 scripts/verify.py --bundle-schema 1 --output _build/verification-v1",
+    "v2_integration": "python3 scripts/verify.py --bundle-schema 2 --output _build/verification-v2",
+    "bundle_switch": "python3 scripts/verify.py --suite bundle-switch --output _build/bundle-switch",
+    "load": "python3 scripts/verify.py --suite load --bundle-schema 2 --load-seconds 180 --output _build/load-v2",
+    "rtsp": "python scripts/verify.py --suite rtsp --bundle-schema 2 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-v2",
+    "ssd_5fps": "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/ssd_mobilenet_v1_12.onnx --compare-bundle-versions --exe \"$exe\" --output _build/urban1-ssd-v2",
+    "yolox_5fps": "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_tiny.onnx --detector yolox-tiny --compare-bundle-versions --exe \"$exe\" --output _build/urban1-yolox-v2",
+    "manual_boxes_5fps": "python scripts/gram.py --labels _build/data/gram-labels.zip --oracle --compare-bundle-versions --exe \"$exe\" --output _build/oracle-5fps",
+    "manual_boxes_25fps": "python scripts/gram.py --labels _build/data/gram-labels.zip --oracle --sample-stride 1 --compare-bundle-versions --exe \"$exe\" --output _build/oracle-25fps",
+    "supplied_boxes_5fps": "python scripts/gram.py --labels _build/data/gram-labels.zip --compare-bundle-versions --exe \"$exe\" --output _build/supplied-5fps"
+  }
+}

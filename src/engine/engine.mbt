@@ -15,6 +15,7 @@ priv struct CameraSession {
   mut frames : Int32
   mut counts : Array[(Int32, Int32)]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
+  mut finite_lines : Map[(Int32, Int32), FiniteLineState]
 }
 
 ///|
@@ -124,6 +125,25 @@ fn discontinuity(
 }
 
 ///|
+fn Bundle::tracker_config(self : Bundle) -> @mbmot.TrackerConfig raise {
+  let defaults = @mbmot.TrackerConfig::default()
+  if self.schema_version == 1 {
+    return defaults
+  }
+  // Confidence still selects the association pass and qualifies new tracks.
+  @mbmot.TrackerConfig::new(
+    high_score_threshold=defaults.high_score_threshold(),
+    low_score_threshold=defaults.low_score_threshold(),
+    new_track_threshold=defaults.new_track_threshold(),
+    first_match_max_cost=defaults.first_match_max_cost(),
+    second_match_max_cost=defaults.second_match_max_cost(),
+    max_lost_frames=defaults.max_lost_frames(),
+    min_hits=defaults.min_hits(),
+    fuse_score=false,
+  )
+}
+
+///|
 pub fn Engine::apply(
   self : Engine,
   frame : DetectionFrame,
@@ -156,16 +176,18 @@ pub fn Engine::apply(
     None => {
       let active = {
         first_seq: frame.seq,
-        tracker: @mbmot.Tracker::new(@mbmot.TrackerConfig::default()),
+        tracker: @mbmot.Tracker::new(self.bundle.tracker_config()),
         spatial: analyzer(
           state.config,
           self.bundle.stable_frames,
           frame.width,
           frame.height,
+          include_lines=self.bundle.schema_version == 1,
         ),
         frames: 0,
         counts: [],
         line_evidence: Map([]),
+        finite_lines: Map([]),
       }
       state.current = Some(active)
       active
@@ -186,20 +208,12 @@ pub fn Engine::apply(
   }
   let tracked = session.tracker.update(frame.seq, detections)
   let spatial = session.spatial.update_mbmot(frame.seq, tracked)
-  let evidence = Map([])
-  let tracks_by_id = Map([])
-  for track in tracked.tracks() {
-    tracks_by_id[track.track_id()] = track
-    for line in state.config.lines {
-      let key = (line.id, track.track_id())
-      evidence[key] = line.observe(
-        frame,
-        track.bbox(),
-        session.line_evidence.get(key),
-      )
-    }
+  let tracks = tracked.tracks()
+  let events = if self.bundle.schema_version == 1 {
+    self.legacy_events(session, state.config.lines, frame, tracks, spatial)
+  } else {
+    self.finite_events(session, state.config.lines, frame, tracks)
   }
-  session.line_evidence = evidence
   let occupancy = match state.previous {
     Some(previous) => self.occupancy_slices(session, frame, previous.pts_us)
     None => []
@@ -216,6 +230,32 @@ pub fn Engine::apply(
     width: frame.width,
     height: frame.height,
   })
+  { events, occupancy, gap, }
+}
+
+///|
+fn Engine::legacy_events(
+  self : Engine,
+  session : CameraSession,
+  lines : Array[LineRule],
+  frame : DetectionFrame,
+  tracks : Array[@mbmot.Track],
+  spatial : @analytics.AnalyticsFrame,
+) -> Array[VisionEvent] {
+  let evidence = Map([])
+  let tracks_by_id = Map([])
+  for track in tracks {
+    tracks_by_id[track.track_id()] = track
+    for line in lines {
+      let key = (line.id, track.track_id())
+      evidence[key] = line.observe(
+        frame,
+        track.bbox(),
+        session.line_evidence.get(key),
+      )
+    }
+  }
+  session.line_evidence = evidence
   let events : Array[VisionEvent] = []
   for event in spatial.events() {
     if event is LineCrossed(line_id~, track_id~, direction~) {
@@ -226,37 +266,79 @@ pub fn Engine::apply(
       match (tracks_by_id.get(track_id), evidence.get((line_id, track_id))) {
         (Some(track), Some({ pending: Some(crossing), .. })) if crossing.direction ==
           direction &&
-          frame.seq - crossing.after_seq < self.bundle.stable_frames => {
-          let box = track.bbox()
-          let event_id = sha256_text(
-            "\{self.bundle_id}/\{frame.camera_id}/\{frame.session_id}/\{session.first_seq}/\{frame.seq}/\{line_id}/\{track_id}/\{direction}",
-          )
-          events.push({
-            schema_version: 1,
-            event_id,
-            bundle_id: self.bundle_id,
-            model_sha256: frame.model_sha256,
-            camera_id: frame.camera_id,
-            session_id: frame.session_id,
-            segment_first_seq: session.first_seq,
-            kind: "line.crossed",
-            rule_id: line_id,
-            direction,
-            pts_us: crossing.pts_us,
-            confirmed_pts_us: frame.pts_us,
-            track_id,
-            evidence_from_seq: crossing.before_seq,
-            evidence_to_seq: frame.seq,
-            frame_width: frame.width,
-            frame_height: frame.height,
-            xyxy: [box.x1(), box.y1(), box.x2(), box.y2()],
-          })
-        }
+          frame.seq - crossing.after_seq < self.bundle.stable_frames =>
+          events.push(self.line_event(session, frame, line_id, track, crossing))
         _ => ()
       }
     }
   }
-  { events, occupancy, gap, }
+  events
+}
+
+///|
+fn Engine::finite_events(
+  self : Engine,
+  session : CameraSession,
+  lines : Array[LineRule],
+  frame : DetectionFrame,
+  tracks : Array[@mbmot.Track],
+) -> Array[VisionEvent] {
+  let evidence = Map([])
+  let events = []
+  for track in tracks {
+    let box = track.bbox()
+    for line in lines {
+      let key = (line.id, track.track_id())
+      let (state, crossing) = line.advance(
+        line.anchor(frame, box),
+        session.finite_lines.get(key),
+        self.bundle.stable_frames,
+      )
+      evidence[key] = state
+      if crossing is Some(hit) {
+        events.push(self.line_event(session, frame, line.id, track, hit))
+      }
+    }
+  }
+  session.finite_lines = evidence
+  events
+}
+
+///|
+fn Engine::line_event(
+  self : Engine,
+  session : CameraSession,
+  frame : DetectionFrame,
+  line_id : Int32,
+  track : @mbmot.Track,
+  crossing : Crossing,
+) -> VisionEvent {
+  let direction = crossing.direction
+  let track_id = track.track_id()
+  let box = track.bbox()
+  let event_id = sha256_text(
+    "\{self.bundle_id}/\{frame.camera_id}/\{frame.session_id}/\{session.first_seq}/\{frame.seq}/\{line_id}/\{track_id}/\{direction}",
+  )
+  {
+    schema_version: 1,
+    event_id,
+    bundle_id: self.bundle_id,
+    model_sha256: frame.model_sha256,
+    camera_id: frame.camera_id,
+    session_id: frame.session_id,
+    segment_first_seq: session.first_seq,
+    kind: "line.crossed",
+    rule_id: line_id,
+    direction,
+    pts_us: crossing.pts_us,
+    confirmed_pts_us: frame.pts_us,
+    track_id,
+    evidence_from_seq: crossing.before_seq,
+    evidence_to_seq: frame.seq,
+    frame_width: frame.width,
+    frame_height: frame.height,
+    xyxy: [box.x1(), box.y1(), box.x2(), box.y2()],
+  }
 }
 
 ///|

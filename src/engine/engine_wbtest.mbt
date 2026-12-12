@@ -46,6 +46,7 @@ fn test_frame(
   seq : Int32,
   x : Double,
   bottom~ : Double = 55.0,
+  score~ : Double = 0.9,
 ) -> DetectionFrame {
   {
     schema_version: 1,
@@ -57,12 +58,111 @@ fn test_frame(
     height: 100,
     model_sha256: sha256_text("fixture"),
     detections: [
-      {
-        xyxy: [x - 15.0, bottom - 30.0, x + 15.0, bottom],
-        score: 0.9,
-        class_id: 1,
-      },
+      { xyxy: [x - 15.0, bottom - 30.0, x + 15.0, bottom], score, class_id: 1, },
     ],
+  }
+}
+
+///|
+fn finite_crossings(
+  observations : Array[(Double, Double)],
+  score~ : Double = 0.9,
+) -> Array[VisionEvent] raise {
+  let runtime = Engine::new({ ..test_bundle(), schema_version: 2, })
+  let events = []
+  for index, observation in observations {
+    let (x, bottom) = observation
+    let result = runtime.apply(test_frame(index + 1, x, bottom~, score~))
+    events.push_iter(result.events.iter())
+  }
+  events
+}
+
+///|
+test "v2 uses the observed contact point on the finite line" {
+  let outside = finite_crossings([
+    (36.0, 78.0),
+    (40.0, 78.0),
+    (45.0, 79.0),
+    (50.0, 81.0),
+    (55.0, 79.0),
+    (60.0, 78.0),
+    (63.0, 77.0),
+  ])
+  assert_eq(outside.length(), 0)
+  let along = finite_crossings([
+    (37.0, 82.0),
+    (41.0, 82.0),
+    (45.0, 82.0),
+    (50.0, 82.0),
+    (50.0, 78.0),
+    (54.0, 77.0),
+    (57.0, 77.0),
+  ])
+  assert_eq(along.length(), 1)
+  assert_eq(along[0].evidence_from_seq, 3)
+  assert_eq(along[0].evidence_to_seq, 7)
+  assert_true((along[0].pts_us - 350_000L).abs() <= 1L)
+}
+
+///|
+test "v2 counts destination observations through a neutral boundary sample" {
+  let events = finite_crossings(
+    [36.0, 40.0, 44.0, 48.0, 52.0, 50.0, 54.0, 58.0].map(x => (x, 55.0)),
+  )
+  assert_eq(events.length(), 1)
+  let event = events[0]
+  assert_eq(event.pts_us, 350_000L)
+  assert_eq(event.confirmed_pts_us, 600_000L)
+  assert_eq(event.evidence_from_seq, 4)
+  assert_eq(event.evidence_to_seq, 7)
+  assert_eq(event.schema_version, 1)
+  assert_true(event.bundle_id != test_bundle().id())
+}
+
+///|
+test "v2 accepts a short observed approach and suppresses an unconfirmed bounce" {
+  let events = finite_crossings([48.0, 52.0, 56.0].map(x => (x, 55.0)))
+  assert_eq(events.length(), 1)
+  assert_eq(events[0].evidence_from_seq, 1)
+  assert_eq(events[0].direction, "left_to_right")
+  let bounce = finite_crossings(
+    [45.0, 54.0, 47.0, 45.0, 43.0].map(x => (x, 55.0)),
+  )
+  assert_eq(bounce.length(), 0)
+}
+
+///|
+test "v2 retains identity for geometrically matched lower confidence boxes" {
+  let events = finite_crossings(
+    [25.0, 34.0, 43.0, 52.0, 61.0, 70.0].map(x => (x, 55.0)),
+    score=0.30,
+  )
+  assert_eq(events.length(), 1)
+  assert_eq(events[0].track_id, 1)
+  assert_eq(events[0].evidence_from_seq, 3)
+  assert_eq(events[0].evidence_to_seq, 5)
+}
+
+///|
+test "v2 does not interpolate across missing detections or source frames" {
+  let config = { ..test_bundle(), schema_version: 2, }
+  let signal = Engine::new(config)
+  let detection = Engine::new(config)
+  for runtime in [signal, detection] {
+    ignore(runtime.apply(test_frame(1, 44.0)))
+    ignore(runtime.apply(test_frame(2, 48.0)))
+  }
+  ignore(detection.apply({ ..test_frame(3, 50.0), detections: [], }))
+  let restored = signal.apply(test_frame(4, 52.0))
+  let visible = detection.apply(test_frame(4, 52.0))
+  assert_true(restored.gap is Some(_))
+  assert_true(visible.gap is None)
+  assert_eq(restored.events.length(), 0)
+  assert_eq(visible.events.length(), 0)
+  for runtime in [signal, detection] {
+    assert_eq(runtime.apply(test_frame(5, 55.0)).events.length(), 0)
+    assert_eq(runtime.apply(test_frame(6, 58.0)).events.length(), 0)
   }
 }
 

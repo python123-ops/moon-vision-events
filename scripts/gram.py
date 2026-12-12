@@ -44,13 +44,14 @@ def anchor(xyxy):
     return (xyxy[0] + xyxy[2]) / (2 * WIDTH), xyxy[3] / HEIGHT
 
 
-def ground_truth(archive):
+def ground_truth(archive, stride):
     prefix = "GRAM-RTMv4/Annotations/Urban1/xml/"
     # The official evaluation scripts pair detection frame i with annotation (i-1).xml.
     index = {int(Path(name).stem) + 1: name for name in archive.namelist()
              if name.startswith(prefix) and name.endswith(".xml")}
     if set(index) != set(range(1, 23436)):
         raise ValueError("incomplete Urban1 manual annotation sequence")
+    last_sample = (len(index) - 1) // stride * stride * FRAME_US
     references = []
     previous = {}
     images, annotations = [], []
@@ -58,7 +59,7 @@ def ground_truth(archive):
     for frame_id, name in sorted(index.items()):
         root = ET.fromstring(archive.read(name))
         timestamp = (frame_id - 1) * FRAME_US
-        sampled = (frame_id - 1) % STRIDE == 0
+        sampled = (frame_id - 1) % stride == 0
         if sampled:
             images.append({"id": frame_id, "width": WIDTH, "height": HEIGHT})
         occupied = False
@@ -87,7 +88,6 @@ def ground_truth(archive):
                 references.append({"camera_id": "urban1", "session_id": "urban1",
                                    "rule_id": 1, "direction": "left_to_right" if old[2] > LINE[1] else "right_to_left",
                                    "pts_us": round((old[0] - 1 + fraction * (frame_id - old[0])) * FRAME_US)})
-        last_sample = (len(index) - 1) // STRIDE * STRIDE * FRAME_US
         if timestamp < last_sample:
             window = region_truth[timestamp // WINDOW_US * WINDOW_US]
             window[0] += FRAME_US
@@ -111,10 +111,11 @@ def bundle_for(model, confidence):
 def detections_for(data, images, model, output):
     groups = collections.defaultdict(list)
     coco = []
+    sampled_ids = {image["id"] for image in images}
     for line in data.decode("ascii").splitlines():
         frame, x1, y1, x2, y2, score = line.split()
         frame = int(frame)
-        if (frame - 1) % STRIDE:
+        if frame not in sampled_ids:
             continue
         score = float(score)
         bbox = box_clip([x1, y1, x2, y2])
@@ -157,7 +158,7 @@ def infer_images(path, model, images, output, detector_name):
     return detector.digest, predictions
 
 
-def run_suite(executable, out, references, frame_count, region_truth, detector_description):
+def run_suite(executable, out, references, frame_count, region_truth, detector_description, stride):
     base = out / "bundle.json"
     candidate = out / "candidate.json"
     rows = out / "detections.ndjson"
@@ -197,7 +198,7 @@ def run_suite(executable, out, references, frame_count, region_truth, detector_d
     baseline = compared["baseline"]["score"]
     report = {
         "source": SOURCE, "data_sha256": DATASET_SHA256, "sequence": "Urban1",
-        "nominal_source_fps": FPS, "sample_stride": STRIDE, "sampled_frames": frame_count,
+        "nominal_source_fps": FPS, "sample_stride": stride, "sampled_frames": frame_count,
         "detector": detector_description,
         "reference_crossings": len(references), "line_normalized": LINE,
         "baseline": baseline, "candidate": compared["candidate"]["score"],
@@ -212,6 +213,24 @@ def run_suite(executable, out, references, frame_count, region_truth, detector_d
     print(json.dumps(report, indent=2))
 
 
+def compare_bundle_versions(executable, out, bundle):
+    updated = out / "bundle-v2.json"
+    write_json(updated, bundle | {"schema_version": 2})
+    rows = out / "detections.ndjson"
+    compared = subprocess.run(
+        [str(executable), "compare", str(out / "bundle.json"), str(updated),
+         str(rows), str(rows), str(out / "truth.json")],
+        capture_output=True, check=False,
+    )
+    if compared.returncode not in (0, 3):
+        raise RuntimeError(compared.stderr.decode(errors="replace"))
+    (out / "bundle-versions.json").write_bytes(compared.stdout)
+    result = json.loads(compared.stdout)
+    print(json.dumps({"baseline": result["baseline"]["score"],
+                      "candidate": result["candidate"]["score"],
+                      "compare_exit": compared.returncode}, indent=2))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", type=Path, required=True)
@@ -220,19 +239,27 @@ def main():
     parser.add_argument("--images", type=Path, help="official Urban1 image ZIP")
     parser.add_argument("--model", type=Path, help="ONNX weights for the Urban1 image run")
     parser.add_argument("--detector", choices=("ssd", "yolox-tiny"), default="ssd")
+    parser.add_argument("--sample-stride", type=int, default=STRIDE,
+                        help="keep every Nth source frame while leaving the crossing labels fixed (default: 5)")
     parser.add_argument("--oracle", action="store_true",
                         help="feed manual boxes to isolate tracking and time-sampling errors")
+    parser.add_argument("--compare-bundle-versions", action="store_true",
+                        help="also compare bundle schemas 1 and 2 on the same detection frames")
     args = parser.parse_args()
     if bool(args.images) != bool(args.model):
         parser.error("--images and --model are used together")
     if args.oracle and args.images:
         parser.error("--oracle and --images are separate diagnostics")
+    if args.compare_bundle_versions and not args.exe:
+        parser.error("--compare-bundle-versions requires --exe")
+    if not 1 <= args.sample_stride < 23435:
+        parser.error("--sample-stride must retain at least two Urban1 frames")
     with args.labels.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != DATASET_SHA256:
             raise ValueError("GRAM-RTM development kit checksum mismatch")
     args.output.mkdir(parents=True, exist_ok=True)
     with ZipFile(args.labels) as archive:
-        references, images, annotations, region_truth = ground_truth(archive)
+        references, images, annotations, region_truth = ground_truth(archive, args.sample_stride)
         write_json(args.output / "truth.json", references)
         data = archive.read("GRAM-RTMv4/Results/Detection/Urban1/detection_results.txt")
     frames = args.output / "detections.ndjson"
@@ -254,10 +281,14 @@ def main():
     write_json(args.output / "coco.json", {"images": images, "annotations": annotations,
                "categories": [{"id": 1, "name": "vehicle"}]})
     write_json(args.output / "predictions.json", coco)
-    write_json(args.output / "bundle.json", bundle_for(detector, 0.1))
+    bundle = bundle_for(detector, 0.1)
+    write_json(args.output / "bundle.json", bundle)
     write_json(args.output / "candidate.json", bundle_for(detector, 1.0))
     if args.exe:
-        run_suite(args.exe, args.output, references, len(images), region_truth, description)
+        run_suite(args.exe, args.output, references, len(images), region_truth, description,
+                  args.sample_stride)
+        if args.compare_bundle_versions:
+            compare_bundle_versions(args.exe, args.output, bundle)
     else:
         print(f"{len(references)} reference crossings across {len(images)} sampled frames")
 

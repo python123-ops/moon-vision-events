@@ -140,6 +140,24 @@ Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导�
 
 [完整验证结果及复现命令](verification.json)
 
+## 越线配置版本 2
+
+将配置副本的 `schema_version` 改为 `2`，即可通过 `serve`、`replay` 或 `compare` 使用新规则。检测帧和输出事件仍使用 v1 协议。配置版本 1 保留原有回放结果和事件 ID，回滚时可加载先前的配置。
+
+- 同一轨迹的相邻底边中心连线必须与有限统计线段相交，再由目的侧的 `stable_frames` 次观测确认。在线上的观测参与定位接触点，等待确认期间回到起始侧会取消事件。源断流和轨迹缺测会截断越线证据。
+- MBMOT 高分关联阶段使用预测框与检测框的 IoU。置信度继续决定检测进入哪一轮关联，以及能否创建新轨迹。
+
+固定 Urban1 的 144 个参考事件和同一批 5 fps 检测帧，YOLOX-Tiny 的越线 F1 从 0.337 升至 0.561，计数 WAPE 从 0.597 降至 0.139。匹配数由 34 增至 78，误计由 24 增至 56。两项指标仍未达到部署要求。人工框输入在 5 fps 下，版本 2 匹配 88 个事件。在完整 25 fps 人工框输入下，两版均匹配全部 144 个事件。这项对照衡量采样率及其对跟踪的影响。
+
+~~~sh
+python3 scripts/verify.py --bundle-schema 2 --output _build/verification-v2
+python3 scripts/verify.py --suite bundle-switch --output _build/bundle-switch
+python3 scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
+  --sample-stride 1 --compare-bundle-versions --exe "$exe" --output _build/oracle-25fps
+~~~
+
+[版本 2 实测结果及复现命令](verification/crossing-v2.json)
+
 ## 来源
 
 - 复用 [MBMOT 0.3.1](https://github.com/python123-ops/mbmot/releases/tag/v0.3.1) 的跟踪和空间状态以及 [MoonDetEval 0.2.2](https://github.com/python123-ops/moondeteval/releases/tag/v0.2.2) 的检测指标。新增功能为多路接入、带证据的有限线段事件、投递事务和业务事件级验收。

@@ -207,9 +207,12 @@ fn is_sha256(value : String) -> Bool {
 
 ///|
 pub fn Bundle::id(self : Bundle) -> String {
-  sha256_text(
-    "moon-vision-events/0.1:mbmot/0.3.1\n\{self.to_json().stringify()}",
-  )
+  let algorithm = if self.schema_version == 1 {
+    "moon-vision-events/0.1:mbmot/0.3.1"
+  } else {
+    "moon-vision-events/line-v2:mbmot/0.3.1"
+  }
+  sha256_text("\{algorithm}\n\{self.to_json().stringify()}")
 }
 
 ///|
@@ -315,14 +318,19 @@ fn analyzer(
   stable_frames : Int32,
   width : Int32,
   height : Int32,
+  include_lines~ : Bool = true,
 ) -> @analytics.SpatialAnalyzer raise {
-  let lines = camera.lines.map(rule => {
-    @analytics.DirectedLine::new(
-      rule.id,
-      normalized_point(rule.start, width, height),
-      normalized_point(rule.end, width, height),
-    )
-  })
+  let lines = if include_lines {
+    camera.lines.map(rule => {
+      @analytics.DirectedLine::new(
+        rule.id,
+        normalized_point(rule.start, width, height),
+        normalized_point(rule.end, width, height),
+      )
+    })
+  } else {
+    []
+  }
   let regions = camera.regions.map(rule => {
     @analytics.PolygonRegion::new(
       rule.id,
@@ -352,7 +360,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
-  guard self.schema_version == 1 &&
+  guard (self.schema_version == 1 || self.schema_version == 2) &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&

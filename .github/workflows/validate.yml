@@ -22,7 +22,10 @@ jobs:
           moon build --target native --release
           python3 -m py_compile scripts/*.py examples/receiver.py
       - name: Verify replay, recovery and delivery
-        run: python3 scripts/verify.py --output _build/verification
+        run: |
+          python3 scripts/verify.py --bundle-schema 1 --output _build/verification/v1
+          python3 scripts/verify.py --bundle-schema 2 --output _build/verification/v2
+          python3 scripts/verify.py --suite bundle-switch --output _build/verification/bundle-switch
       - uses: actions/upload-artifact@v4
         if: always()
         with:
