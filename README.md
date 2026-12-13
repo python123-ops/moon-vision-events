@@ -185,6 +185,25 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
   --rtsp-fps 12.5 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-s
 ~~~
 
+
+固定 Urban1 的 144 个参考越线事件、统计线和匹配容差，分别比较三档采样率。每档的配置 1 和 2 使用同一份检测框。
+
+| 权重 | 采样 fps | 配置 1 F1 | 配置 2 F1 | 配置 2 计数 WAPE | 配置 2 误计 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| YOLOX-Tiny | 5 | 0.337 | 0.561 | 0.139 | 56 |
+| YOLOX-Tiny | 12.5 | 0.699 | 0.606 | 1.069 | 164 |
+| YOLOX-Tiny | 25 | 0.625 | 0.518 | 1.778 | 259 |
+| YOLOX-S | 5 | 0.256 | 0.401 | 0.458 | 139 |
+| YOLOX-S | 12.5 | 0.473 | 0.456 | 1.931 | 293 |
+| YOLOX-S | 25 | 0.395 | 0.347 | 3.396 | 498 |
+
+两种权重在三档采样率下的越线 F1 都低于 0.90。Tiny 配置 2 在 25 fps 匹配了 141 个参考事件，同时产生了 259 个误计。
+
+两路 720p RTSP 的独立复测均通过断流恢复。将模拟摄像头的编码放到独立 CPU，并将接入、推理和网关限制在 4 个逻辑核时，Tiny 在每路请求 12.5 fps 的测试中，解码到入库确认 P95 分别为 215.1 ms 和 223.9 ms，队列丢帧为 8.6% 和 5.5%。YOLOX-S 在同档帧率的队列丢帧约为 74%。
+
+[完整实测与复现命令](verification/high-rate.json)
+
+
 ## 来源
 
 - 复用 [MBMOT 0.3.1](https://github.com/python123-ops/mbmot/releases/tag/v0.3.1) 的跟踪和空间状态以及 [MoonDetEval 0.2.2](https://github.com/python123-ops/moondeteval/releases/tag/v0.2.2) 的检测指标。新增功能为多路接入、带证据的有限线段事件、投递事务和业务事件级验收。

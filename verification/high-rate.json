@@ -1,0 +1,428 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-13",
+  "implementation_commit": "6f0d40eb65e3fb221d6897ec62897eb9f59aaa03",
+  "dataset": {
+    "dataset": "GRAM-RTM 2013.4, Urban1",
+    "dataset_home": "https://gram.web.uah.es/data/datasets/rtm/index.html",
+    "labels_url": "https://gram.web.uah.es/data/datasets/rtm/GRAM-RTMv4.zip",
+    "labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "urban1_image_zip_sha256": "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50",
+    "nominal_source_fps": 25,
+    "reference_crossings": 144,
+    "reference_method": "Interpolate the bottom centers of manually tracked boxes through the designated finite segment, using the nominal 25 fps time base.",
+    "line_start_normalized": [
+      0.03,
+      0.63
+    ],
+    "line_end_normalized": [
+      0.8,
+      0.63
+    ],
+    "event_match_tolerance_us": 500000
+  },
+  "deployment_thresholds": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1
+  },
+  "offline_urban1": {
+    "yolox-tiny": {
+      "input_side": 416,
+      "weights": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_tiny.onnx",
+      "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "full_rate_workers": 8,
+      "onnx_intra_op_threads": 1,
+      "results": [
+        {
+          "sample_fps": 5,
+          "sample_stride": 5,
+          "frames": 4687,
+          "timeline_sha256": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+          "box_ap50": 0.38598900743075276,
+          "bundle_schema_1": {
+            "tp": 34,
+            "fp": 24,
+            "fn_count": 110,
+            "precision": 0.5862068965517241,
+            "recall": 0.2361111111111111,
+            "f1": 0.33663366336633666,
+            "count_wape": 0.5972222222222222
+          },
+          "bundle_schema_2": {
+            "tp": 78,
+            "fp": 56,
+            "fn_count": 66,
+            "precision": 0.582089552238806,
+            "recall": 0.5416666666666666,
+            "f1": 0.5611510791366906,
+            "count_wape": 0.1388888888888889
+          },
+          "replay_gaps_schema_1": 0,
+          "replay_gaps_schema_2": 0,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": false,
+          "compare_exit": 3
+        },
+        {
+          "sample_fps": 12.5,
+          "sample_stride": 2,
+          "frames": 11718,
+          "timeline_sha256": "0d73e50e73fca0563029fe16e97d0f9fc9d4afb455368bde27fb5336e4ad333e",
+          "box_ap50": 0.38505476815390144,
+          "bundle_schema_1": {
+            "tp": 121,
+            "fp": 81,
+            "fn_count": 23,
+            "precision": 0.599009900990099,
+            "recall": 0.8402777777777778,
+            "f1": 0.6994219653179191,
+            "count_wape": 0.4027777777777778
+          },
+          "bundle_schema_2": {
+            "tp": 134,
+            "fp": 164,
+            "fn_count": 10,
+            "precision": 0.44966442953020136,
+            "recall": 0.9305555555555556,
+            "f1": 0.6063348416289592,
+            "count_wape": 1.0694444444444444
+          },
+          "replay_gaps_schema_1": 0,
+          "replay_gaps_schema_2": 0,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": true,
+          "compare_exit": 3
+        },
+        {
+          "sample_fps": 25,
+          "sample_stride": 1,
+          "frames": 23435,
+          "timeline_sha256": "ae4e6d2fdb257a95349a2eba370ebe34c1fddb4db719e01f53e009f04ebc7117",
+          "box_ap50": 0.3850091112351643,
+          "bundle_schema_1": {
+            "tp": 139,
+            "fp": 162,
+            "fn_count": 5,
+            "precision": 0.46179401993355484,
+            "recall": 0.9652777777777778,
+            "f1": 0.6247191011235955,
+            "count_wape": 1.0902777777777777
+          },
+          "bundle_schema_2": {
+            "tp": 141,
+            "fp": 259,
+            "fn_count": 3,
+            "precision": 0.3525,
+            "recall": 0.9791666666666666,
+            "f1": 0.5183823529411765,
+            "count_wape": 1.7777777777777777
+          },
+          "replay_gaps_schema_1": 1,
+          "replay_gaps_schema_2": 1,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": true,
+          "compare_exit": 3
+        }
+      ]
+    },
+    "yolox-s": {
+      "input_side": 640,
+      "weights": "https://github.com/Megvii-BaseDetection/YOLOX/releases/download/0.1.1rc0/yolox_s.onnx",
+      "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "full_rate_workers": 12,
+      "onnx_intra_op_threads": 1,
+      "results": [
+        {
+          "sample_fps": 5,
+          "sample_stride": 5,
+          "frames": 4687,
+          "timeline_sha256": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+          "box_ap50": 0.3579543985103592,
+          "bundle_schema_1": {
+            "tp": 36,
+            "fp": 101,
+            "fn_count": 108,
+            "precision": 0.26277372262773724,
+            "recall": 0.25,
+            "f1": 0.25622775800711745,
+            "count_wape": 0.11805555555555555
+          },
+          "bundle_schema_2": {
+            "tp": 71,
+            "fp": 139,
+            "fn_count": 73,
+            "precision": 0.3380952380952381,
+            "recall": 0.4930555555555556,
+            "f1": 0.4011299435028249,
+            "count_wape": 0.4583333333333333
+          },
+          "replay_gaps_schema_1": 0,
+          "replay_gaps_schema_2": 0,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": true,
+          "compare_exit": 3
+        },
+        {
+          "sample_fps": 12.5,
+          "sample_stride": 2,
+          "frames": 11718,
+          "timeline_sha256": "0d73e50e73fca0563029fe16e97d0f9fc9d4afb455368bde27fb5336e4ad333e",
+          "box_ap50": 0.3593516988132109,
+          "bundle_schema_1": {
+            "tp": 110,
+            "fp": 211,
+            "fn_count": 34,
+            "precision": 0.3426791277258567,
+            "recall": 0.7638888888888888,
+            "f1": 0.4731182795698925,
+            "count_wape": 1.2291666666666667
+          },
+          "bundle_schema_2": {
+            "tp": 129,
+            "fp": 293,
+            "fn_count": 15,
+            "precision": 0.3056872037914692,
+            "recall": 0.8958333333333334,
+            "f1": 0.4558303886925795,
+            "count_wape": 1.9305555555555556
+          },
+          "replay_gaps_schema_1": 0,
+          "replay_gaps_schema_2": 0,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": true,
+          "compare_exit": 3
+        },
+        {
+          "sample_fps": 25,
+          "sample_stride": 1,
+          "frames": 23435,
+          "timeline_sha256": "ae4e6d2fdb257a95349a2eba370ebe34c1fddb4db719e01f53e009f04ebc7117",
+          "box_ap50": 0.35892390729965407,
+          "bundle_schema_1": {
+            "tp": 134,
+            "fp": 400,
+            "fn_count": 10,
+            "precision": 0.250936329588015,
+            "recall": 0.9305555555555556,
+            "f1": 0.3952802359882006,
+            "count_wape": 2.7083333333333335
+          },
+          "bundle_schema_2": {
+            "tp": 135,
+            "fp": 498,
+            "fn_count": 9,
+            "precision": 0.2132701421800948,
+            "recall": 0.9375,
+            "f1": 0.3474903474903475,
+            "count_wape": 3.3958333333333335
+          },
+          "replay_gaps_schema_1": 1,
+          "replay_gaps_schema_2": 1,
+          "v2_absolute_limits_met": false,
+          "v2_relative_regression": true,
+          "compare_exit": 3
+        }
+      ]
+    }
+  },
+  "origin_and_controls": {
+    "stable_destination_observations": 2,
+    "source_fps": 25,
+    "strides": [
+      1,
+      2,
+      5
+    ],
+    "annotation_policy": "Frozen research benchmark. Both pretrained weights and all capture rates were fixed before comparing results.",
+    "tiny_trace": {
+      "verified_complete_prefix_frames": 19736,
+      "inferred_remaining_frames": 3699,
+      "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "full_stream_has_all_source_timestamps": true
+    }
+  },
+  "live_720p_rtsp": {
+    "method": "The two streams use public daylight and night clips. The street publisher is interrupted during the run. Each adapter uses one ONNX thread. The separated profiles give the gateway, adapters and MediaMTX four logical CPUs, and run FFmpeg publishers on other CPUs.",
+    "clip_sources": [
+      "https://commons.wikimedia.org/wiki/File:Street_traffic.webm",
+      "https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm"
+    ],
+    "quiet_profiles": [
+      {
+        "detector": "yolox-tiny",
+        "fps_requested": 12.5,
+        "logical_cpus_available": 4,
+        "publisher_cpus": "24-27",
+        "latency_limit_ms": 1000,
+        "passed_latency_and_minimum_frames": true,
+        "street": {
+          "acknowledged_frames": 265,
+          "failed_posts": 0,
+          "decoder_queue_drops": 25,
+          "decoder_queue_drop_fraction": 0.08620689655172414,
+          "decode_to_ack_p95_ms": 215.08879999999996
+        },
+        "night": {
+          "acknowledged_frames": 260,
+          "failed_posts": 0,
+          "decoder_queue_drops": 15,
+          "decoder_queue_drop_fraction": 0.05454545454545454,
+          "decode_to_ack_p95_ms": 223.93529999999996
+        }
+      },
+      {
+        "detector": "yolox-s",
+        "fps_requested": 12.5,
+        "logical_cpus_available": 4,
+        "publisher_cpus": "24-27",
+        "latency_limit_ms": 1000,
+        "passed_latency_and_minimum_frames": true,
+        "street": {
+          "acknowledged_frames": 76,
+          "failed_posts": 0,
+          "decoder_queue_drops": 221,
+          "decoder_queue_drop_fraction": 0.7441077441077442,
+          "decode_to_ack_p95_ms": 486.51824999999997
+        },
+        "night": {
+          "acknowledged_frames": 71,
+          "failed_posts": 0,
+          "decoder_queue_drops": 204,
+          "decoder_queue_drop_fraction": 0.7418181818181818,
+          "decode_to_ack_p95_ms": 492.4785
+        }
+      },
+      {
+        "detector": "yolox-s",
+        "fps_requested": 5.0,
+        "logical_cpus_available": 4,
+        "publisher_cpus": "24-27",
+        "latency_limit_ms": 1000,
+        "passed_latency_and_minimum_frames": true,
+        "street": {
+          "acknowledged_frames": 75,
+          "failed_posts": 0,
+          "decoder_queue_drops": 44,
+          "decoder_queue_drop_fraction": 0.3697478991596639,
+          "decode_to_ack_p95_ms": 703.2686
+        },
+        "night": {
+          "acknowledged_frames": 68,
+          "failed_posts": 0,
+          "decoder_queue_drops": 42,
+          "decoder_queue_drop_fraction": 0.38181818181818183,
+          "decode_to_ack_p95_ms": 716.0384
+        }
+      }
+    ],
+    "source_rate_tiny_with_shared_cpu_limit": {
+      "detector": "yolox-tiny",
+      "fps_requested": "source",
+      "logical_cpus_available": 4,
+      "publisher_cpus": null,
+      "latency_limit_ms": 1000,
+      "passed_latency_and_minimum_frames": true,
+      "street": {
+        "acknowledged_frames": 254,
+        "failed_posts": 0,
+        "decoder_queue_drops": 442,
+        "decoder_queue_drop_fraction": 0.6350574712643678,
+        "decode_to_ack_p95_ms": 181.75854999999999
+      },
+      "night": {
+        "acknowledged_frames": 270,
+        "failed_posts": 0,
+        "decoder_queue_drops": 390,
+        "decoder_queue_drop_fraction": 0.5909090909090909,
+        "decode_to_ack_p95_ms": 181.78685
+      }
+    },
+    "yolox_s_preflight_during_offline_inference": [
+      {
+        "fps_requested": 12.5,
+        "street": {
+          "acknowledged_frames": 33,
+          "failed_posts": 0,
+          "decoder_queue_drops": 277,
+          "decoder_queue_drop_fraction": 0.8935483870967742,
+          "decode_to_ack_p95_ms": 1675.5125999999996
+        },
+        "night": {
+          "acknowledged_frames": 28,
+          "failed_posts": 0,
+          "decoder_queue_drops": 247,
+          "decoder_queue_drop_fraction": 0.8981818181818182,
+          "decode_to_ack_p95_ms": 1201.3291499999998
+        }
+      },
+      {
+        "fps_requested": 5,
+        "street": {
+          "acknowledged_frames": 32,
+          "failed_posts": 0,
+          "decoder_queue_drops": 93,
+          "decoder_queue_drop_fraction": 0.744,
+          "decode_to_ack_p95_ms": 1676.87955
+        },
+        "night": {
+          "acknowledged_frames": 28,
+          "failed_posts": 0,
+          "decoder_queue_drops": 82,
+          "decoder_queue_drop_fraction": 0.7454545454545455,
+          "decode_to_ack_p95_ms": 1798.179749999999
+        }
+      }
+    ],
+    "queue_drop_definition": "Skipped selected frame sequences divided by skipped plus processed frame sequences. Numeric sampling happens before the queue."
+  },
+  "checks": {
+    "moonbit_unit_tests": 9,
+    "python_cache_tests": 3,
+    "serial_parallel_and_source_sampling": {
+      "tiny_serial_parallel_equal_frames": 24,
+      "clip_window_seconds": 3,
+      "source_samples": 90,
+      "five_fps_samples": 15
+    },
+    "actual_yolox_s_onnx_contract": {
+      "width": 640,
+      "input": [
+        1,
+        3,
+        640,
+        640
+      ],
+      "output": [
+        1,
+        8400,
+        85
+      ],
+      "detections_first_frame": 19
+    },
+    "yolox_s_source_file_frames_accepted_by_replay": 60,
+    "legacy_replay_sha256": "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+    "bundle_switch_preserved_event_ids": true
+  },
+  "reproduction": {
+    "executable": "exe=_build/native/release/build/cmd/cmd.exe",
+    "fetch": [
+      "python scripts/fetch-demo.py --detector yolox-tiny --night",
+      "python scripts/fetch-demo.py --detector yolox-s --night"
+    ],
+    "full_rate": [
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_tiny.onnx --detector yolox-tiny --workers 8 --threads 1 --sample-stride 1 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-tiny-25fps",
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_s.onnx --detector yolox-s --workers 12 --threads 1 --sample-stride 1 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-s-25fps"
+    ],
+    "resample": [
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --reuse-detections _build/yolox-tiny-25fps/detections.ndjson --model _build/data/yolox_tiny.onnx --detector yolox-tiny --sample-stride 2 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-tiny-12.5fps",
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --reuse-detections _build/yolox-tiny-25fps/detections.ndjson --model _build/data/yolox_tiny.onnx --detector yolox-tiny --sample-stride 5 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-tiny-5fps",
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --reuse-detections _build/yolox-s-25fps/detections.ndjson --model _build/data/yolox_s.onnx --detector yolox-s --sample-stride 2 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-s-12.5fps",
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --reuse-detections _build/yolox-s-25fps/detections.ndjson --model _build/data/yolox_s.onnx --detector yolox-s --sample-stride 5 --compare-bundle-versions --exe \"$exe\" --output _build/yolox-s-5fps"
+    ],
+    "separate_rtsp_publisher_cpus": [
+      "taskset -c 16-19 python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-tiny --rtsp-fps 12.5 --rtsp-threads 1 --rtsp-publisher-cpus 24-27 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-tiny-12.5fps",
+      "taskset -c 16-19 python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s --rtsp-fps 12.5 --rtsp-threads 1 --rtsp-publisher-cpus 24-27 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-s-12.5fps",
+      "taskset -c 16-19 python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s --rtsp-fps 5 --rtsp-threads 1 --rtsp-publisher-cpus 24-27 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-s-5fps"
+    ]
+  }
+}
