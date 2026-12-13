@@ -7,12 +7,17 @@ import io
 import json
 import subprocess
 import xml.etree.ElementTree as ET
+import zlib
+from concurrent.futures import ThreadPoolExecutor
+from itertools import islice
 from pathlib import Path
-from zipfile import ZipFile
+from tempfile import NamedTemporaryFile
+from zipfile import BadZipFile, ZipFile
 
 
 FPS = 25
 STRIDE = 5
+URBAN1_FRAMES = 23435
 WIDTH, HEIGHT = 600, 360
 FRAME_US = 1_000_000 // FPS
 WINDOW_US = 10_000_000
@@ -21,6 +26,7 @@ REGION = (0.03, 0.63, 0.76, 0.90)
 SOURCE = "https://gram.web.uah.es/data/datasets/rtm/GRAM-RTMv4.zip"
 DATASET_SHA256 = "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00"
 VEHICLES = {"car", "van", "truck", "big-truck"}
+DETECTOR_NAMES = {"ssd": "SSD-MobileNetV1-12", "yolox-tiny": "YOLOX-Tiny", "yolox-s": "YOLOX-S"}
 
 
 def write_json(path, data):
@@ -49,7 +55,7 @@ def ground_truth(archive, stride):
     # The official evaluation scripts pair detection frame i with annotation (i-1).xml.
     index = {int(Path(name).stem) + 1: name for name in archive.namelist()
              if name.startswith(prefix) and name.endswith(".xml")}
-    if set(index) != set(range(1, 23436)):
+    if set(index) != set(range(1, URBAN1_FRAMES + 1)):
         raise ValueError("incomplete Urban1 manual annotation sequence")
     last_sample = (len(index) - 1) // stride * stride * FRAME_US
     references = []
@@ -133,28 +139,92 @@ def detections_for(data, images, model, output):
     return coco
 
 
-def infer_images(path, model, images, output, detector_name):
+def write_detection_frames(images, groups, model, output):
+    predictions = []
+    temporary = None
+    try:
+        with NamedTemporaryFile(mode="w", dir=output.parent, encoding="utf-8", newline="\n",
+                                suffix=".ndjson.part", delete=False) as stream:
+            temporary = Path(stream.name)
+            for sequence, (image, detections) in enumerate(zip(images, groups, strict=True), 1):
+                frame_id = image["id"]
+                record = {"kind": "frame", "schema_version": 1, "camera_id": "urban1",
+                          "session_id": "urban1", "seq": sequence, "pts_us": (frame_id - 1) * FRAME_US,
+                          "width": WIDTH, "height": HEIGHT, "model_sha256": model, "detections": detections}
+                stream.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
+                predictions.extend({"image_id": frame_id, "category_id": 1,
+                                    "bbox": coco_box(det["xyxy"]), "score": det["score"]} for det in detections)
+        temporary.replace(output)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return predictions
+
+
+def cached_detections(path, images, model):
+    wanted = iter(image["id"] for image in images)
+    target = next(wanted, None)
+    previous = -1
+    expected = {"kind": "frame", "schema_version": 1, "camera_id": "urban1",
+                "session_id": "urban1", "width": WIDTH, "height": HEIGHT, "model_sha256": model}
+    with path.open(encoding="utf-8") as stream:
+        for sequence, raw in enumerate(stream, 1):
+            row = json.loads(raw)
+            if not isinstance(row, dict):
+                raise ValueError(f"invalid cached Urban1 frame on line {sequence}")
+            pts = row.get("pts_us")
+            detections = row.get("detections")
+            if ({key: row.get(key) for key in expected} != expected or row.get("seq") != sequence
+                    or type(pts) is not int or not previous < pts < URBAN1_FRAMES * FRAME_US
+                    or pts % FRAME_US or not isinstance(detections, list) or len(detections) > 128):
+                raise ValueError(f"invalid cached Urban1 frame on line {sequence}")
+            previous = pts
+            frame_id = pts // FRAME_US + 1
+            if target is None or frame_id < target:
+                continue
+            if frame_id != target:
+                raise ValueError(f"cache lacks sampled Urban1 frame {target}")
+            yield detections
+            target = next(wanted, None)
+    if target is not None:
+        raise ValueError(f"cache ends before sampled Urban1 frame {target}")
+
+
+def ordered_inference(infer, encoded, workers):
+    if workers == 1:
+        yield from map(infer, encoded)
+        return
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        while batch := list(islice(encoded, 2 * workers)):
+            # Bound pending frames and emit in source order.
+            yield from pool.map(infer, batch)
+
+
+def infer_images(path, model, images, output, detector_name, workers, threads):
     import av
     from video import load_detector
 
-    detector = load_detector(detector_name, str(model), threads=2, width=640)
-    predictions = []
-    with ZipFile(path) as archive, output.open("w", encoding="utf-8") as stream:
-        for sequence, image in enumerate(images, 1):
-            frame_id = image["id"]
-            # The image archive and detection output use the same one-based frame IDs.
-            name = f"Urban1/image{frame_id:06d}.jpg"
-            with av.open(io.BytesIO(archive.read(name)), format="mjpeg") as source:
+    detector = load_detector(detector_name, str(model), threads=threads, width=640)
+    with ZipFile(path) as archive:
+        def encoded_frames():
+            for image in images:
+                name = f"Urban1/image{image['id']:06d}.jpg"
+                try:
+                    data = archive.read(name)
+                except (BadZipFile, KeyError, zlib.error) as error:
+                    raise ValueError(f"cannot read Urban1 frame {name}") from error
+                yield name, data
+
+        def infer(encoded):
+            name, data = encoded
+            with av.open(io.BytesIO(data), format="mjpeg") as source:
                 frame = next(source.decode(video=0))
             if (frame.width, frame.height) != (WIDTH, HEIGHT):
                 raise ValueError(f"unexpected image dimensions in {name}")
-            detections = detector.detect(frame)
-            record = {"kind": "frame", "schema_version": 1, "camera_id": "urban1", "session_id": "urban1",
-                      "seq": sequence, "pts_us": (frame_id - 1) * FRAME_US, "width": WIDTH,
-                      "height": HEIGHT, "model_sha256": detector.digest, "detections": detections}
-            stream.write(json.dumps(record, separators=(",", ":")) + "\n")
-            predictions.extend({"image_id": frame_id, "category_id": 1,
-                                "bbox": coco_box(det["xyxy"]), "score": det["score"]} for det in detections)
+            return detector.detect(frame)
+
+        groups = ordered_inference(infer, encoded_frames(), workers)
+        predictions = write_detection_frames(images, groups, detector.digest, output)
     return detector.digest, predictions
 
 
@@ -236,9 +306,14 @@ def main():
     parser.add_argument("--labels", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--exe", type=Path)
-    parser.add_argument("--images", type=Path, help="official Urban1 image ZIP")
-    parser.add_argument("--model", type=Path, help="ONNX weights for the Urban1 image run")
-    parser.add_argument("--detector", choices=("ssd", "yolox-tiny"), default="ssd")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--images", type=Path, help="official Urban1 image ZIP")
+    source.add_argument("--reuse-detections", type=Path,
+                        help="reuse a recorded Urban1 detection stream that covers the requested sample")
+    parser.add_argument("--model", type=Path, help="ONNX weights for inference or cache validation")
+    parser.add_argument("--detector", choices=DETECTOR_NAMES, default="ssd")
+    parser.add_argument("--workers", type=int, default=1, help="concurrent offline frame inference")
+    parser.add_argument("--threads", type=int, default=2, help="ONNX Runtime intra-op threads")
     parser.add_argument("--sample-stride", type=int, default=STRIDE,
                         help="keep every Nth source frame while leaving the crossing labels fixed (default: 5)")
     parser.add_argument("--oracle", action="store_true",
@@ -246,14 +321,20 @@ def main():
     parser.add_argument("--compare-bundle-versions", action="store_true",
                         help="also compare bundle schemas 1 and 2 on the same detection frames")
     args = parser.parse_args()
-    if bool(args.images) != bool(args.model):
-        parser.error("--images and --model are used together")
-    if args.oracle and args.images:
-        parser.error("--oracle and --images are separate diagnostics")
+    model_input = args.images or args.reuse_detections
+    if bool(model_input) != bool(args.model):
+        parser.error("--images or --reuse-detections requires --model")
+    if args.oracle and model_input:
+        parser.error("--oracle is a separate diagnostic from model inference or reuse")
+    if not (1 <= args.workers <= 16 and 1 <= args.threads <= 16):
+        parser.error("--workers and --threads must be between 1 and 16")
     if args.compare_bundle_versions and not args.exe:
         parser.error("--compare-bundle-versions requires --exe")
-    if not 1 <= args.sample_stride < 23435:
+    if not 1 <= args.sample_stride < URBAN1_FRAMES:
         parser.error("--sample-stride must retain at least two Urban1 frames")
+    frames = args.output / "detections.ndjson"
+    if args.reuse_detections and args.reuse_detections.resolve() == frames.resolve():
+        parser.error("write resampled detections to a different output directory")
     with args.labels.open("rb") as stream:
         if hashlib.file_digest(stream, "sha256").hexdigest() != DATASET_SHA256:
             raise ValueError("GRAM-RTM development kit checksum mismatch")
@@ -262,11 +343,16 @@ def main():
         references, images, annotations, region_truth = ground_truth(archive, args.sample_stride)
         write_json(args.output / "truth.json", references)
         data = archive.read("GRAM-RTMv4/Results/Detection/Urban1/detection_results.txt")
-    frames = args.output / "detections.ndjson"
     if args.images:
-        detector, coco = infer_images(args.images, args.model, images, frames, args.detector)
-        name = "YOLOX-Tiny" if args.detector == "yolox-tiny" else "SSD-MobileNetV1-12"
-        description = {"name": name, "sha256": detector}
+        detector, coco = infer_images(args.images, args.model, images, frames, args.detector,
+                                      args.workers, args.threads)
+        description = {"name": DETECTOR_NAMES[args.detector], "sha256": detector}
+    elif args.reuse_detections:
+        with args.model.open("rb") as stream:
+            detector = hashlib.file_digest(stream, "sha256").hexdigest()
+        groups = cached_detections(args.reuse_detections, images, detector)
+        coco = write_detection_frames(images, groups, detector, frames)
+        description = {"name": DETECTOR_NAMES[args.detector], "sha256": detector}
     else:
         if args.oracle:
             rows = []

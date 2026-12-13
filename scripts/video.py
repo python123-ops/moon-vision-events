@@ -21,6 +21,8 @@ import onnxruntime as ort
 
 VEHICLES = {3, 6, 8}  # COCO car, bus, truck
 OUTPUTS = ["detection_boxes", "detection_classes", "detection_scores", "num_detections"]
+YOLOX_INPUT_SIDES = {"yolox-tiny": 416, "yolox-s": 640}
+DETECTORS = ("ssd", *YOLOX_INPUT_SIDES)
 
 
 class CaptureComplete(Exception):
@@ -76,15 +78,15 @@ def cpu_model(path, threads):
     return ort.InferenceSession(path, sess_options=options, providers=["CPUExecutionProvider"])
 
 
-class YoloXTiny:
-    """Decode Megvii's 416-square YOLOX-Tiny ONNX export."""
+class YoloX:
+    """Decode the raw P5 grid output from Megvii's Tiny and S ONNX exports."""
 
-    def __init__(self, path, threads):
+    def __init__(self, path, threads, side):
         self.model = cpu_model(path, threads)
         model_input, = self.model.get_inputs()
-        self.width = 416
-        if model_input.type != "tensor(float)" or model_input.shape[1:] != [3, 416, 416]:
-            raise ValueError("expected the official 416x416 YOLOX-Tiny ONNX input")
+        if model_input.type != "tensor(float)" or model_input.shape[1:] != [3, side, side]:
+            raise ValueError(f"expected a YOLOX float32 NCHW input of {side}x{side}")
+        self.width = side
         self.input_name = model_input.name
         self.digest = file_hash(path)
         cells, strides = [], []
@@ -104,7 +106,7 @@ class YoloXTiny:
         tensor = np.ascontiguousarray(padded.transpose(2, 0, 1)[None], dtype=np.float32)
         result, = self.model.run(None, {self.input_name: tensor})
         if result.shape != (1, len(self.cells), 85):
-            raise ValueError("unexpected YOLOX-Tiny output dimensions")
+            raise ValueError(f"expected raw YOLOX grid output (1, {len(self.cells)}, 85)")
         rows = result[0]
         classes = rows[:, 5:].argmax(axis=1)
         scores = rows[:, 4] * rows[np.arange(len(rows)), classes + 5]
@@ -135,9 +137,21 @@ class YoloXTiny:
 
 
 def load_detector(name, path, threads, width):
-    if name == "yolox-tiny":
-        return YoloXTiny(path, threads)
-    return Detector(path, threads, width)
+    if name == "ssd":
+        return Detector(path, threads, width)
+    return YoloX(path, threads, YOLOX_INPUT_SIDES[name])
+
+
+def sampling_rate(value):
+    if value == "source":
+        return value
+    try:
+        fps = float(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected 1 to 60 fps or 'source'") from None
+    if not 1 <= fps <= 60:
+        raise argparse.ArgumentTypeError("expected 1 to 60 fps or 'source'")
+    return fps
 
 
 def samples(source, live, fps, duration, realtime):
@@ -146,7 +160,7 @@ def samples(source, live, fps, duration, realtime):
         video.streams.video[0].codec_context.thread_count = 2
         origin = previous = None
         next_sample = sequence = 0
-        interval = 1_000_000 / fps
+        interval = None if fps == "source" else 1_000_000 / fps
         start = time.monotonic()
         for frame in video.decode(video=0):
             if frame.pts is None or frame.time_base is None:
@@ -154,6 +168,8 @@ def samples(source, live, fps, duration, realtime):
             absolute = int(frame.pts * frame.time_base * 1_000_000)
             if previous is not None and absolute < previous:
                 raise ValueError("presentation timestamps went backwards")
+            if absolute == previous:
+                continue
             previous = absolute
             if origin is None:
                 origin = absolute
@@ -162,12 +178,13 @@ def samples(source, live, fps, duration, realtime):
                 if live:
                     raise CaptureComplete
                 return
-            if position < next_sample:
+            if interval is not None and position < next_sample:
                 continue
             if realtime:
                 time.sleep(max(0.0, start + position / 1_000_000 - time.monotonic()))
             sequence += 1
-            next_sample = (int(position / interval) + 1) * interval
+            if interval is not None:
+                next_sample = (int(position / interval) + 1) * interval
             yield sequence, position, frame, time.monotonic_ns()
 
 
@@ -308,6 +325,7 @@ def run(args, detector, record_file):
         })
         if attempt < args.reconnects:
             time.sleep(min(2 ** attempt, 5))
+    offered = captured + skipped_samples
     return {
         "camera": args.camera,
         "model_sha256": detector.digest,
@@ -319,6 +337,7 @@ def run(args, detector, record_file):
         "acknowledged_frames": acknowledged,
         "failed_posts": dropped,
         "decoder_queue_drops": skipped_samples,
+        "decoder_queue_drop_fraction": skipped_samples / offered if offered else 0.0,
         "latency_samples": len(latencies) if args.endpoint else 0,
         "decode_to_ack_p95_ms": float(np.percentile(latencies, 95)) if args.endpoint and latencies else None,
     }
@@ -328,11 +347,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source")
     parser.add_argument("--model", required=True)
-    parser.add_argument("--detector", choices=("ssd", "yolox-tiny"), default="ssd")
+    parser.add_argument("--detector", choices=DETECTORS, default="ssd")
     parser.add_argument("--camera", required=True)
     parser.add_argument("--session-id")
     parser.add_argument("--endpoint", help="gateway /v1/frames endpoint")
-    parser.add_argument("--fps", type=float, default=5)
+    parser.add_argument("--fps", type=sampling_rate, default=5,
+                        help="sample up to this rate or use 'source' for every distinct source PTS")
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--seconds", type=float, default=0)
@@ -341,7 +361,7 @@ def main():
     parser.add_argument("--record", type=Path)
     parser.add_argument("--summary", type=Path)
     args = parser.parse_args()
-    if not (1 <= args.fps <= 60 and 64 <= args.width <= 4096 and 1 <= args.threads <= 16
+    if not (64 <= args.width <= 4096 and 1 <= args.threads <= 16
             and 0 <= args.seconds and 0 <= args.reconnects <= 1000):
         parser.error("invalid sampling, resize, thread, duration, or retry limits")
     detector = load_detector(args.detector, args.model, args.threads, args.width)

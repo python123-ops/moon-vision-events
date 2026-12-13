@@ -158,6 +158,33 @@ python3 scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
 
 [版本 2 实测结果及复现命令](verification/crossing-v2.json)
 
+## 源帧率接入与复验
+
+`scripts/video.py --fps source` 按每个不同的源 PTS 取样。数字帧率按媒体时间限速。同一录像换帧率写入同一个事件库时，使用不同的 `--session-id`。RTSP 解码队列满时丢弃最早的待处理帧，保留序号缺口来截断越线证据。适配器报告队列丢帧数和比例，方便按现场算力选择帧率。
+
+YOLOX-Tiny 固定输入 416×416，YOLOX-S 固定输入 640×640。切换模型时，将网关配置的 `model_sha256` 改为所用权重的哈希，并给适配器传入对应的 `--detector`。 [官方 YOLOX ONNX 权重](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0)
+
+用下列命令下载 YOLOX-S 权重并校验 SHA-256。配好官方 Urban1 图像包后做一次原帧率推理。脚本顺序读取 ZIP，限制并行推理队列，按帧号写出结果。之后可以复用同一份检测记录做低帧率对照。复用时核对权重哈希和所需时间点，保留时间戳并重新编排样本序号。
+
+~~~sh
+python scripts/fetch-demo.py --detector yolox-s --night
+python scripts/gram.py --labels _build/data/gram-labels.zip \
+  --images _build/data/urban1.zip --model _build/data/yolox_s.onnx --detector yolox-s \
+  --sample-stride 1 --workers 8 --threads 1 --compare-bundle-versions \
+  --exe "$exe" --output _build/yolox-s-25fps
+python scripts/gram.py --labels _build/data/gram-labels.zip \
+  --reuse-detections _build/yolox-s-25fps/detections.ndjson \
+  --model _build/data/yolox_s.onnx --detector yolox-s --sample-stride 2 \
+  --compare-bundle-versions --exe "$exe" --output _build/yolox-s-12.5fps
+~~~
+
+用公开日间和夜间录像验证两路实时接入，并记录每路的队列丢帧和入库确认延迟。延迟超过验收目标时，脚本仍写出 `rtsp.json`，并返回退出码 3。可以用 `--rtsp-publisher-cpus` 将 FFmpeg 模拟摄像头的编码负载放到独立的 CPU 上。
+
+~~~sh
+python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s \
+  --rtsp-fps 12.5 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-s
+~~~
+
 ## 来源
 
 - 复用 [MBMOT 0.3.1](https://github.com/python123-ops/mbmot/releases/tag/v0.3.1) 的跟踪和空间状态以及 [MoonDetEval 0.2.2](https://github.com/python123-ops/moondeteval/releases/tag/v0.2.2) 的检测指标。新增功能为多路接入、带证据的有限线段事件、投递事务和业务事件级验收。

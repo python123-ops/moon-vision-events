@@ -21,6 +21,7 @@ jobs:
           moon test --target native --deny-warn
           moon build --target native --release
           python3 -m py_compile scripts/*.py examples/receiver.py
+          python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Verify replay, recovery and delivery
         run: |
           python3 scripts/verify.py --bundle-schema 1 --output _build/verification/v1

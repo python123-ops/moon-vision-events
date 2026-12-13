@@ -304,7 +304,18 @@ def rss_kib(pid):
 
 
 def rtsp(stack, args, workspace):
-    write_json(workspace / "bundle.json", read_bundle(args.bundle_schema))
+    from video import DETECTORS, sampling_rate
+
+    fps = sampling_rate(args.rtsp_fps)
+    if args.rtsp_detector not in DETECTORS or not 1 <= args.rtsp_threads <= 16:
+        raise ValueError("invalid RTSP detector or thread limit")
+    name = ("ssd_mobilenet_v1_12" if args.rtsp_detector == "ssd"
+            else args.rtsp_detector.replace("-", "_"))
+    model = args.rtsp_model or args.data / f"{name}.onnx"
+    with model.open("rb") as stream:
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+    bundle = read_bundle(args.bundle_schema) | {"model_sha256": digest}
+    write_json(workspace / "bundle.json", bundle)
     port, media_port = free_port(), free_port()
     base = base_url(port)
     gateway(stack, args.exe, workspace, args.output, port)
@@ -326,13 +337,16 @@ def rtsp(stack, args, workspace):
         return f"rtsp://127.0.0.1:{media_port}/{name}"
 
     def publisher(name):
-        return spawn(stack, [
+        command = [
             args.ffmpeg, "-nostdin", "-hide_banner", "-loglevel", "warning", "-re",
             "-stream_loop", "-1", "-i", args.data / f"{name}.webm", "-an",
             "-vf", "scale=1280:720", "-c:v", "libx264", "-threads", "2",
             "-preset", "ultrafast", "-tune", "zerolatency", "-g", "25",
             "-rtsp_transport", "tcp", "-f", "rtsp", source(name),
-        ], args.output / f"{name}-publisher.log")
+        ]
+        if args.rtsp_publisher_cpus:
+            command[:0] = ["taskset", "--cpu-list", args.rtsp_publisher_cpus]
+        return spawn(stack, command, args.output / f"{name}-publisher.log")
 
     first = publisher("street")
     publisher("night")
@@ -340,8 +354,8 @@ def rtsp(stack, args, workspace):
     for name in ("street", "night"):
         inference[name] = spawn(stack, [
             sys.executable, "scripts/video.py", source(name), "--camera", name,
-            "--model", args.data / "ssd_mobilenet_v1_12.onnx", "--endpoint", base + "/v1/frames",
-            "--seconds", "22", "--threads", "1", "--fps", "5",
+            "--model", model, "--detector", args.rtsp_detector, "--endpoint", base + "/v1/frames",
+            "--seconds", "22", "--threads", str(args.rtsp_threads), "--fps", str(fps),
             "--summary", args.output / f"{name}.json",
         ], args.output / f"{name}-adapter.log")
 
@@ -378,17 +392,23 @@ def rtsp(stack, args, workspace):
     assert any(gap["camera_id"] == "street" and gap["reason"] in ("stream_lost", "source_timeout") for gap in gaps)
     stats = {}
     target_p95_ms = 1000
+    minimum_acknowledged_frames = 30
     for name, process in inference.items():
         if process.wait(timeout=40) != 0:
             raise RuntimeError(f"{name} RTSP adapter failed")
         result = json.loads((args.output / f"{name}.json").read_text(encoding="utf-8"))
-        assert result["acknowledged_frames"] >= 30
         latency = result["decode_to_ack_p95_ms"]
-        assert latency is not None and latency <= target_p95_ms
-        stats[name] = result
-    return {"input_resolution": "1280x720", "two_streams": True, "reconnected": True,
+        stats[name] = result | {
+            "p95_within_limit": latency is not None and latency <= target_p95_ms,
+            "enough_acknowledged_frames": result["acknowledged_frames"] >= minimum_acknowledged_frames,
+        }
+    passed = all(row["p95_within_limit"] and row["enough_acknowledged_frames"] for row in stats.values())
+    return {"input_resolution": "1280x720", "detector": args.rtsp_detector,
+            "two_streams": True, "reconnected": True,
             "unaffected_stream_advanced": True, "source_gap_recorded": True,
-            "streams": stats, "target_p95_ms": target_p95_ms}
+            "streams": stats, "target_p95_ms": target_p95_ms,
+            "minimum_acknowledged_frames": minimum_acknowledged_frames, "passed": passed,
+            "publisher_cpu_list": args.rtsp_publisher_cpus}
 
 
 def main():
@@ -406,6 +426,11 @@ def main():
     parser.add_argument("--mediamtx", default="mediamtx")
     parser.add_argument("--ffmpeg", default="ffmpeg")
     parser.add_argument("--data", type=Path, default=Path("_build/data"))
+    parser.add_argument("--rtsp-detector", default="ssd")
+    parser.add_argument("--rtsp-model", type=Path)
+    parser.add_argument("--rtsp-fps", default="5", help="sampling rate or 'source' for the RTSP test")
+    parser.add_argument("--rtsp-threads", type=int, default=1)
+    parser.add_argument("--rtsp-publisher-cpus", help="CPU list for the FFmpeg publishers")
     args = parser.parse_args()
     if not (args.outage_seconds >= 0 and args.load_seconds > 0 and 1 <= args.boxes <= 100 and args.cpu_limit > 0):
         parser.error("invalid run limits")
@@ -422,7 +447,8 @@ def main():
     report["logical_cpus_available"] = len(affinity)
     write_json(args.output / f"{args.suite}.json", report)
     print(json.dumps(report, indent=2))
+    return 3 if args.suite == "rtsp" and not report["passed"] else 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
