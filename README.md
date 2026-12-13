@@ -76,7 +76,7 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 
 - 按 [检测框样例](examples/detections.ndjson) 发送一行 JSON。xyxy 为原图连续像素坐标。seq 在同一会话内从正整数递增。pts_us 为媒体时间，单位微秒。每帧最多 128 框。微秒值可输入安全整数或十进制字符串。响应中的 64 位整数字段使用十进制字符串。
 - 源断开时可提交 kind 为 gap 的 v1 消息，提供 camera_id、session_id 和 reason。分辨率变化、PTS 倒退、帧序列缺口和进程重启都会截断连续段。每路指定一个生产者。重发最近已提交帧会返回 duplicate，内容冲突或来自已退役会话的帧返回 409。
-- 越线方向相对于从 start 指向 end 的线定义。轨迹底边中心必须在连续观察中穿过有限线段，满足稳定帧数后才确认事件。pts_us 是插值的穿越时间，confirmed_pts_us 对应证据框。bundle_id 绑定规则和模型哈希，以历史版本解释当时输出。
+- 越线方向相对于从 start 指向 end 的线定义。轨迹底边中心必须在连续观察中穿过有限线段，确认条件由配置版本决定。pts_us 是插值的穿越时间，confirmed_pts_us 对应证据框。bundle_id 绑定规则和模型哈希，以历史版本解释当时输出。
 - 事件、待投递记录和输入水位在同一个 SQLite 事务提交。Webhook 收到 2xx 后出队。接收端应先按 event_id 持久化去重，再响应 2xx。网关默认保留七天的已投递事件和观测统计，待投递事件保留到确认。待投递队列上限为一万条，数据库上限为 131072 页。部署时将 SQLite 放在本地持久卷。
 - 默认监听本机回环地址。服务放在共享网络时，通过可信反向代理管理访问，并为生产者设置 MOON_VISION_TOKEN。该可选令牌校验帧写入，查询接口由部署边界控制。
 
@@ -157,6 +157,41 @@ python3 scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
 ~~~
 
 [版本 2 实测结果及复现命令](verification/crossing-v2.json)
+
+## 越线配置版本 3
+
+把配置副本的 `schema_version` 设为 `3`，即可通过 `serve`、`replay` 或 `compare` 使用按媒体时间确认的越线规则。统计线两侧各有 0.01 个归一化坐标单位的缓冲带。对水平线，这相当于图像高度的 1%。
+
+轨迹从缓冲带外的一侧穿过有限线段后，目标侧的观测需要连续落在缓冲带外，达到 `stable_frames` 帧及 `(stable_frames - 1) × 200 ms` 的时间跨度。默认两帧对应 200 ms。回到缓冲带内会重新计算稳定时间。返回起始侧、轨迹缺测或源断流时，清除尚未确认的越线候选。
+
+`compare` 报告中的 `baseline_confirmation_delay_us` 和 `candidate_confirmation_delay_us` 汇总已发出事件从穿越到确认的媒体时间差，单位为微秒。两个字段各含样本数、P50、P95 和最大值，分位数用最近秩计算。
+
+~~~sh
+python3 scripts/verify.py --bundle-schema 3 --output _build/verification-v3
+python3 scripts/verify.py --suite bundle-switch --bundle-schema 3 \
+  --output _build/bundle-switch-v3
+~~~
+
+按高帧率报告准备检测记录和配置。下面以 YOLOX-Tiny 的 25 fps 记录为例。
+
+~~~sh
+bench=_build/yolox-tiny-25fps
+python3 - "$bench/bundle-v2.json" > _build/urban1-bundle-v3.json <<'PY'
+import json
+import sys
+from pathlib import Path
+
+bundle = json.loads(Path(sys.argv[1]).read_text())
+bundle["schema_version"] = 3
+print(json.dumps(bundle, indent=2))
+PY
+"$exe" compare "$bench/bundle-v2.json" _build/urban1-bundle-v3.json \
+  "$bench/detections.ndjson" "$bench/detections.ndjson" "$bench/truth.json"
+~~~
+
+同一批 25 fps 记录中，Tiny 的误计由 259 降到 60，F1 从 0.518 升到 0.760。YOLOX-S 的误计由 498 降到 31，F1 从 0.347 升到 0.785，漏计由 9 增到 31，确认延迟 P95 从 78 ms 增到 483 ms。5 fps 下两种模型的计数 WAPE 均上升，六组回放均未达到部署门槛。
+
+[配置 3 实测与复现命令](verification/timed-crossing.json)
 
 ## 源帧率接入与复验
 

@@ -22,6 +22,10 @@ from pathlib import Path
 EXAMPLE = Path("examples/bundle.json")
 REVIEW = Path("web/index.html")
 ROUTE = [36, 40, 44, 48, 52, 56, 60]
+HISTORICAL_REPLAYS = {
+    1: "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+    2: "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
+}
 
 
 def free_port():
@@ -150,9 +154,14 @@ def replay_check(exe, workspace, bundle):
     assert not report["passed"] and report["baseline"]["score"]["f1"] == 1.0
     assert len(report["changes"]["missing"]) == 1
     digest = hashlib.sha256(a).hexdigest()
-    if bundle["schema_version"] == 1:
-        # This digest was recorded for the same replay in v0.1.0.
-        assert digest == "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412"
+    historical = HISTORICAL_REPLAYS.get(bundle["schema_version"])
+    if historical is not None:
+        assert digest == historical
+    if bundle["schema_version"] == 3:
+        assert int(report["baseline_confirmation_delay_us"]["p95"]) == 300_000
+        assert report["candidate_confirmation_delay_us"] == {
+            "samples": 0, "p50": None, "p95": None, "max": None,
+        }
     return {"replay_sha256": digest,
             "regression_exit": reject.returncode, "baseline_f1": report["baseline"]["score"]["f1"]}
 
@@ -219,7 +228,8 @@ def bundle_switch(stack, args, workspace):
     bundle_path = workspace / "bundle.json"
     bundle_ids = []
     expected_events = []
-    for schema in (1, 2):
+    schemas = (1, 2, 3) if args.bundle_schema == 3 else (1, 2)
+    for schema in schemas:
         bundle = read_bundle(schema)
         write_json(bundle_path, bundle)
         proc = gateway(stack, args.exe, workspace, args.output, port)
@@ -235,14 +245,14 @@ def bundle_switch(stack, args, workspace):
         expected_events = events
         stop(proc)
 
-    assert bundle_ids[0] != bundle_ids[1]
+    assert len(set(bundle_ids)) == len(schemas)
     write_json(bundle_path, read_bundle(1))
     gateway(stack, args.exe, workspace, args.output, port)
     assert get(base, "/healthz")["bundle_id"] == bundle_ids[0]
     assert get(base, "/v1/events")["events"] == expected_events
-    for schema, bundle_id in enumerate(bundle_ids, 1):
+    for schema, bundle_id in zip(schemas, bundle_ids, strict=True):
         assert get(base, f"/v1/bundle?{bundle_id}")["schema_version"] == schema
-    return {"schema_sequence": [1, 2, 1], "archived_bundles": len(bundle_ids),
+    return {"schema_sequence": [*schemas, 1], "archived_bundles": len(bundle_ids),
             "retained_events": len(expected_events), "event_ids_preserved": True}
 
 
@@ -415,7 +425,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=(1, 2), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)

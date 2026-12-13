@@ -15,7 +15,7 @@ priv struct CameraSession {
   mut frames : Int32
   mut counts : Array[(Int32, Int32)]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
-  mut finite_lines : Map[(Int32, Int32), FiniteLineState]
+  mut finite_lines : Map[(Int32, Int32), CrossingState]
 }
 
 ///|
@@ -289,10 +289,10 @@ fn Engine::finite_events(
     let box = track.bbox()
     for line in lines {
       let key = (line.id, track.track_id())
-      let (state, crossing) = line.advance(
+      let (state, crossing) = line.advance_for_bundle(
         line.anchor(frame, box),
         session.finite_lines.get(key),
-        self.bundle.stable_frames,
+        self.bundle,
       )
       evidence[key] = state
       if crossing is Some(hit) {

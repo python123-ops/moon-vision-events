@@ -46,6 +46,7 @@ priv struct ReplaySummary {
   frames : Int32
   gap_count : Int32
   events : Array[@evaluation.ReferenceEvent]
+  confirmation_delays : Array[Int64]
 }
 
 ///|
@@ -60,6 +61,7 @@ async fn replay_reader(
   let mut frames = 0
   let mut gaps = 0
   let events = []
+  let confirmation_delays = []
   while lines.next() is Some(line) {
     rows += 1
     if line.trim().is_empty() {
@@ -86,6 +88,7 @@ async fn replay_reader(
                 raise @engine.Invalid("comparison exceeds 50000 events")
               }
               events.push(@evaluation.of_event(event))
+              confirmation_delays.push(event.confirmed_pts_us - event.pts_us)
             }
           }
           if result.gap is Some(gap) {
@@ -119,7 +122,23 @@ async fn replay_reader(
     }
   }
   guard frames > 0 else { raise @engine.Invalid("no frames in input") }
-  { fingerprint, frames, gap_count: gaps, events, }
+  { fingerprint, frames, gap_count: gaps, events, confirmation_delays, }
+}
+
+///|
+fn confirmation_delay_summary(delays : Array[Int64]) -> Json {
+  let count = delays.length()
+  if count == 0 {
+    let missing : Int64? = None
+    return { "samples": 0, "p50": missing, "p95": missing, "max": missing }
+  }
+  delays.sort_by((left, right) => left.compare(right))
+  {
+    "samples": count,
+    "p50": delays[(count * 50 - 1) / 100],
+    "p95": delays[(count * 95 - 1) / 100],
+    "max": delays[count - 1],
+  }
 }
 
 ///|
@@ -189,6 +208,12 @@ async fn compare(
     "passed": passed,
     "overall_regression": total_regression,
     "regressed_scenes": failures,
+    "baseline_confirmation_delay_us": confirmation_delay_summary(
+      base.confirmation_delays,
+    ),
+    "candidate_confirmation_delay_us": confirmation_delay_summary(
+      candidate.confirmation_delays,
+    ),
     "baseline": before,
     "candidate": after,
     "changes": changes,

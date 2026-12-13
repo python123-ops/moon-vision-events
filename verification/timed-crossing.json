@@ -1,0 +1,421 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-13",
+  "baseline_commit": "b655c6301b0a57b750770221b6c8ff4978eb7d0b",
+  "dataset": {
+    "dataset": "GRAM-RTM 2013.4, Urban1",
+    "dataset_home": "https://gram.web.uah.es/data/datasets/rtm/index.html",
+    "labels_url": "https://gram.web.uah.es/data/datasets/rtm/GRAM-RTMv4.zip",
+    "labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "urban1_image_zip_sha256": "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50",
+    "nominal_source_fps": 25,
+    "reference_crossings": 144,
+    "reference_method": "Interpolate the bottom centers of manually tracked boxes through the designated finite segment, using the nominal 25 fps time base.",
+    "line_start_normalized": [
+      0.03,
+      0.63
+    ],
+    "line_end_normalized": [
+      0.8,
+      0.63
+    ],
+    "event_match_tolerance_us": 500000
+  },
+  "deployment_thresholds": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1
+  },
+  "confirmation_rule": {
+    "schema_version": 3,
+    "half_width_normalized_image_coordinates": 0.01,
+    "stable_frames_in_all_replays": 2,
+    "minimum_span_us_per_additional_frame": 200000,
+    "minimum_span_us_in_all_replays": 200000
+  },
+  "protocol": {
+    "replay_inputs": "The recorded detections, model weights, fixed finite segment and 144 references are the same as in verification/high-rate.json.",
+    "preset": "The 1% half-width and 5 fps reference cadence were fixed before replaying schema 3.",
+    "measured_latency": "Confirmed media PTS minus crossing media PTS over every emitted crossing. P50 and P95 use nearest rank.",
+    "evaluation_scope": "Urban1 detector replays at 5, 12.5 and 25 fps. Queue behavior and camera conditions are outside this offline comparison."
+  },
+  "replays": [
+    {
+      "model": "yolox-tiny",
+      "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "sample_fps": 5,
+      "sample_stride": 5,
+      "frames": 4687,
+      "timeline_sha256": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "replay_gaps": 0,
+      "baseline_bundle_id": "dc52b0996971f5456c9821e1dcdd5988c0cfd64e98f8cf1339583d1de83c42b5",
+      "candidate_bundle_id": "7da4698ff9bc30a0bb86be5dceab55cd91ec10d43596922a99e129ad860d8b54",
+      "schema_2": {
+        "score": {
+          "tp": 78,
+          "fp": 56,
+          "fn_count": 66,
+          "precision": 0.582089552238806,
+          "recall": 0.5416666666666666,
+          "f1": 0.5611510791366906,
+          "count_wape": 0.1388888888888889
+        },
+        "confirmation_delay_us": {
+          "samples": 134,
+          "p50": "304814",
+          "p95": "387416",
+          "max": "399612"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 68,
+          "fp": 26,
+          "fn_count": 76,
+          "precision": 0.723404255319149,
+          "recall": 0.4722222222222222,
+          "f1": 0.5714285714285714,
+          "count_wape": 0.3472222222222222
+        },
+        "confirmation_delay_us": {
+          "samples": 94,
+          "p50": "354980",
+          "p95": "637562",
+          "max": "1842164"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": true,
+      "compare_exit": 3
+    },
+    {
+      "model": "yolox-tiny",
+      "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "sample_fps": 12.5,
+      "sample_stride": 2,
+      "frames": 11718,
+      "timeline_sha256": "0d73e50e73fca0563029fe16e97d0f9fc9d4afb455368bde27fb5336e4ad333e",
+      "replay_gaps": 0,
+      "baseline_bundle_id": "dc52b0996971f5456c9821e1dcdd5988c0cfd64e98f8cf1339583d1de83c42b5",
+      "candidate_bundle_id": "7da4698ff9bc30a0bb86be5dceab55cd91ec10d43596922a99e129ad860d8b54",
+      "schema_2": {
+        "score": {
+          "tp": 134,
+          "fp": 164,
+          "fn_count": 10,
+          "precision": 0.44966442953020136,
+          "recall": 0.9305555555555556,
+          "f1": 0.6063348416289592,
+          "count_wape": 1.0694444444444444
+        },
+        "confirmation_delay_us": {
+          "samples": 298,
+          "p50": "118472",
+          "p95": "154974",
+          "max": "159982"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 115,
+          "fp": 48,
+          "fn_count": 29,
+          "precision": 0.7055214723926381,
+          "recall": 0.7986111111111112,
+          "f1": 0.749185667752443,
+          "count_wape": 0.13194444444444445
+        },
+        "confirmation_delay_us": {
+          "samples": 163,
+          "p50": "334438",
+          "p95": "771290",
+          "max": "2220668"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": false,
+      "compare_exit": 3
+    },
+    {
+      "model": "yolox-tiny",
+      "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "sample_fps": 25,
+      "sample_stride": 1,
+      "frames": 23435,
+      "timeline_sha256": "ae4e6d2fdb257a95349a2eba370ebe34c1fddb4db719e01f53e009f04ebc7117",
+      "replay_gaps": 1,
+      "baseline_bundle_id": "dc52b0996971f5456c9821e1dcdd5988c0cfd64e98f8cf1339583d1de83c42b5",
+      "candidate_bundle_id": "7da4698ff9bc30a0bb86be5dceab55cd91ec10d43596922a99e129ad860d8b54",
+      "schema_2": {
+        "score": {
+          "tp": 141,
+          "fp": 259,
+          "fn_count": 3,
+          "precision": 0.3525,
+          "recall": 0.9791666666666666,
+          "f1": 0.5183823529411765,
+          "count_wape": 1.7777777777777777
+        },
+        "confirmation_delay_us": {
+          "samples": 400,
+          "p50": "60794",
+          "p95": "77364",
+          "max": "79981"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 125,
+          "fp": 60,
+          "fn_count": 19,
+          "precision": 0.6756756756756757,
+          "recall": 0.8680555555555556,
+          "f1": 0.7598784194528876,
+          "count_wape": 0.2847222222222222
+        },
+        "confirmation_delay_us": {
+          "samples": 185,
+          "p50": "271039",
+          "p95": "826567",
+          "max": "1960170"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": false,
+      "compare_exit": 3
+    },
+    {
+      "model": "yolox-s",
+      "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "sample_fps": 5,
+      "sample_stride": 5,
+      "frames": 4687,
+      "timeline_sha256": "5c1207ba89de921397f2a6d5fc04b76b9c9daa517aed5ec79e71e11e1a3a8223",
+      "replay_gaps": 0,
+      "baseline_bundle_id": "bc73db1d94e18945b80fcc683714b75573ed0fb908738bb2efff20734953ec8d",
+      "candidate_bundle_id": "7cdc23c6b1d86dc780b62379473ebe8db7d5efc2bfece83bae97291400f5443a",
+      "schema_2": {
+        "score": {
+          "tp": 71,
+          "fp": 139,
+          "fn_count": 73,
+          "precision": 0.3380952380952381,
+          "recall": 0.4930555555555556,
+          "f1": 0.4011299435028249,
+          "count_wape": 0.4583333333333333
+        },
+        "confirmation_delay_us": {
+          "samples": 210,
+          "p50": "303780",
+          "p95": "390688",
+          "max": "398369"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 60,
+          "fp": 14,
+          "fn_count": 84,
+          "precision": 0.8108108108108109,
+          "recall": 0.4166666666666667,
+          "f1": 0.5504587155963303,
+          "count_wape": 0.4861111111111111
+        },
+        "confirmation_delay_us": {
+          "samples": 74,
+          "p50": "368870",
+          "p95": "639812",
+          "max": "1710382"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": true,
+      "compare_exit": 3
+    },
+    {
+      "model": "yolox-s",
+      "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "sample_fps": 12.5,
+      "sample_stride": 2,
+      "frames": 11718,
+      "timeline_sha256": "0d73e50e73fca0563029fe16e97d0f9fc9d4afb455368bde27fb5336e4ad333e",
+      "replay_gaps": 0,
+      "baseline_bundle_id": "bc73db1d94e18945b80fcc683714b75573ed0fb908738bb2efff20734953ec8d",
+      "candidate_bundle_id": "7cdc23c6b1d86dc780b62379473ebe8db7d5efc2bfece83bae97291400f5443a",
+      "schema_2": {
+        "score": {
+          "tp": 129,
+          "fp": 293,
+          "fn_count": 15,
+          "precision": 0.3056872037914692,
+          "recall": 0.8958333333333334,
+          "f1": 0.4558303886925795,
+          "count_wape": 1.9305555555555556
+        },
+        "confirmation_delay_us": {
+          "samples": 422,
+          "p50": "122533",
+          "p95": "156236",
+          "max": "159860"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 107,
+          "fp": 22,
+          "fn_count": 37,
+          "precision": 0.8294573643410853,
+          "recall": 0.7430555555555556,
+          "f1": 0.7838827838827839,
+          "count_wape": 0.10416666666666667
+        },
+        "confirmation_delay_us": {
+          "samples": 129,
+          "p50": "335662",
+          "p95": "661126",
+          "max": "1940917"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": false,
+      "compare_exit": 3
+    },
+    {
+      "model": "yolox-s",
+      "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "sample_fps": 25,
+      "sample_stride": 1,
+      "frames": 23435,
+      "timeline_sha256": "ae4e6d2fdb257a95349a2eba370ebe34c1fddb4db719e01f53e009f04ebc7117",
+      "replay_gaps": 1,
+      "baseline_bundle_id": "bc73db1d94e18945b80fcc683714b75573ed0fb908738bb2efff20734953ec8d",
+      "candidate_bundle_id": "7cdc23c6b1d86dc780b62379473ebe8db7d5efc2bfece83bae97291400f5443a",
+      "schema_2": {
+        "score": {
+          "tp": 135,
+          "fp": 498,
+          "fn_count": 9,
+          "precision": 0.2132701421800948,
+          "recall": 0.9375,
+          "f1": 0.3474903474903475,
+          "count_wape": 3.3958333333333335
+        },
+        "confirmation_delay_us": {
+          "samples": 633,
+          "p50": "61539",
+          "p95": "78473",
+          "max": "79997"
+        }
+      },
+      "schema_3": {
+        "score": {
+          "tp": 113,
+          "fp": 31,
+          "fn_count": 31,
+          "precision": 0.7847222222222222,
+          "recall": 0.7847222222222222,
+          "f1": 0.7847222222222222,
+          "count_wape": 0.013888888888888888
+        },
+        "confirmation_delay_us": {
+          "samples": 144,
+          "p50": "273472",
+          "p95": "482791",
+          "max": "1973314"
+        }
+      },
+      "absolute_limits_met": false,
+      "relative_regression": false,
+      "compare_exit": 3
+    }
+  ],
+  "checks": {
+    "moonbit_tests_passed": 14,
+    "python_cache_tests_passed": 3,
+    "gateway_integrations": {
+      "schema_1": {
+        "replay_sha256": "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
+        "regression_exit": 3,
+        "baseline_f1": 1,
+        "receiver_outage_seconds": 2.001,
+        "committed_before_crash": 1,
+        "received_after_restart": 1,
+        "pending_after_recovery": 0,
+        "conflicting_input": 409,
+        "retired_input": 409,
+        "false_crossings_across_gap": 0,
+        "platform": "Linux x86_64",
+        "bundle_schema": 1,
+        "logical_cpus_available": 4
+      },
+      "schema_2": {
+        "replay_sha256": "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
+        "regression_exit": 3,
+        "baseline_f1": 1,
+        "receiver_outage_seconds": 2.001,
+        "committed_before_crash": 1,
+        "received_after_restart": 1,
+        "pending_after_recovery": 0,
+        "conflicting_input": 409,
+        "retired_input": 409,
+        "false_crossings_across_gap": 0,
+        "platform": "Linux x86_64",
+        "bundle_schema": 2,
+        "logical_cpus_available": 4
+      },
+      "schema_3": {
+        "replay_sha256": "12a6ceb36099bd0dce472ecbaca753f53374e495ae5b028c9d56a6f61068f5b6",
+        "regression_exit": 3,
+        "baseline_f1": 1,
+        "receiver_outage_seconds": 2.0,
+        "committed_before_crash": 1,
+        "received_after_restart": 1,
+        "pending_after_recovery": 0,
+        "conflicting_input": 409,
+        "retired_input": 409,
+        "false_crossings_across_gap": 0,
+        "platform": "Linux x86_64",
+        "bundle_schema": 3,
+        "logical_cpus_available": 4
+      }
+    },
+    "bundle_switch_and_rollback": {
+      "schema_sequence": [
+        1,
+        2,
+        3,
+        1
+      ],
+      "archived_bundles": 3,
+      "retained_events": 3,
+      "event_ids_preserved": true,
+      "platform": "Linux x86_64",
+      "logical_cpus_available": 4
+    },
+    "paced_ingest_smoke": {
+      "logical_cpus_available": 4,
+      "streams": 4,
+      "source_fps": 10,
+      "boxes_per_frame": 24,
+      "simulated_seconds": 15.0,
+      "committed_frames": 600,
+      "request_to_ack_p95_ms_upper_bin": 16,
+      "rejected_requests": 0
+    }
+  },
+  "reproduction": {
+    "inputs": "Prepare the six recordings and truth files with verification/high-rate.json. Each recording directory contains bundle-v2.json, detections.ndjson and truth.json.",
+    "build": "moon fmt --check && moon check --target native --deny-warn && moon test --target native --deny-warn && moon build --target native --release",
+    "unit_tests": "python3 -m unittest discover -s scripts -p 'test_*.py'",
+    "executable": "exe=_build/native/release/build/cmd/cmd.exe",
+    "example_recording": "bench=_build/yolox-tiny-25fps",
+    "candidate": "Copy the recording's bundle-v2.json to _build/urban1-bundle-v3.json and set schema_version to 3. The README includes the command.",
+    "compare": "\"$exe\" compare \"$bench/bundle-v2.json\" _build/urban1-bundle-v3.json \"$bench/detections.ndjson\" \"$bench/detections.ndjson\" \"$bench/truth.json\"",
+    "integrations": [
+      "python3 scripts/verify.py --bundle-schema 1 --output _build/verification-v1",
+      "python3 scripts/verify.py --bundle-schema 2 --output _build/verification-v2",
+      "python3 scripts/verify.py --bundle-schema 3 --output _build/verification-v3"
+    ],
+    "bundle_switch": "python3 scripts/verify.py --suite bundle-switch --bundle-schema 3 --output _build/bundle-switch-v3",
+    "paced_ingest": "python3 scripts/verify.py --suite load --bundle-schema 3 --load-seconds 15 --output _build/load-v3"
+  }
+}
