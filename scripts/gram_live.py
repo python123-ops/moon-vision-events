@@ -1,0 +1,268 @@
+"""Measure fixed and adaptive live replay on the same labelled Urban1 timeline."""
+
+import argparse
+import collections
+import contextlib
+import hashlib
+import json
+import subprocess
+import sys
+import tempfile
+from fractions import Fraction
+from pathlib import Path
+from zipfile import ZipFile
+
+import gram
+import verify
+from rtsp_sampling import FixedSampler
+
+
+MODES = ("fixed", "adaptive")
+IMAGE_SHA256 = "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50"
+
+
+def sha256(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def prepare_video(images, path):
+    """Mux the original JPEG packets in annotation order without re-encoding."""
+    import av
+
+    time_base = Fraction(1, gram.FPS)
+    with ZipFile(images) as archive, av.open(str(path), "w", format="avi") as video:
+        stream = video.add_stream("mjpeg", rate=gram.FPS)
+        stream.width, stream.height = gram.WIDTH, gram.HEIGHT
+        stream.pix_fmt = "yuvj420p"
+        for index in range(gram.URBAN1_FRAMES):
+            data = archive.read(f"Urban1/image{index + 1:06d}.jpg")
+            packet = av.Packet(data)
+            packet.stream = stream
+            packet.pts = packet.dts = index
+            packet.time_base = time_base
+            video.mux(packet)
+
+
+def capture_pair(args, workspace, video, bundle):
+    """Give each replay its own gateway database and an identical camera and session."""
+    with contextlib.ExitStack() as stack:
+        gateways = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        endpoints = {}
+        for mode in MODES:
+            directory = gateways / mode
+            directory.mkdir()
+            gram.write_json(directory / "bundle.json", bundle)
+            port = verify.free_port()
+            verify.gateway(stack, args.exe, directory, directory, port)
+            endpoints[mode] = verify.base_url(port) + "/v1/frames"
+        adapters = {}
+        for mode in MODES:
+            command = [
+                sys.executable, "scripts/video.py", video, "--live-replay", "--fps", str(args.fps),
+                "--camera", "urban1", "--session-id", "urban1", "--endpoint", endpoints[mode],
+                "--model", args.model, "--detector", args.detector, "--threads", str(args.threads),
+                "--record", workspace / f"{mode}.ndjson", "--summary", workspace / f"{mode}.json",
+            ]
+            if mode == "adaptive":
+                command.append("--adaptive-fps")
+            adapters[mode] = verify.spawn(stack, command, workspace / f"{mode}.log")
+        for mode, process in adapters.items():
+            if process.wait(timeout=gram.URBAN1_FRAMES / gram.FPS + 120) != 0:
+                log = (workspace / f"{mode}.log").read_text(encoding="utf-8", errors="replace")
+                raise RuntimeError(f"{mode} replay failed: {log[-1500:]}")
+            summary = json.loads((workspace / f"{mode}.json").read_text(encoding="utf-8"))
+            if summary["failed_posts"] or summary["acknowledged_frames"] != summary["sampled_frames"]:
+                raise RuntimeError(f"{mode} has unacknowledged detections")
+
+
+def recording_frames(frames, summary, adaptive, args, digest):
+    """Check the original source timeline without filling or renumbering queue losses."""
+    expected = {"camera": "urban1", "model_sha256": digest, "adaptive_fps": adaptive,
+                "live_replay": True, "fps_requested": args.fps, "cpu_threads": args.threads,
+                "failed_posts": 0, "connections": 1}
+    if any(summary.get(k) != v for k, v in expected.items()):
+        raise ValueError(f"recording metadata mismatch for {frames.name}")
+    if not adaptive:
+        sampler = FixedSampler(args.fps)
+        fixed_pts = [pts for pts in range(0, gram.URBAN1_FRAMES * gram.FRAME_US, gram.FRAME_US)
+                     if sampler.admit(pts)]
+    count = previous_seq = 0
+    previous_pts = -1
+    with frames.open(encoding="utf-8") as stream:
+        for line in stream:
+            row = json.loads(line)
+            pts, seq = row["pts_us"], row["seq"]
+            if (row["kind"] != "frame" or row["camera_id"] != "urban1" or row["session_id"] != "urban1"
+                    or (row["width"], row["height"]) != (gram.WIDTH, gram.HEIGHT)
+                    or row["model_sha256"] != digest or type(pts) is not int or pts % gram.FRAME_US
+                    or not previous_pts < pts < gram.URBAN1_FRAMES * gram.FRAME_US
+                    or type(seq) is not int or seq <= previous_seq):
+                raise ValueError(f"invalid Urban1 timeline in {frames.name} on line {count + 1}")
+            if not adaptive and (seq > len(fixed_pts) or fixed_pts[seq - 1] != pts):
+                raise ValueError(f"fixed sampling time mismatch on line {count + 1}")
+            count += 1
+            previous_seq, previous_pts = seq, pts
+            yield row
+    if (not count or count != summary["acknowledged_frames"] or count != summary["sampled_frames"]
+            or previous_seq - count != summary["decoder_queue_drops"]):
+        raise ValueError(f"inconsistent recording counts for {frames.name}")
+    if adaptive:
+        complete = previous_seq + summary["policy_skipped_frames"] == gram.URBAN1_FRAMES
+    else:
+        complete = previous_seq == len(fixed_pts)
+    if not complete:
+        raise ValueError(f"incomplete Urban1 recording in {frames.name}")
+
+
+def manual_boxes(annotations):
+    boxes = collections.defaultdict(list)
+    for annotation in annotations:
+        x, y, width, height = annotation["bbox"]
+        boxes[annotation["image_id"]].append({
+            "xyxy": [x, y, x + width, y + height], "score": 0.99, "class_id": 1,
+        })
+    return boxes
+
+
+def write_manual(rows, boxes, path):
+    with path.open("w", encoding="utf-8", newline="\n") as stream:
+        for row in rows:
+            frame_id = row["pts_us"] // gram.FRAME_US + 1
+            manual = row | {"model_sha256": gram.DATASET_SHA256, "detections": boxes.get(frame_id, [])}
+            stream.write(json.dumps(manual, separators=(",", ":")) + "\n")
+
+
+def empty_region_detections(frames, labels, minimum_score):
+    """Locate recurring detector anchors in frames labelled as empty, before tracking."""
+    cell_size = 30
+    left, top, right, bottom = gram.REGION
+    counts = collections.Counter()
+    first_seen = {}
+    empty_frames = with_detections = index = 0
+    with frames.open(encoding="utf-8") as stream:
+        for line in stream:
+            frame = json.loads(line)
+            pts = frame["pts_us"]
+            while index < len(labels) and pts >= labels[index]["end_us"]:
+                index += 1
+            if index == len(labels):
+                break
+            if pts < labels[index]["start_us"] or labels[index]["occupied"]:
+                continue
+            empty_frames += 1
+            cells = set()
+            for detection in frame["detections"]:
+                x, y = gram.anchor(detection["xyxy"])
+                if detection["score"] >= minimum_score and left < x < right and top < y < bottom:
+                    cell = (int(x * gram.WIDTH) // cell_size, int(y * gram.HEIGHT) // cell_size)
+                    cells.add(cell)
+                    first_seen.setdefault(cell, pts)
+            if cells:
+                with_detections += 1
+                counts.update(cells)
+    common = sorted(counts, key=lambda cell: (-counts[cell], cell))[:3]
+    return {
+        "labelled_empty_frames": empty_frames,
+        "frames_with_detections": with_detections,
+        "cell_size_px": cell_size,
+        "most_frequent_cells": [
+            {"left": x * cell_size, "top": y * cell_size, "frames": counts[(x, y)],
+             "first_pts_us": first_seen[(x, y)]}
+            for x, y in common
+        ],
+    }
+
+
+def score(executable, workspace, bundle, frames, output=None):
+    command = [executable, "score", bundle, frames, workspace / "truth.json", workspace / "occupancy.json"]
+    process = subprocess.run(command, capture_output=True, check=False)
+    if process.returncode not in (0, 3):
+        raise RuntimeError(process.stderr.decode(errors="replace"))
+    if output:
+        output.write_bytes(process.stdout)
+    report = json.loads(process.stdout)
+    return {
+        "data_fingerprint": report["data_fingerprint"], "frames": report["frames"],
+        "gap_count": report["gap_count"], "crossings": report["crossings"]["score"],
+        "confirmation_delay_us": report["confirmation_delay_us"],
+        "crossing_limits_met": report["crossing_limits_met"], "occupancy": report["occupancy"],
+    }
+
+
+def evaluate_pair(args, workspace, bundle):
+    occupancy = []
+    with ZipFile(args.labels) as archive:
+        truth, _, annotations, _ = gram.ground_truth(archive, 1, occupancy_labels=occupancy)
+    boxes = manual_boxes(annotations)
+    gram.write_json(workspace / "truth.json", truth)
+    gram.write_json(workspace / "occupancy.json", occupancy)
+    gram.write_json(workspace / "bundle.json", bundle)
+    manual_bundle = workspace / "manual-bundle.tmp"
+    manual_frames = workspace / "manual-frames.tmp"
+    gram.write_json(manual_bundle, bundle | {"model_sha256": gram.DATASET_SHA256})
+    records = args.reuse_recordings or workspace
+    results = {}
+    for mode in MODES:
+        frames = records / f"{mode}.ndjson"
+        summary = json.loads((records / f"{mode}.json").read_text(encoding="utf-8"))
+        rows = recording_frames(frames, summary, mode == "adaptive", args, bundle["model_sha256"])
+        write_manual(rows, boxes, manual_frames)
+        report = score(args.exe, workspace, workspace / "bundle.json", frames, workspace / f"{mode}-score.json")
+        manual = score(args.exe, workspace, manual_bundle, manual_frames)
+        if report["frames"] != summary["acknowledged_frames"]:
+            raise ValueError(f"{mode} replay and gateway frame totals differ")
+        if report["data_fingerprint"] != manual["data_fingerprint"]:
+            raise ValueError("manual and model detections cover different timelines")
+        results[mode] = report | {
+            "recording_sha256": sha256(frames), "adapter": summary, "manual_boxes": manual,
+            "empty_region_detections": empty_region_detections(frames, occupancy, bundle["minimum_score"]),
+        }
+    return {
+        "dataset": "GRAM-RTM Urban1", "labels_sha256": gram.DATASET_SHA256,
+        "source_frames": gram.URBAN1_FRAMES, "nominal_source_fps": gram.FPS,
+        "reference_crossings": len(truth), "bundle_schema": bundle["schema_version"],
+        "detector": args.detector, "results": results,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--labels", required=True, type=Path)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--images", type=Path, help="official Urban1 image ZIP")
+    source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
+    parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
+    parser.add_argument("--model", required=True, type=Path)
+    parser.add_argument("--fps", default=12.5, type=float)
+    parser.add_argument("--threads", default=1, type=int)
+    parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    if not 1 <= args.fps <= 60 or not 1 <= args.threads <= 16:
+        parser.error("expected 1 to 60 fps and 1 to 16 inference threads")
+    if sha256(args.labels) != gram.DATASET_SHA256:
+        raise ValueError("GRAM-RTM development kit checksum mismatch")
+    bundle = gram.bundle_for(sha256(args.model), 0.1) | {"schema_version": 3}
+    args.output.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=args.output) as temporary:
+        workspace = Path(temporary)
+        if args.images:
+            if sha256(args.images) != IMAGE_SHA256:
+                raise ValueError("Urban1 image archive checksum mismatch")
+            with tempfile.TemporaryDirectory() as video_dir:
+                video = Path(video_dir) / "urban1.avi"
+                prepare_video(args.images, video)
+                capture_pair(args, workspace, video, bundle)
+        report = evaluate_pair(args, workspace, bundle)
+        gram.write_json(workspace / "results.json", report)
+        for path in workspace.iterdir():
+            if path.suffix in (".ndjson", ".json") and path.name != "results.json":
+                path.replace(args.output / path.name)
+        (workspace / "results.json").replace(args.output / "results.json")
+    print(json.dumps(report, indent=2))
+    return 0 if report["results"]["adaptive"]["crossing_limits_met"] else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

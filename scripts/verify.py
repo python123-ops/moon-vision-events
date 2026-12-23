@@ -154,6 +154,29 @@ def replay_check(exe, workspace, bundle):
     report = json.loads(reject.stdout)
     assert not report["passed"] and report["baseline"]["score"]["f1"] == 1.0
     assert len(report["changes"]["missing"]) == 1
+    score_command = [exe, "score", bundle_path, ndjson, truth]
+    scored = json.loads(subprocess.check_output(score_command))
+    assert scored["crossings"] == report["baseline"] and scored["occupancy"] is None
+    assert scored["data_fingerprint"] == report["data_fingerprint"]
+    assert scored["confirmation_delay_us"] == report["baseline_confirmation_delay_us"]
+    intervals = workspace / "occupied.json"
+    write_json(intervals, [{
+        "camera_id": "external", "session_id": "recorded", "region_id": 1,
+        "start_us": 0, "end_us": "1400000", "occupied": True,
+    }])
+    scored = json.loads(subprocess.check_output([*score_command, intervals]))
+    assert scored["occupancy"]["observed_us"] == "1200000"
+    assert scored["occupancy"]["coverage_fraction"] == 6 / 7
+    shortened = workspace / "short.ndjson"
+    shortened.write_text(ndjson.read_text(encoding="utf-8").splitlines()[0] + "\n", encoding="utf-8")
+    partial = subprocess.run([exe, "score", bundle_path, shortened, truth, intervals], capture_output=True)
+    assert partial.returncode == 3
+    empty = json.loads(partial.stdout)
+    assert empty["occupancy"]["window_mae"] is None and empty["occupancy"]["coverage_fraction"] == 0
+    assert empty["crossings"]["score"]["fn_count"] == 1
+    mismatch = subprocess.run([exe, "compare", bundle_path, bundle_path, ndjson, shortened, truth],
+                              capture_output=True)
+    assert mismatch.returncode == 2 and b"same source frames" in mismatch.stderr
     digest = hashlib.sha256(a).hexdigest()
     historical = HISTORICAL_REPLAYS.get(bundle["schema_version"])
     if historical is not None:

@@ -1,0 +1,86 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import gram
+from gram_live import empty_region_detections, manual_boxes, recording_frames, write_manual
+
+
+class LabelledReplayTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.directory = Path(directory.name)
+        self.frames = self.directory / "fixed.ndjson"
+        self.args = SimpleNamespace(fps=12.5, threads=1)
+        self.summary = {
+            "camera": "urban1", "model_sha256": "a" * 64, "fps_requested": self.args.fps,
+            "cpu_threads": 1, "connections": 1, "failed_posts": 0, "live_replay": True,
+            "sampled_frames": 2, "acknowledged_frames": 2, "adaptive_fps": False,
+            "decoder_queue_drops": 1, "policy_skipped_frames": 2,
+        }
+        self.rows = [{
+            "kind": "frame", "schema_version": 1, "camera_id": "urban1", "session_id": "urban1",
+            "seq": seq, "pts_us": pts, "width": gram.WIDTH, "height": gram.HEIGHT,
+            "model_sha256": self.summary["model_sha256"], "detections": [],
+        } for seq, pts in [(1, 0), (3, 160_000)]]
+
+    def recording(self, adaptive=False):
+        self.frames.write_text("".join(json.dumps(row) + "\n" for row in self.rows), encoding="utf-8")
+        with patch.object(gram, "URBAN1_FRAMES", 5):
+            return list(recording_frames(self.frames, self.summary, adaptive, self.args, "a" * 64))
+
+    def test_manual_boxes_follow_media_time_and_preserve_queue_losses(self):
+        boxes = manual_boxes([{"image_id": 5, "bbox": [10, 15, 25, 30]}])
+        output = self.directory / "manual.ndjson"
+        write_manual(self.recording(), boxes, output)
+        first, last = [json.loads(row) for row in output.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual(first["detections"], [])
+        self.assertEqual((last["seq"], last["pts_us"]), (3, 160_000))
+        self.assertEqual(last["detections"][0]["xyxy"], [10, 15, 35, 45])
+
+    def test_recordings_with_shifted_pts_or_missing_source_frames_are_rejected(self):
+        self.rows[-1]["pts_us"] = 120_000
+        with self.assertRaisesRegex(ValueError, "fixed sampling time mismatch"):
+            self.recording()
+        self.summary.update(adaptive_fps=True, policy_skipped_frames=1)
+        with self.assertRaisesRegex(ValueError, "incomplete Urban1"):
+            self.recording(adaptive=True)
+        self.summary["policy_skipped_frames"] = 2
+        self.assertEqual(self.recording(adaptive=True), self.rows)
+        self.summary["decoder_queue_drops"] = 0
+        with self.assertRaisesRegex(ValueError, "inconsistent recording counts"):
+            self.recording(adaptive=True)
+
+    def test_empty_region_counts_each_cell_once_and_skips_unlabelled_time(self):
+        inside = {"xyxy": [20, 80, 70, 235], "score": 0.9}
+        outside = {"xyxy": [0, 0, 10, 280], "score": 0.9}
+        faint = {"xyxy": [120, 180, 140, 270], "score": 0.05}
+        for row in self.rows:
+            row["detections"] = [inside, inside, outside, faint]
+        self.recording()
+        labels = [{"start_us": 0, "end_us": 160_000, "occupied": False}]
+        result = empty_region_detections(self.frames, labels, 0.1)
+        self.assertEqual(result["labelled_empty_frames"], 1)
+        self.assertEqual(result["frames_with_detections"], 1)
+        self.assertEqual(result["most_frequent_cells"], [
+            {"left": 30, "top": 210, "frames": 1, "first_pts_us": 0},
+        ])
+
+    def test_dense_occupancy_labels_merge_adjacent_states_to_the_last_timestamp(self):
+        box = ("<object><class>car</class><ID>1</ID><bndbox><xmin>60</xmin><ymin>150</ymin>"
+               "<xmax>120</xmax><ymax>260</ymax></bndbox></object>")
+        labels = []
+        with ZipFile(self.directory / "labels.zip", mode="w") as archive:
+            for index, objects in enumerate(["", box, box, "", box]):
+                archive.writestr(f"GRAM-RTMv4/Annotations/Urban1/xml/{index}.xml",
+                                 f"<annotation>{objects}</annotation>")
+        with ZipFile(self.directory / "labels.zip") as archive, patch.object(gram, "URBAN1_FRAMES", 5):
+            _, _, _, windows = gram.ground_truth(archive, 1, occupancy_labels=labels)
+        self.assertEqual(windows[0], [160_000, 80_000])
+        self.assertEqual([(row["start_us"], row["end_us"], row["occupied"]) for row in labels],
+                         [(0, 40_000, False), (40_000, 120_000, True), (120_000, 160_000, False)])

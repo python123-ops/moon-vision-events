@@ -52,6 +52,8 @@ async fn run(args : ArrayView[String]) -> Int32 {
       ignore(replay(load_bundle(bundle), source, true))
       0
     }
+    ["score", bundle, source, truth, .. rest] if rest.length() <= 1 =>
+      score(load_bundle(bundle), source, truth, rest.get(0))
     ["compare", baseline, candidate, baseline_frames, candidate_frames, truth] if baseline_frames !=
       "-" &&
       candidate_frames != "-" =>
@@ -82,6 +84,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|moon-vision-events 0.1.0
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
+        #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
         #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|
@@ -100,7 +103,11 @@ async fn main {
   let args = @env.args()
   let status = run(args[1:]) catch {
     error => {
-      @stdio.stderr.write("moon-vision-events: \{error}\n")
+      let detail = match error {
+        @engine.Invalid(message) => message
+        other => "\{other}"
+      }
+      @stdio.stderr.write("moon-vision-events: \{detail}\n")
       2
     }
   }

@@ -93,6 +93,27 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 
 truth.json 是过线事件数组。每条包含 camera_id、session_id、rule_id、direction 和 pts_us。比较按机位、会话、规则、方向和 ±0.5 秒做一对一匹配。候选版本要求 F1 至少 0.90，计数加权绝对误差至多 0.10，整体及各片段的相关指标退化至多 0.02。退出码为 3 时仍会输出漏计、误计和匹配偏差。确认通过并保存原配置后，再用新配置重启网关。回滚时加载前一份通过的配置。bbox 命令调用 MoonDetEval 评估检测框，便于定位错误来自检测还是事件规则。
 
+两种采样策略可能保留不同的帧。用 `score` 将每条检测流单独对照同一份标注，`compare` 仍要求两条流的帧和缺测记录一致。
+
+~~~sh
+"$exe" score bundle.json detections.ndjson truth.json occupancy.json
+~~~
+
+`occupancy.json` 为可选的区域占用标注。每个机位、会话和区域内按媒体时间升序排列，区间包含起点、排除终点，允许留白，重叠的标注会被拒绝。
+
+~~~json
+[
+  {"camera_id":"street","session_id":"clip","region_id":1,"start_us":0,"end_us":200000,"occupied":false},
+  {"camera_id":"street","session_id":"clip","region_id":1,"start_us":200000,"end_us":1120000,"occupied":true}
+]
+~~~
+
+- `coverage_fraction` 为连续观测与标注重合的时长占标注总时长的比例。序号缺口和超过 `max_gap_us` 的时段会中断观测。
+- `error_fraction` 为重合时段内占用判断错误的时间比例。误报和漏报时长分别见 `false_positive_us` 和 `false_negative_us`。
+- `window_mae` 先计算每个窗口内预测与标注占用比例的绝对差，再对有观测的窗口等权平均。没有重合时段时，两项误差均为 `null`。
+
+`score` 输出匹配明细、确认延迟和覆盖统计。退出码 0 表示越线 F1、计数 WAPE 均达到绝对门槛，3 表示至少一项未达标，2 表示输入或执行出错。占用指标单独报告。
+
 ~~~sh
 python3 scripts/verify.py --output _build/verification
 python3 scripts/verify.py --outage-seconds 600 --output _build/outage
@@ -226,7 +247,7 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
 
 增加 `--rtsp-adaptive-fps` 可对照自适应模式，并从报告的 `gateway_gap_counts` 读取网关实际记录的缺帧和断流次数。
 
-配置 3 的双路 720p 测试将接入、推理和网关限制在 4 个逻辑 CPU，使用 YOLOX-S，每路请求 12.5 fps。固定和自适应各测两轮。开启自适应后，累计队列丢帧由 938 降到 2，网关的 `missing_frames` 由 284 降到 2。确认帧数从 297 降到 251，各路的解码到入库确认 P95 从 503–533 ms 升到 672–699 ms。两轮均记录断流并以新会话恢复。实际越线和占用精度仍需带标注验证。 [自适应采样实测与复现命令](verification/adaptive-rtsp.json)
+配置 3 的双路 720p 测试将接入、推理和网关限制在 4 个逻辑 CPU，使用 YOLOX-S，每路请求 12.5 fps。固定和自适应各测两轮。开启自适应后，累计队列丢帧由 938 降到 2，网关的 `missing_frames` 由 284 降到 2。确认帧数从 297 降到 251，各路的解码到入库确认 P95 从 503–533 ms 升到 672–699 ms。两轮均记录断流并以新会话恢复。 [自适应采样实测与复现命令](verification/adaptive-rtsp.json)
 
 固定 Urban1 的 144 个参考越线事件、统计线和匹配容差，分别比较三档采样率。每档的配置 1 和 2 使用同一份检测框。
 
@@ -245,6 +266,33 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
 
 [完整实测与复现命令](verification/high-rate.json)
 
+## 带标注的实时回放
+
+`scripts/video.py --live-replay` 让本地录像按源时间进入容量为两帧的实时队列。可同时传入 `--adaptive-fps --fps 12.5` 测试推理过载时的采样。对同一网关重复回放同一文件时，每次传入新的 `--session-id`。
+
+使用 GRAM-RTM 开发包和 Urban1 图像归档，执行以下命令同时运行固定采样和自适应采样。脚本将原始 JPEG 按帧号封装为 25 fps 的临时视频，使用独立的网关数据库。全片回放约 16 分钟，另需约 1.1 GB 临时空间。
+
+~~~sh
+python scripts/fetch-demo.py --detector yolox-tiny
+python scripts/gram_live.py --labels _build/data/gram-labels.zip \
+  --images _build/data/urban1.zip --detector yolox-tiny --model _build/data/yolox_tiny.onnx \
+  --fps 12.5 --threads 1 --output _build/live-tiny
+~~~
+
+脚本按自适应流的越线门槛返回退出码，未达标时仍写出 `results.json`。用 `--reuse-recordings _build/live-tiny` 替换 `--images _build/data/urban1.zip` 可复用两条检测记录。每条记录另用相同时间戳和序号缺口回放人工框，检查采样与跟踪对结果的影响。详细的越线匹配和漏计见 `fixed-score.json` 与 `adaptive-score.json`。
+
+`empty_region_detections` 帮助复核占用分歧。脚本在标注为空闲的采样帧中，按检测框底边中心统计区域内最常出现的三个 30×30 像素网格，记录网格左上角坐标、帧数和首次出现的 `first_pts_us`。同一帧内同一网格计一次。这项统计取自跟踪前的检测框，时长误差取自跟踪后的占用结果。
+
+两轮本地回放都使用配置 3、每路 12.5 fps 上限、144 个参考越线事件和 937.36 秒占用标注。同一模型的两路适配器和网关共享 4 个逻辑 CPU。表中范围为两轮实测的最小值和最大值。
+
+| 模型 | 采样 | 队列丢帧 | 越线 F1 | 计数 WAPE | 有效观测秒数 |
+| --- | --- | ---: | ---: | ---: | ---: |
+| YOLOX-Tiny | 固定 | 2,088–2,257 | 0.115–0.166 | 0.910 | 576.40–603.84 |
+| YOLOX-Tiny | 自适应 | 0–2 | 0.687–0.740 | 0.153–0.160 | 936.96–937.28 |
+| YOLOX-S | 固定 | 9,116–9,152 | 0 | 1.000 | 0.08–0.16 |
+| YOLOX-S | 自适应 | 0 | 0.141–0.152 | 0.903–0.917 | 937.12–937.32 |
+
+两种模型均未达到越线部署门槛。自适应模式下，Tiny 的占用判断有 71.86%–71.90% 的观测时间与标注不符，同一时间轴换成人工框后降到 3.42%–3.57%。首轮 Tiny 有 5,729 帧标注为空闲，其中 5,499 帧在左上角为 (30, 210) 的网格内出现车辆框。可从首帧复核画面左侧车辆与标注的对应关系。 [两轮逐项数据与复现命令](verification/labeled-live-replay.json)
 
 ## 来源
 

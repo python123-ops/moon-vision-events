@@ -54,6 +54,7 @@ async fn replay_reader(
   runtime : @engine.Engine,
   input : &@io.Reader,
   emit : Bool,
+  occupancy : @evaluation.OccupancyEvaluator?,
 ) -> ReplaySummary {
   let lines = LineReader::new(input)
   let mut fingerprint = ""
@@ -72,6 +73,11 @@ async fn replay_reader(
         Frame(frame) => {
           let result = runtime.apply(frame)
           frames += 1
+          if occupancy is Some(evaluator) {
+            for slice in result.occupancy {
+              evaluator.observe(slice, frame.pts_us)
+            }
+          }
           if emit {
             for event in result.events {
               write_line(ToJson::to_json(event))
@@ -146,14 +152,74 @@ async fn replay(
   bundle : @engine.Bundle,
   path : String,
   emit : Bool,
+  occupancy? : @evaluation.OccupancyEvaluator,
 ) -> ReplaySummary {
   let runtime = @engine.Engine::new(bundle)
   if path == "-" {
-    replay_reader(runtime, @stdio.stdin, emit)
+    replay_reader(runtime, @stdio.stdin, emit, occupancy)
   } else {
     let file = @fs.open(path, mode=ReadOnly)
     defer file.close()
-    replay_reader(runtime, file, emit)
+    replay_reader(runtime, file, emit, occupancy)
+  }
+}
+
+///|
+const MINIMUM_F1 = 0.90
+
+///|
+const MAXIMUM_COUNT_WAPE = 0.10
+
+///|
+fn meets_crossing_limits(score : @evaluation.Score) -> Bool {
+  score.f1 >= MINIMUM_F1 &&
+  score.count_wape is Some(wape) &&
+  wape <= MAXIMUM_COUNT_WAPE
+}
+
+///|
+async fn score(
+  bundle : @engine.Bundle,
+  path : String,
+  truth_path : String,
+  occupancy_path : String?,
+) -> Int32 {
+  let truth = @evaluation.parse_reference(read_text(truth_path, 8_388_608L))
+  let occupancy = match occupancy_path {
+    Some(file) =>
+      Some(
+        @evaluation.OccupancyEvaluator::parse(
+          read_text(file, 8_388_608L),
+          bundle,
+        ),
+      )
+    None => None
+  }
+  let run = replay(bundle, path, false, occupancy?)
+  let crossings = @evaluation.evaluate(truth, run.events)
+  let occupancy_score : Json = match occupancy {
+    Some(evaluator) => evaluator.score().to_json()
+    None => Json::null()
+  }
+  let passed = meets_crossing_limits(crossings.score)
+  write_line({
+    "schema_version": 1,
+    "bundle_id": bundle.id(),
+    "data_fingerprint": run.fingerprint,
+    "frames": run.frames,
+    "gap_count": run.gap_count,
+    "event_tolerance_us": 500_000,
+    "minimum_f1": MINIMUM_F1,
+    "maximum_count_wape": MAXIMUM_COUNT_WAPE,
+    "crossing_limits_met": passed,
+    "crossings": crossings,
+    "confirmation_delay_us": confirmation_delay_summary(run.confirmation_delays),
+    "occupancy": occupancy_score,
+  })
+  if passed {
+    0
+  } else {
+    3
   }
 }
 
@@ -188,9 +254,7 @@ async fn compare(
     }
   }
   let total_regression = @evaluation.regression(before.score, after.score)
-  let limits_met = after.score.f1 >= 0.90 &&
-    after.score.count_wape is Some(wape) &&
-    wape <= 0.10
+  let limits_met = meets_crossing_limits(after.score)
   let passed = limits_met && !total_regression && failures.is_empty()
   write_line({
     "schema_version": 1,
@@ -201,8 +265,8 @@ async fn compare(
     "baseline_gap_count": base.gap_count,
     "candidate_gap_count": candidate.gap_count,
     "event_tolerance_us": 500_000,
-    "minimum_f1": 0.90,
-    "maximum_count_wape": 0.10,
+    "minimum_f1": MINIMUM_F1,
+    "maximum_count_wape": MAXIMUM_COUNT_WAPE,
     "absolute_limits_met": limits_met,
     "max_metric_regression": 0.02,
     "passed": passed,

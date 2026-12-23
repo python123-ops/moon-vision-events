@@ -50,7 +50,7 @@ def anchor(xyxy):
     return (xyxy[0] + xyxy[2]) / (2 * WIDTH), xyxy[3] / HEIGHT
 
 
-def ground_truth(archive, stride):
+def ground_truth(archive, stride, *, occupancy_labels=None):
     prefix = "GRAM-RTMv4/Annotations/Urban1/xml/"
     # The official evaluation scripts pair detection frame i with annotation (i-1).xml.
     index = {int(Path(name).stem) + 1: name for name in archive.namelist()
@@ -98,6 +98,14 @@ def ground_truth(archive, stride):
             window = region_truth[timestamp // WINDOW_US * WINDOW_US]
             window[0] += FRAME_US
             window[1] += FRAME_US if occupied else 0
+            if occupancy_labels is not None:
+                if occupancy_labels and occupancy_labels[-1]["occupied"] == occupied:
+                    occupancy_labels[-1]["end_us"] = timestamp + FRAME_US
+                else:
+                    occupancy_labels.append({
+                        "camera_id": "urban1", "session_id": "urban1", "region_id": 1,
+                        "start_us": timestamp, "end_us": timestamp + FRAME_US, "occupied": occupied,
+                    })
     return references, images, annotations, region_truth
 
 

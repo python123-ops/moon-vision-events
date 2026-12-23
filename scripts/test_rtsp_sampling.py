@@ -1,6 +1,20 @@
 import unittest
 
-from rtsp_sampling import AdaptiveSampler
+from rtsp_sampling import AdaptiveSampler, FixedSampler
+
+
+class FixedSamplerTests(unittest.TestCase):
+    def test_source_and_fixed_rate_resume_on_a_new_media_clock(self):
+        points = [0, 40_000, 80_000, 370_000, 400_000]
+        source = FixedSampler("source")
+        self.assertTrue(all(source.admit(pts) for pts in points))
+        self.assertEqual(source.skipped_frames, 0)
+        fixed = FixedSampler(12.5)
+        self.assertEqual([pts for pts in points if fixed.admit(pts)], [0, 80_000, 370_000, 400_000])
+        fixed.reset_media_clock()
+        self.assertTrue(fixed.admit(0))
+        self.assertFalse(fixed.admit(40_000))
+        self.assertEqual(fixed.skipped_frames, 2)
 
 
 class AdaptiveSamplerTests(unittest.TestCase):

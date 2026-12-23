@@ -36,6 +36,26 @@ pub(all) struct Match {
 }
 pub fn Match::to_json(Self) -> @json.Json
 
+pub struct OccupancyEvaluator {
+  // private fields
+}
+pub fn OccupancyEvaluator::observe(Self, @engine.Occupancy, Int64) -> Unit raise @engine.VisionError
+pub fn OccupancyEvaluator::parse(String, @engine.Bundle) -> Self raise
+pub fn OccupancyEvaluator::score(Self) -> OccupancyScore
+
+pub(all) struct OccupancyScore {
+  labelled_us : Int64
+  observed_us : Int64
+  false_positive_us : Int64
+  false_negative_us : Int64
+  coverage_fraction : Double
+  error_fraction : Double?
+  observed_windows : Int32
+  window_mae : Double?
+}
+pub fn OccupancyScore::to_json(Self) -> @json.Json
+pub impl @json.ToJson for OccupancyScore
+
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct ReferenceEvent {
   camera_id : String

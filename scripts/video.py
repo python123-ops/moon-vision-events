@@ -18,7 +18,7 @@ import av
 import numpy as np
 import onnxruntime as ort
 
-from rtsp_sampling import AdaptiveSampler
+from rtsp_sampling import AdaptiveSampler, FixedSampler
 
 
 VEHICLES = {3, 6, 8}  # COCO car, bus, truck
@@ -160,13 +160,14 @@ def is_rtsp(source):
     return source.lower().startswith(("rtsp://", "rtsps://"))
 
 
-def samples(source, live, fps, duration, realtime, adaptive=None):
+def samples(source, live, fps, duration, realtime, sampler=None, stop=None):
     options = {"rtsp_transport": "tcp"} if live else {}
     with av.open(source, options=options, timeout=(5.0, 3.0) if live else None) as video:
         video.streams.video[0].codec_context.thread_count = 2
         origin = previous = None
-        next_sample = sequence = 0
-        interval = None if fps == "source" or adaptive is not None else 1_000_000 / fps
+        sequence = 0
+        if sampler is None:
+            sampler = FixedSampler(fps)
         start = time.monotonic()
         for frame in video.decode(video=0):
             if frame.pts is None or frame.time_base is None:
@@ -184,27 +185,28 @@ def samples(source, live, fps, duration, realtime, adaptive=None):
                 if live:
                     raise CaptureComplete
                 return
-            if interval is not None and position < next_sample:
+            if realtime and stop is not None:
+                # Make decisions at source time, after feedback from earlier frames.
+                if stop.wait(max(0.0, start + position / 1_000_000 - time.monotonic())):
+                    return
+            if not sampler.admit(position):
                 continue
-            if adaptive is not None and not adaptive.admit(position):
-                continue
-            if realtime:
+            if realtime and stop is None:
                 time.sleep(max(0.0, start + position / 1_000_000 - time.monotonic()))
             sequence += 1
-            if interval is not None:
-                next_sample = (int(position / interval) + 1) * interval
             yield sequence, position, frame, time.monotonic_ns()
 
 
-def live_samples(args, adaptive=None):
+def live_samples(args, sampler=None):
     """Drop the oldest queued frame under pressure while retaining source sequence numbers."""
     incoming = queue.Queue(maxsize=2)
     stop = threading.Event()
+    rtsp = is_rtsp(args.source)
 
     def read():
         outcome = None
         try:
-            for item in samples(args.source, True, args.fps, args.seconds, False, adaptive):
+            for item in samples(args.source, rtsp, args.fps, args.seconds, not rtsp, sampler, stop):
                 if stop.is_set():
                     return
                 while not stop.is_set():
@@ -216,7 +218,7 @@ def live_samples(args, adaptive=None):
                             incoming.get_nowait()
                         except queue.Empty:
                             pass
-        except (OSError, ValueError, av.error.FFmpegError, CaptureComplete) as error:
+        except Exception as error:
             outcome = error
         finally:
             while not stop.is_set():
@@ -230,7 +232,7 @@ def live_samples(args, adaptive=None):
     producer.start()
     try:
         while True:
-            item = incoming.get(timeout=15)
+            item = incoming.get(timeout=15 if rtsp else None)
             if item is None:
                 break
             if isinstance(item, Exception):
@@ -276,6 +278,7 @@ def run(args, detector, record_file):
     startup_drops = 0
     token = os.environ.get("MOON_VISION_TOKEN")
     adaptive = AdaptiveSampler(args.fps) if args.adaptive_fps else None
+    sampler = adaptive or FixedSampler(args.fps)
 
     def emit(record):
         row = serialize(record)
@@ -290,10 +293,9 @@ def run(args, detector, record_file):
     for attempt in range(1 + args.reconnects if live else 1):
         session = fixed_session or f"live-{uuid.uuid4().hex}"
         previous_sequence = 0
-        if adaptive is not None:
-            adaptive.reset_media_clock()
-        source_frames = live_samples(args, adaptive) if live else samples(
-            args.source, False, args.fps, args.seconds, args.realtime
+        sampler.reset_media_clock()
+        source_frames = live_samples(args, sampler) if live or args.live_replay else samples(
+            args.source, False, args.fps, args.seconds, args.realtime, sampler
         )
         try:
             connections += 1
@@ -355,7 +357,7 @@ def run(args, detector, record_file):
         "acknowledged_frames": acknowledged,
         "failed_posts": dropped,
         "adaptive_fps": adaptive is not None,
-        "policy_skipped_frames": adaptive.skipped_frames if adaptive is not None else 0,
+        "policy_skipped_frames": sampler.skipped_frames,
         "decoder_queue_drops": skipped_samples,
         "decoder_queue_startup_drops": startup_drops,
         "decoder_queue_drop_fraction": skipped_samples / offered if offered else 0.0,
@@ -368,6 +370,8 @@ def run(args, detector, record_file):
             adaptive_lowest_feedback_fps=round(adaptive.lowest_feedback_fps, 3) if captured else None,
             adaptive_final_target_fps=round(adaptive.target_fps, 3),
         )
+    if args.live_replay:
+        result["live_replay"] = True
     return result
 
 
@@ -382,11 +386,13 @@ def main():
     parser.add_argument("--fps", type=sampling_rate, default=5,
                         help="sample up to this rate or use 'source' for every distinct source PTS")
     parser.add_argument("--adaptive-fps", action="store_true",
-                        help="adjust numeric RTSP sampling rate to inference and delivery capacity")
+                        help="adapt the sampling rate to inference and delivery capacity")
     parser.add_argument("--width", type=int, default=640)
     parser.add_argument("--threads", type=int, default=2)
     parser.add_argument("--seconds", type=float, default=0)
     parser.add_argument("--realtime", action="store_true", help="pace file samples at their media timestamps")
+    parser.add_argument("--live-replay", action="store_true",
+                        help="play a file at source speed through the bounded RTSP decoder queue")
     parser.add_argument("--reconnects", type=int, default=20)
     parser.add_argument("--record", type=Path)
     parser.add_argument("--summary", type=Path)
@@ -394,8 +400,10 @@ def main():
     if not (64 <= args.width <= 4096 and 1 <= args.threads <= 16
             and 0 <= args.seconds and 0 <= args.reconnects <= 1000):
         parser.error("invalid sampling, resize, thread, duration, or retry limits")
-    if args.adaptive_fps and (not is_rtsp(args.source) or args.fps == "source"):
-        parser.error("--adaptive-fps requires an RTSP source and a numeric --fps")
+    if args.live_replay and is_rtsp(args.source):
+        parser.error("--live-replay requires a video file")
+    if args.adaptive_fps and (not (is_rtsp(args.source) or args.live_replay) or args.fps == "source"):
+        parser.error("--adaptive-fps requires RTSP or --live-replay and a numeric --fps")
     detector = load_detector(args.detector, args.model, args.threads, args.width)
     if args.record:
         with args.record.open("w", encoding="utf-8", newline="\n") as stream:
