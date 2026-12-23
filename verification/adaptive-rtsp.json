@@ -1,0 +1,311 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-23",
+  "environment": {
+    "platform": "Ubuntu 24.04 on WSL2 (Linux x86_64)",
+    "moonbit": "0.10.20+65efd5b93",
+    "python": "3.12.3",
+    "pyav": "15.1.0",
+    "onnxruntime": "1.22.1",
+    "ffmpeg": "7.0.2 with libx264",
+    "mediamtx": "1.22.1",
+    "pipeline_cpu_list": "16-19",
+    "publisher_cpu_list": "24-27",
+    "logical_cpus_for_pipeline": 4,
+    "onnx_threads_per_stream": 1
+  },
+  "scenario": {
+    "bundle_schema": 3,
+    "input_resolution": "1280x720",
+    "streams": [
+      "street",
+      "night"
+    ],
+    "warmup_seconds_after_both_online": 4,
+    "media_seconds_per_completed_capture": 22,
+    "interrupted_publisher": "street",
+    "p95_limit_ms": 1000,
+    "minimum_acknowledged_frames_per_stream": 30,
+    "latency_definition": "Time from sampled-frame decode to gateway acknowledgement, including time in the decoder queue.",
+    "gap_count_scope": "All gateway gaps present when both adapters finish. The outage check matches the interrupted street session.",
+    "media_and_model_sha256": {
+      "street.webm": "e5facb24baf755f0c1193999d823e99f6032661ad2bdef5cc28cc1cbbfde03e2",
+      "night.webm": "3dfc2c1ae60762e45ea68bc417695cc25a4fde5fcd771d4e3f8e59b0f2f7e9f8",
+      "yolox_s.onnx": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+      "yolox_tiny.onnx": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7"
+    }
+  },
+  "yolox_s_overload": {
+    "fixed": {
+      "stream_runs": 4,
+      "acknowledged_frames": 297,
+      "decoder_queue_drops": 938,
+      "decoder_queue_drop_fraction_range": [
+        0.75146,
+        0.76727
+      ],
+      "gateway_missing_frames": 284,
+      "decode_to_ack_p95_ms_range": [
+        502.548,
+        532.765
+      ]
+    },
+    "adaptive": {
+      "stream_runs": 4,
+      "acknowledged_frames": 251,
+      "decoder_queue_drops": 2,
+      "decoder_queue_drop_fraction_range": [
+        0,
+        0.01471
+      ],
+      "gateway_missing_frames": 2,
+      "decode_to_ack_p95_ms_range": [
+        672.335,
+        699.386
+      ]
+    }
+  },
+  "runs": [
+    {
+      "name": "fixed-1",
+      "detector": "yolox-s",
+      "fps_requested": 12.5,
+      "adaptive_fps": false,
+      "reconnected": true,
+      "unaffected_stream_advanced": true,
+      "source_gap_recorded": true,
+      "passed": true,
+      "streams": {
+        "street": {
+          "connections": 2,
+          "acknowledged_frames": 85,
+          "failed_posts": 0,
+          "policy_skipped_frames": 0,
+          "decoder_queue_drops": 257,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.75146,
+          "decode_to_ack_p95_ms": 502.548,
+          "gateway_gap_counts": {
+            "missing_frames": 81,
+            "stream_lost": 1
+          }
+        },
+        "night": {
+          "connections": 1,
+          "acknowledged_frames": 68,
+          "failed_posts": 0,
+          "policy_skipped_frames": 0,
+          "decoder_queue_drops": 207,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.75273,
+          "decode_to_ack_p95_ms": 506.292,
+          "gateway_gap_counts": {
+            "missing_frames": 65,
+            "source_timeout": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "adaptive-1",
+      "detector": "yolox-s",
+      "fps_requested": 12.5,
+      "adaptive_fps": true,
+      "reconnected": true,
+      "unaffected_stream_advanced": true,
+      "source_gap_recorded": true,
+      "passed": true,
+      "streams": {
+        "street": {
+          "connections": 2,
+          "acknowledged_frames": 73,
+          "failed_posts": 0,
+          "policy_skipped_frames": 746,
+          "decoder_queue_drops": 1,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.01351,
+          "decode_to_ack_p95_ms": 672.335,
+          "adaptive_lowest_feedback_fps": 2.512,
+          "adaptive_final_target_fps": 2.935,
+          "gateway_gap_counts": {
+            "stream_lost": 1,
+            "missing_frames": 1
+          }
+        },
+        "night": {
+          "connections": 1,
+          "acknowledged_frames": 57,
+          "failed_posts": 0,
+          "policy_skipped_frames": 603,
+          "decoder_queue_drops": 0,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0,
+          "decode_to_ack_p95_ms": 679.246,
+          "adaptive_lowest_feedback_fps": 2.4,
+          "adaptive_final_target_fps": 2.66,
+          "gateway_gap_counts": {
+            "source_timeout": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "adaptive-2",
+      "detector": "yolox-s",
+      "fps_requested": 12.5,
+      "adaptive_fps": true,
+      "reconnected": true,
+      "unaffected_stream_advanced": true,
+      "source_gap_recorded": true,
+      "passed": true,
+      "streams": {
+        "street": {
+          "connections": 2,
+          "acknowledged_frames": 67,
+          "failed_posts": 0,
+          "policy_skipped_frames": 752,
+          "decoder_queue_drops": 1,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.01471,
+          "decode_to_ack_p95_ms": 683.779,
+          "adaptive_lowest_feedback_fps": 2.083,
+          "adaptive_final_target_fps": 2.771,
+          "gateway_gap_counts": {
+            "stream_lost": 1,
+            "missing_frames": 1
+          }
+        },
+        "night": {
+          "connections": 1,
+          "acknowledged_frames": 54,
+          "failed_posts": 0,
+          "policy_skipped_frames": 606,
+          "decoder_queue_drops": 0,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0,
+          "decode_to_ack_p95_ms": 699.386,
+          "adaptive_lowest_feedback_fps": 2.158,
+          "adaptive_final_target_fps": 2.442,
+          "gateway_gap_counts": {
+            "source_timeout": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "fixed-2",
+      "detector": "yolox-s",
+      "fps_requested": 12.5,
+      "adaptive_fps": false,
+      "reconnected": true,
+      "unaffected_stream_advanced": true,
+      "source_gap_recorded": true,
+      "passed": true,
+      "streams": {
+        "street": {
+          "connections": 2,
+          "acknowledged_frames": 80,
+          "failed_posts": 0,
+          "policy_skipped_frames": 0,
+          "decoder_queue_drops": 263,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.76676,
+          "decode_to_ack_p95_ms": 532.765,
+          "gateway_gap_counts": {
+            "missing_frames": 76,
+            "stream_lost": 1
+          }
+        },
+        "night": {
+          "connections": 1,
+          "acknowledged_frames": 64,
+          "failed_posts": 0,
+          "policy_skipped_frames": 0,
+          "decoder_queue_drops": 211,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.76727,
+          "decode_to_ack_p95_ms": 525,
+          "gateway_gap_counts": {
+            "missing_frames": 62,
+            "source_timeout": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "nominal-5fps",
+      "detector": "yolox-tiny",
+      "fps_requested": 5,
+      "adaptive_fps": true,
+      "reconnected": true,
+      "unaffected_stream_advanced": true,
+      "source_gap_recorded": true,
+      "passed": true,
+      "streams": {
+        "street": {
+          "connections": 2,
+          "acknowledged_frames": 131,
+          "failed_posts": 0,
+          "policy_skipped_frames": 681,
+          "decoder_queue_drops": 2,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0.01504,
+          "decode_to_ack_p95_ms": 105.25,
+          "adaptive_lowest_feedback_fps": 5,
+          "adaptive_final_target_fps": 5,
+          "gateway_gap_counts": {
+            "stream_lost": 1,
+            "missing_frames": 1
+          }
+        },
+        "night": {
+          "connections": 1,
+          "acknowledged_frames": 107,
+          "failed_posts": 0,
+          "policy_skipped_frames": 553,
+          "decoder_queue_drops": 0,
+          "decoder_queue_startup_drops": 0,
+          "decoder_queue_drop_fraction": 0,
+          "decode_to_ack_p95_ms": 95.62,
+          "adaptive_lowest_feedback_fps": 5,
+          "adaptive_final_target_fps": 5,
+          "gateway_gap_counts": {
+            "source_timeout": 1
+          }
+        }
+      }
+    }
+  ],
+  "regression_checks": {
+    "moonbit_native_tests_passed": 14,
+    "python_tests_passed": 7,
+    "integration_bundle_schemas_passed": [
+      1,
+      2,
+      3
+    ],
+    "bundle_switch_passed": true,
+    "local_file_ndjson_matches_parent": {
+      "5_fps_frames": 4,
+      "source_rate_frames": 24
+    }
+  },
+  "evaluation_scope": "The RTSP test measures continuity, acknowledgements and latency. Crossing and occupancy accuracy with adaptive sampling remains unmeasured.",
+  "reproduce": {
+    "prerequisites": "Linux with taskset, the pinned toolchain from README.md, MediaMTX and FFmpeg with libx264 on PATH. Set the CPU lists to disjoint sets on your machine.",
+    "commands": [
+      "python -m pip install -r requirements.txt",
+      "moon build --target native --release",
+      "python scripts/fetch-demo.py --detector yolox-s --night",
+      "python scripts/fetch-demo.py --detector yolox-tiny --night",
+      "pipeline_cpus=16-19",
+      "publisher_cpus=24-27",
+      "run_rtsp() { local run=\"$1\"; shift; taskset -c \"$pipeline_cpus\" python scripts/verify.py --suite rtsp --bundle-schema 3 --cpu-limit 4 --rtsp-threads 1 --rtsp-publisher-cpus \"$publisher_cpus\" --mediamtx mediamtx --ffmpeg ffmpeg --output \"_build/validation/adaptive-rtsp-final/$run\" \"$@\"; }",
+      "run_rtsp fixed-1 --rtsp-detector yolox-s --rtsp-fps 12.5",
+      "run_rtsp adaptive-1 --rtsp-detector yolox-s --rtsp-fps 12.5 --rtsp-adaptive-fps",
+      "run_rtsp adaptive-2 --rtsp-detector yolox-s --rtsp-fps 12.5 --rtsp-adaptive-fps",
+      "run_rtsp fixed-2 --rtsp-detector yolox-s --rtsp-fps 12.5",
+      "run_rtsp nominal-5fps --rtsp-detector yolox-tiny --rtsp-fps 5 --rtsp-adaptive-fps"
+    ]
+  }
+}

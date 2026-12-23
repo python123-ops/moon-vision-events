@@ -197,6 +197,10 @@ PY
 
 `scripts/video.py --fps source` 按每个不同的源 PTS 取样。数字帧率按媒体时间限速。同一录像换帧率写入同一个事件库时，使用不同的 `--session-id`。RTSP 解码队列满时丢弃最早的待处理帧，保留序号缺口来截断越线证据。适配器报告队列丢帧数和比例，方便按现场算力选择帧率。
 
+RTSP 可用 `--fps 12.5 --adaptive-fps` 按处理能力调整采样。数字帧率为上限，适配器从 2 fps 与上限中的较小值起步。它用推理和提交的耗时降低过载时的目标帧率，在处理速度恢复后逐步提高。断流重连会保留耗时估计，并从新会话的媒体时间重新采样。
+
+摘要中的 `policy_skipped_frames` 统计编号前按采样策略跳过的帧，`decoder_queue_drops` 统计编号后被队列挤掉的帧，其中 `decoder_queue_startup_drops` 是每次连接首次送入推理前的丢帧。实际入库帧数见 `acknowledged_frames`，采样稀疏会影响越线确认和区域占用的观测密度。网关继续依据序号缺口和配置的 `max_gap_us` 记录缺帧。
+
 YOLOX-Tiny 固定输入 416×416，YOLOX-S 固定输入 640×640。切换模型时，将网关配置的 `model_sha256` 改为所用权重的哈希，并给适配器传入对应的 `--detector`。 [官方 YOLOX ONNX 权重](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0)
 
 用下列命令下载 YOLOX-S 权重并校验 SHA-256。配好官方 Urban1 图像包后做一次原帧率推理。脚本顺序读取 ZIP，限制并行推理队列，按帧号写出结果。之后可以复用同一份检测记录做低帧率对照。复用时核对权重哈希和所需时间点，保留时间戳并重新编排样本序号。
@@ -220,6 +224,9 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
   --rtsp-fps 12.5 --mediamtx mediamtx --ffmpeg ffmpeg --output _build/rtsp-yolox-s
 ~~~
 
+增加 `--rtsp-adaptive-fps` 可对照自适应模式，并从报告的 `gateway_gap_counts` 读取网关实际记录的缺帧和断流次数。
+
+配置 3 的双路 720p 测试将接入、推理和网关限制在 4 个逻辑 CPU，使用 YOLOX-S，每路请求 12.5 fps。固定和自适应各测两轮。开启自适应后，累计队列丢帧由 938 降到 2，网关的 `missing_frames` 由 284 降到 2。确认帧数从 297 降到 251，各路的解码到入库确认 P95 从 503–533 ms 升到 672–699 ms。两轮均记录断流并以新会话恢复。实际越线和占用精度仍需带标注验证。 [自适应采样实测与复现命令](verification/adaptive-rtsp.json)
 
 固定 Urban1 的 144 个参考越线事件、统计线和匹配容差，分别比较三档采样率。每档的配置 1 和 2 使用同一份检测框。
 

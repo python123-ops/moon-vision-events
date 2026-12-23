@@ -1,6 +1,7 @@
 """Run the gateway's reproducible integration, RTSP, or sustained-load checks."""
 
 import argparse
+import collections
 import concurrent.futures
 import contextlib
 import hashlib
@@ -319,6 +320,8 @@ def rtsp(stack, args, workspace):
     fps = sampling_rate(args.rtsp_fps)
     if args.rtsp_detector not in DETECTORS or not 1 <= args.rtsp_threads <= 16:
         raise ValueError("invalid RTSP detector or thread limit")
+    if args.rtsp_adaptive_fps and fps == "source":
+        raise ValueError("adaptive RTSP verification requires a numeric sampling rate")
     name = ("ssd_mobilenet_v1_12" if args.rtsp_detector == "ssd"
             else args.rtsp_detector.replace("-", "_"))
     model = args.rtsp_model or args.data / f"{name}.onnx"
@@ -362,23 +365,30 @@ def rtsp(stack, args, workspace):
     publisher("night")
     inference = {}
     for name in ("street", "night"):
-        inference[name] = spawn(stack, [
+        command = [
             sys.executable, "scripts/video.py", source(name), "--camera", name,
             "--model", model, "--detector", args.rtsp_detector, "--endpoint", base + "/v1/frames",
             "--seconds", "22", "--threads", str(args.rtsp_threads), "--fps", str(fps),
             "--summary", args.output / f"{name}.json",
-        ], args.output / f"{name}-adapter.log")
+        ]
+        if args.rtsp_adaptive_fps:
+            command.append("--adaptive-fps")
+        inference[name] = spawn(stack, command, args.output / f"{name}-adapter.log")
 
     def cameras():
         return {src["camera_id"]: src for src in get(base, "/healthz")["sources"]}
 
-    def both_present():
+    def both_online():
         states = cameras()
-        if all(states.get(cam, {}).get("online") and int(states[cam]["last_seq"]) >= 5 for cam in ("street", "night")):
-            return states
-        return None
+        return all(states.get(name, {}).get("online") for name in inference)
 
-    before = wait_for(both_present, seconds=25)
+    wait_for(both_online, seconds=25)
+    # Warm up both inference processes for the same interval before interrupting one source.
+    warmup_seconds = 4
+    time.sleep(warmup_seconds)
+    before = cameras()
+    assert all(before.get(name, {}).get("online") for name in inference)
+
     stop(first, crash=True)
 
     def unaffected_advanced():
@@ -398,8 +408,6 @@ def rtsp(stack, args, workspace):
         return None
 
     wait_for(resumed, seconds=20)
-    gaps = get(base, "/v1/gaps")["gaps"]
-    assert any(gap["camera_id"] == "street" and gap["reason"] in ("stream_lost", "source_timeout") for gap in gaps)
     stats = {}
     target_p95_ms = 1000
     minimum_acknowledged_frames = 30
@@ -412,10 +420,28 @@ def rtsp(stack, args, workspace):
             "p95_within_limit": latency is not None and latency <= target_p95_ms,
             "enough_acknowledged_frames": result["acknowledged_frames"] >= minimum_acknowledged_frames,
         }
+    gap_counts = {name: collections.Counter() for name in inference}
+    source_gap_recorded = False
+    cursor = 0
+    while True:
+        page = get(base, f"/v1/gaps?after={cursor}&limit=500")
+        for gap in page["gaps"]:
+            camera, reason = gap["camera_id"], gap["reason"]
+            gap_counts[camera][reason] += 1
+            if (camera == "street" and gap["session_id"] == before["street"]["session_id"]
+                    and reason in ("stream_lost", "source_timeout")):
+                source_gap_recorded = True
+        if len(page["gaps"]) < 500:
+            break
+        cursor = page["next_cursor"]
+    assert source_gap_recorded, "the interrupted publisher session has no recorded source gap"
+    for name, counts in gap_counts.items():
+        stats[name]["gateway_gap_counts"] = dict(counts)
     passed = all(row["p95_within_limit"] and row["enough_acknowledged_frames"] for row in stats.values())
     return {"input_resolution": "1280x720", "detector": args.rtsp_detector,
             "two_streams": True, "reconnected": True,
-            "unaffected_stream_advanced": True, "source_gap_recorded": True,
+            "unaffected_stream_advanced": True, "source_gap_recorded": source_gap_recorded,
+            "warmup_seconds": warmup_seconds,
             "streams": stats, "target_p95_ms": target_p95_ms,
             "minimum_acknowledged_frames": minimum_acknowledged_frames, "passed": passed,
             "publisher_cpu_list": args.rtsp_publisher_cpus}
@@ -439,6 +465,8 @@ def main():
     parser.add_argument("--rtsp-detector", default="ssd")
     parser.add_argument("--rtsp-model", type=Path)
     parser.add_argument("--rtsp-fps", default="5", help="sampling rate or 'source' for the RTSP test")
+    parser.add_argument("--rtsp-adaptive-fps", action="store_true",
+                        help="adjust the RTSP test sampling rate to processing capacity")
     parser.add_argument("--rtsp-threads", type=int, default=1)
     parser.add_argument("--rtsp-publisher-cpus", help="CPU list for the FFmpeg publishers")
     args = parser.parse_args()
