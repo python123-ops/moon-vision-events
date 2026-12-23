@@ -96,7 +96,7 @@ fn LineRule::advance_for_bundle(
   last : CrossingState?,
   bundle : Bundle,
 ) -> (CrossingState, Crossing?) {
-  if bundle.schema_version == 3 {
+  if bundle.schema_version >= 3 {
     let previous = match last {
       Some(ElapsedTime(state)) => Some(state)
       _ => None

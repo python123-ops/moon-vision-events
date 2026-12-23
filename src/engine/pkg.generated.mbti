@@ -123,6 +123,16 @@ pub fn LineRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonD
 pub fn LineRule::to_json(Self) -> @json.Json
 
 #derive(@json.ToJson)
+pub(all) struct MotionRule {
+  min_displacement : Double
+  hold_ms : Int32
+  zones_xyxy : Array[Array[Double]]?
+}
+pub fn MotionRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn MotionRule::to_json(Self) -> @json.Json
+pub impl @json.FromJson for MotionRule
+
+#derive(@json.ToJson)
 pub(all) struct Occupancy {
   bundle_id : String
   camera_id : String
@@ -142,6 +152,7 @@ pub fn Occupancy::to_json(Self) -> @json.Json
 pub(all) struct RegionRule {
   id : Int32
   vertices : Array[Array[Double]]
+  motion : MotionRule?
 }
 pub fn RegionRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
 pub fn RegionRule::to_json(Self) -> @json.Json

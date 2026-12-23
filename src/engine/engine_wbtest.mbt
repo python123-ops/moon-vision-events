@@ -12,7 +12,11 @@ fn test_bundle() -> Bundle {
         id: "gate",
         lines: [{ id: 1, start: [0.5, 0.2], end: [0.5, 0.8], }],
         regions: [
-          { id: 1, vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.9], [0.2, 0.9]], },
+          {
+            id: 1,
+            vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.9], [0.2, 0.9]],
+            motion: None,
+          },
         ],
       },
     ],

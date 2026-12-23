@@ -73,10 +73,56 @@ pub extend LineRule with ToJson::{to_json}
 pub extend LineRule with FromJson::{from_json}
 
 ///|
+/// Count a visible vehicle for hold_ms after its normalized bottom center moves
+/// at least min_displacement from the last qualifying position.
+#derive(ToJson)
+pub(all) struct MotionRule {
+  min_displacement : Double
+  hold_ms : Int32
+  zones_xyxy : Array[Array[Double]]?
+}
+
+///|
+pub extend MotionRule with ToJson::{to_json}
+
+///|
+pub impl FromJson for MotionRule with fn from_json(value, path) {
+  // A misspelled zone list would silently activate filtering on the entire ROI.
+  guard value is Object(fields) &&
+    value is { "min_displacement": distance, "hold_ms": Number(ms, ..), .. } &&
+    fields.length() == (if fields.contains("zones_xyxy") { 3 } else { 2 }) &&
+    1.0 <= ms &&
+    ms <= 3_600_000.0 &&
+    ms.to_int().to_double() == ms else {
+    raise @json.JsonDecodeError(
+      (
+        path, "expected min_displacement, integer hold_ms (1..3600000) and optional zones_xyxy",
+      ),
+    )
+  }
+  let zones = match fields.get("zones_xyxy") {
+    None => None
+    Some(boxes) => Some(@json.from_json(boxes, path=path.add_key("zones_xyxy")))
+  }
+  {
+    min_displacement: @json.from_json(
+      distance,
+      path=path.add_key("min_displacement"),
+    ),
+    hold_ms: ms.to_int(),
+    zones_xyxy: zones,
+  }
+}
+
+///|
+pub extend MotionRule with FromJson::{from_json}
+
+///|
 #derive(ToJson, FromJson)
 pub(all) struct RegionRule {
   id : Int32
   vertices : Array[Array[Double]]
+  motion : MotionRule?
 }
 
 ///|
@@ -209,6 +255,7 @@ fn is_sha256(value : String) -> Bool {
 pub fn Bundle::id(self : Bundle) -> String {
   let algorithm = match self.schema_version {
     1 => "moon-vision-events/0.1:mbmot/0.3.1"
+    4 => "moon-vision-events/occupancy-v4:mbmot/0.3.1"
     3 => "moon-vision-events/line-v3:mbmot/0.3.1"
     _ => "moon-vision-events/line-v2:mbmot/0.3.1"
   }
@@ -361,7 +408,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 3 &&
+    self.schema_version <= 4 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&
@@ -390,6 +437,14 @@ fn Bundle::validate(self : Bundle) -> Unit raise {
       raise Invalid("invalid or duplicate camera or rule ID")
     }
     ids[camera.id] = ()
+    for region in camera.regions {
+      if region.motion is Some(rule) {
+        guard self.schema_version == 4 else {
+          raise Invalid("region motion requires bundle schema 4")
+        }
+        rule.validate()
+      }
+    }
     ignore(analyzer(camera, self.stable_frames, 1, 1))
   }
 }

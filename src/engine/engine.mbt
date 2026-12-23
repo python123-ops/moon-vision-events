@@ -14,6 +14,7 @@ priv struct CameraSession {
   spatial : @analytics.SpatialAnalyzer
   mut frames : Int32
   mut counts : Array[(Int32, Int32)]
+  mut motion : Map[(Int32, Int32), MotionAnchor]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
   mut finite_lines : Map[(Int32, Int32), CrossingState]
 }
@@ -186,6 +187,7 @@ pub fn Engine::apply(
         ),
         frames: 0,
         counts: [],
+        motion: Map([]),
         line_evidence: Map([]),
         finite_lines: Map([]),
       }
@@ -218,9 +220,12 @@ pub fn Engine::apply(
     Some(previous) => self.occupancy_slices(session, frame, previous.pts_us)
     None => []
   }
-  session.counts = spatial
-    .region_counts()
-    .map(region => (region.region_id(), region.current_occupancy()))
+  session.counts = session.region_counts(
+    state.config.regions,
+    frame,
+    tracks,
+    spatial,
+  )
   session.frames += 1
   state.cursor = Some((frame.session_id, frame.seq))
   state.previous = Some({

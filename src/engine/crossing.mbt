@@ -23,13 +23,23 @@ priv struct LineEvidence {
 }
 
 ///|
+fn DetectionFrame::bottom_center(
+  self : DetectionFrame,
+  box : @mbmot.BoundingBox,
+) -> (Double, Double) {
+  (
+    (box.x1() + box.x2()) * 0.5 / self.width.to_double(),
+    box.y2() / self.height.to_double(),
+  )
+}
+
+///|
 fn LineRule::anchor(
   self : LineRule,
   frame : DetectionFrame,
   box : @mbmot.BoundingBox,
 ) -> Anchor {
-  let x = (box.x1() + box.x2()) * 0.5 / frame.width.to_double()
-  let y = box.y2() / frame.height.to_double()
+  let (x, y) = frame.bottom_center(box)
   let dx = self.end[0] - self.start[0]
   let dy = self.end[1] - self.start[1]
   let side = dx * (y - self.start[1]) - dy * (x - self.start[0])

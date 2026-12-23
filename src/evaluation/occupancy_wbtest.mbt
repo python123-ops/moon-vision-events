@@ -11,7 +11,13 @@ fn labelled_bundle() -> @engine.Bundle {
       {
         id: "gate",
         lines: [],
-        regions: [{ id: 1, vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8]], }],
+        regions: [
+          {
+            id: 1,
+            vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8]],
+            motion: None,
+          },
+        ],
       },
     ],
   }
