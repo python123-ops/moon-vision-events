@@ -26,6 +26,7 @@ ROUTE = [36, 40, 44, 48, 52, 56, 60]
 HISTORICAL_REPLAYS = {
     1: "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
     2: "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
+    3: "12a6ceb36099bd0dce472ecbaca753f53374e495ae5b028c9d56a6f61068f5b6",
 }
 
 
@@ -81,7 +82,13 @@ def write_json(path, data):
 
 
 def read_bundle(schema_version):
-    return json.loads(EXAMPLE.read_text(encoding="utf-8")) | {"schema_version": schema_version}
+    bundle = json.loads(EXAMPLE.read_text(encoding="utf-8")) | {"schema_version": schema_version}
+    if schema_version == 4:
+        for camera in bundle["cameras"]:
+            camera["regions"][0]["motion"] = {
+                "min_displacement": 0.03, "hold_ms": 2000, "zones_xyxy": [[0.2, 0.2, 0.8, 0.9]],
+            }
+    return bundle
 
 
 def frame(bundle, camera, session, seq, x, *, interval=200_000, boxes=1):
@@ -181,7 +188,7 @@ def replay_check(exe, workspace, bundle):
     historical = HISTORICAL_REPLAYS.get(bundle["schema_version"])
     if historical is not None:
         assert digest == historical
-    if bundle["schema_version"] == 3:
+    if bundle["schema_version"] >= 3:
         assert int(report["baseline_confirmation_delay_us"]["p95"]) == 300_000
         assert report["candidate_confirmation_delay_us"] == {
             "samples": 0, "p50": None, "p95": None, "max": None,
@@ -228,6 +235,18 @@ def integration(stack, args, workspace):
         post(base, row)
     assert len(get(base, "/v1/events")["events"]) == 1
     post(base, frame(bundle, "external", "stream-a", 8, 63), status=409)
+    if args.bundle_schema == 4:
+        for seq in range(1, 5):
+            assert post(base, frame(bundle, "external", "parked", seq, 40))["status"] == "accepted"
+        windows = get(base, "/v1/occupancy?camera=external")["windows"]
+        moving, = [row for row in windows if row["session_id"] == "stream-a"]
+        parked, = [row for row in windows if row["session_id"] == "parked"]
+        assert int(moving["occupied_us"]) > 0 and int(moving["peak"]) == 1
+        assert int(parked["observed_us"]) == 600_000
+        assert all(int(parked[key]) == 0 for key in ("occupied_us", "vehicle_us", "peak"))
+        report["motion"] = {"moving_occupied_us": int(moving["occupied_us"]),
+                            "parked_observed_us": int(parked["observed_us"]),
+                            "parked_occupied_us": int(parked["occupied_us"])}
     time.sleep(max(0, args.outage_seconds - (time.monotonic() - started)))
     outage = time.monotonic() - started
     receiver_db = workspace / "receiver.sqlite"
@@ -252,7 +271,7 @@ def bundle_switch(stack, args, workspace):
     bundle_path = workspace / "bundle.json"
     bundle_ids = []
     expected_events = []
-    schemas = (1, 2, 3) if args.bundle_schema == 3 else (1, 2)
+    schemas = range(1, max(2, args.bundle_schema) + 1)
     for schema in schemas:
         bundle = read_bundle(schema)
         write_json(bundle_path, bundle)
@@ -275,7 +294,9 @@ def bundle_switch(stack, args, workspace):
     assert get(base, "/healthz")["bundle_id"] == bundle_ids[0]
     assert get(base, "/v1/events")["events"] == expected_events
     for schema, bundle_id in zip(schemas, bundle_ids, strict=True):
-        assert get(base, f"/v1/bundle?{bundle_id}")["schema_version"] == schema
+        archived = get(base, f"/v1/bundle?{bundle_id}")
+        assert archived["schema_version"] == schema
+        assert archived["cameras"] == read_bundle(schema)["cameras"]
     return {"schema_sequence": [*schemas, 1], "archived_bundles": len(bundle_ids),
             "retained_events": len(expected_events), "event_ids_preserved": True}
 
@@ -474,7 +495,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
