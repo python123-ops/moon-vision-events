@@ -314,6 +314,35 @@ python scripts/gram_live.py --labels _build/data/gram-labels.zip \
 
 两种模型均未达到越线部署门槛。自适应模式下，Tiny 的占用判断有 71.86%–71.90% 的观测时间与标注不符，同一时间轴换成人工框后降到 3.42%–3.57%。首轮 Tiny 有 5,729 帧标注为空闲，其中 5,499 帧在左上角为 (30, 210) 的网格内出现车辆框。可从首帧复核画面左侧车辆与标注的对应关系。 [两轮逐项数据与复现命令](verification/labeled-live-replay.json)
 
+### 用同一批检测框比较占用规则
+
+完成上面的回放后，可以直接复用检测记录，无需再次推理。
+
+~~~sh
+python scripts/gram_live.py --labels _build/data/gram-labels.zip \
+  --reuse-recordings _build/live-tiny --detector yolox-tiny --model _build/data/yolox_tiny.onnx \
+  --fps 12.5 --threads 1 --motion-rule examples/urban1-motion.json --output _build/motion-tiny
+~~~
+
+指定 `--motion-rule` 后，`results.json` 的 `occupancy` 保存所选规则的结果。`occupancy_controls.presence` 对照配置 3 的全部在场车辆。若规则指定了矩形，`occupancy_controls.whole_region` 还会用同一位移和时长对整个区域过滤。脚本逐条核对越线匹配、确认延迟统计、时间轴和观测覆盖。越线未达标时依然退出 3。
+
+以下为 Urban1 两轮自适应采样的结果。占用错误时间占比等于误报与漏报时长之和除以有效观测时长。每条记录均观测到至少 936.96 秒，标注总长为 937.36 秒。
+
+| 模型 | 统计范围 | 误报（秒） | 漏报（秒） | 占用错误时间占比 |
+| --- | --- | ---: | ---: | ---: |
+| YOLOX-Tiny | 全部在场车辆 | 671.68–671.84 | 1.64–2.08 | 71.86%–71.90% |
+| YOLOX-Tiny | 全区域检查运动 | 168.32–169.04 | 94.88–98.52 | 28.17%–28.47% |
+| YOLOX-Tiny | 仅指定矩形检查运动 | 207.44–208.08 | 12.60–12.84 | 23.48%–23.57% |
+| YOLOX-S | 全部在场车辆 | 660.08–661.16 | 4.00–4.96 | 70.86%–71.07% |
+| YOLOX-S | 全区域检查运动 | 133.32–138.96 | 149.32–159.76 | 30.76%–31.27% |
+| YOLOX-S | 仅指定矩形检查运动 | 158.80–166.80 | 42.56–45.32 | 21.78%–22.34% |
+
+指定矩形后，两种模型相对原规则都减少了误报，也漏掉了更多真实占用时间。路口排队和停车位统计需要保留静止车辆，应按机位选择规则。示例矩形根据 Urban1 画面和首轮记录划定，两轮使用同一段视频，尚未验证其他机位。固定采样的 YOLOX-S 仅有 0.08–0.16 秒有效观测，不能据此判断效果。
+
+两种采样方式共 8 条记录、44,364 帧，三种规则下的越线匹配结果一致。两种模型的自适应越线表现仍未达到部署门槛。详见[逐条对照数据和复现命令](verification/motion-occupancy.json)。
+
+另用四路合成检测框单独测试网关，每路 10 fps、每帧 24 个框。配置 3、4 依次各运行 60 秒，均提交 2,400 帧，未出现拒收和缺测。HTTP 请求至提交确认的 P95 所在区间上界分别为 16 ms 和 14 ms。另一次配置 4 测试与离线评分同时运行，区间上界为 30 ms。该测试不含解码和推理，每种条件只测一次。
+
 ## 来源
 
 - 复用 [MBMOT 0.3.1](https://github.com/python123-ops/mbmot/releases/tag/v0.3.1) 的跟踪和空间状态以及 [MoonDetEval 0.2.2](https://github.com/python123-ops/moondeteval/releases/tag/v0.2.2) 的检测指标。新增功能为多路接入、带证据的有限线段事件、投递事务和业务事件级验收。

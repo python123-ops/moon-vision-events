@@ -3,6 +3,7 @@
 import argparse
 import collections
 import contextlib
+import copy
 import hashlib
 import json
 import subprocess
@@ -181,13 +182,68 @@ def score(executable, workspace, bundle, frames, output=None):
         raise RuntimeError(process.stderr.decode(errors="replace"))
     if output:
         output.write_bytes(process.stdout)
-    report = json.loads(process.stdout)
+    return json.loads(process.stdout)
+
+
+def score_summary(report):
     return {
         "data_fingerprint": report["data_fingerprint"], "frames": report["frames"],
         "gap_count": report["gap_count"], "crossings": report["crossings"]["score"],
         "confirmation_delay_us": report["confirmation_delay_us"],
         "crossing_limits_met": report["crossing_limits_met"], "occupancy": report["occupancy"],
     }
+
+
+def read_motion_rule(path):
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError("duplicate field in motion rule")
+        return fields
+
+    motion = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_fields)
+    if not isinstance(motion, dict):
+        raise ValueError("--motion-rule must contain a JSON object")
+    return motion
+
+
+def urban_bundle(model_sha256, motion=None):
+    bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": 3}
+    if motion is not None:
+        required = {"min_displacement", "hold_ms"}
+        if (not isinstance(motion, dict) or not required <= motion.keys()
+                or motion.keys() - required - {"zones_xyxy"}
+                or ("zones_xyxy" in motion and not isinstance(motion["zones_xyxy"], list))):
+            raise ValueError("expected min_displacement, hold_ms and optional zones_xyxy")
+        bundle["schema_version"] = 4
+        bundle["cameras"][0]["regions"][0]["motion"] = motion
+    return bundle
+
+
+def occupancy_controls(bundle):
+    """Keep the model, camera geometry and crossing policy fixed."""
+    region = bundle["cameras"][0]["regions"][0]
+    if "motion" not in region:
+        return {}
+    presence = copy.deepcopy(bundle)
+    del presence["cameras"][0]["regions"][0]["motion"]
+    presence["schema_version"] = 3
+    controls = {"presence": presence}
+    if "zones_xyxy" in region["motion"]:
+        whole = copy.deepcopy(bundle)
+        del whole["cameras"][0]["regions"][0]["motion"]["zones_xyxy"]
+        controls["whole_region"] = whole
+    return controls
+
+
+def checked_occupancy(selected, control):
+    for key in ("data_fingerprint", "frames", "gap_count", "crossings", "confirmation_delay_us"):
+        if selected[key] != control[key]:
+            raise ValueError(f"motion changed {key} on identical detections")
+    for key in ("labelled_us", "observed_us", "observed_windows"):
+        if selected["occupancy"][key] != control["occupancy"][key]:
+            raise ValueError(f"motion changed occupancy coverage: {key}")
+    return control["occupancy"]
 
 
 def evaluate_pair(args, workspace, bundle):
@@ -201,6 +257,9 @@ def evaluate_pair(args, workspace, bundle):
     manual_bundle = workspace / "manual-bundle.tmp"
     manual_frames = workspace / "manual-frames.tmp"
     gram.write_json(manual_bundle, bundle | {"model_sha256": gram.DATASET_SHA256})
+    controls = occupancy_controls(bundle)
+    for name, config in controls.items():
+        gram.write_json(workspace / f"{name}.tmp", config)
     records = args.reuse_recordings or workspace
     results = {}
     for mode in MODES:
@@ -214,15 +273,21 @@ def evaluate_pair(args, workspace, bundle):
             raise ValueError(f"{mode} replay and gateway frame totals differ")
         if report["data_fingerprint"] != manual["data_fingerprint"]:
             raise ValueError("manual and model detections cover different timelines")
-        results[mode] = report | {
-            "recording_sha256": sha256(frames), "adapter": summary, "manual_boxes": manual,
+        results[mode] = score_summary(report) | {
+            "recording_sha256": sha256(frames), "adapter": summary, "manual_boxes": score_summary(manual),
             "empty_region_detections": empty_region_detections(frames, occupancy, bundle["minimum_score"]),
         }
+        if controls:
+            results[mode]["occupancy_controls"] = {
+                name: checked_occupancy(report, score(args.exe, workspace, workspace / f"{name}.tmp", frames))
+                for name in controls
+            }
     return {
         "dataset": "GRAM-RTM Urban1", "labels_sha256": gram.DATASET_SHA256,
         "source_frames": gram.URBAN1_FRAMES, "nominal_source_fps": gram.FPS,
         "reference_crossings": len(truth), "bundle_schema": bundle["schema_version"],
         "detector": args.detector, "results": results,
+        **({"motion": bundle["cameras"][0]["regions"][0]["motion"]} if controls else {}),
     }
 
 
@@ -234,6 +299,7 @@ def main():
     source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
     parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
     parser.add_argument("--model", required=True, type=Path)
+    parser.add_argument("--motion-rule", type=Path, help="v4 JSON motion rule for the Urban1 region")
     parser.add_argument("--fps", default=12.5, type=float)
     parser.add_argument("--threads", default=1, type=int)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
@@ -243,7 +309,8 @@ def main():
         parser.error("expected 1 to 60 fps and 1 to 16 inference threads")
     if sha256(args.labels) != gram.DATASET_SHA256:
         raise ValueError("GRAM-RTM development kit checksum mismatch")
-    bundle = gram.bundle_for(sha256(args.model), 0.1) | {"schema_version": 3}
+    motion = read_motion_rule(args.motion_rule) if args.motion_rule else None
+    bundle = urban_bundle(sha256(args.model), motion)
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as temporary:
         workspace = Path(temporary)

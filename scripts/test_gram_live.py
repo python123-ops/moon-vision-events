@@ -7,7 +7,8 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import gram
-from gram_live import empty_region_detections, manual_boxes, recording_frames, write_manual
+from gram_live import (checked_occupancy, empty_region_detections, manual_boxes,
+                       occupancy_controls, read_motion_rule, recording_frames, urban_bundle, write_manual)
 
 
 class LabelledReplayTests(unittest.TestCase):
@@ -33,6 +34,46 @@ class LabelledReplayTests(unittest.TestCase):
         self.frames.write_text("".join(json.dumps(row) + "\n" for row in self.rows), encoding="utf-8")
         with patch.object(gram, "URBAN1_FRAMES", 5):
             return list(recording_frames(self.frames, self.summary, adaptive, self.args, "a" * 64))
+
+    def test_motion_produces_independent_presence_and_whole_region_controls(self):
+        motion = {"min_displacement": 0.03, "hold_ms": 2000}
+        selected = motion | {"zones_xyxy": [[0.1, 0.3, 0.4, 0.6]]}
+        model = self.summary["model_sha256"]
+        bundle = urban_bundle(model, selected)
+        controls = occupancy_controls(bundle)
+        self.assertEqual(bundle["schema_version"], 4)
+        self.assertEqual(bundle["cameras"][0]["regions"][0]["motion"], selected)
+        self.assertEqual(controls["presence"], urban_bundle(model))
+        self.assertEqual(controls["whole_region"], urban_bundle(model, motion))
+        self.assertEqual(occupancy_controls(controls["whole_region"]), {"presence": urban_bundle(model)})
+        self.assertEqual(occupancy_controls(controls["presence"]), {})
+
+    def test_misspelled_zones_cannot_silently_filter_the_entire_region(self):
+        motion = {"min_displacement": 0.03, "hold_ms": 2000}
+        for invalid in [{}, motion | {"zone_xyxy": []}, motion | {"zones_xyxy": None}]:
+            with self.assertRaisesRegex(ValueError, "zones_xyxy"):
+                urban_bundle(self.summary["model_sha256"], invalid)
+
+    def test_motion_file_cannot_replace_settings_with_duplicate_keys_or_null(self):
+        path = self.directory / "motion.json"
+        path.write_text('{"hold_ms":200,"hold_ms":400}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "duplicate field"):
+            read_motion_rule(path)
+        path.write_text("null", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "JSON object"):
+            read_motion_rule(path)
+
+    def test_controls_must_preserve_coverage_and_individual_crossing_matches(self):
+        occupancy = {"labelled_us": "300", "observed_us": "250", "observed_windows": 1}
+        report = {"data_fingerprint": "abc", "frames": 3, "gap_count": 0, "confirmation_delay_us": {},
+                  "crossings": {"score": {"f1": 1}, "matched": [100]}, "occupancy": occupancy}
+        changed = occupancy | {"false_positive_us": "100"}
+        self.assertEqual(checked_occupancy(report, report | {"occupancy": changed}), changed)
+        for key, value in [("data_fingerprint", "def"), ("gap_count", 1),
+                           ("crossings", report["crossings"] | {"matched": [101]}),
+                           ("occupancy", occupancy | {"observed_us": "240"})]:
+            with self.assertRaisesRegex(ValueError, "motion changed"):
+                checked_occupancy(report, report | {key: value})
 
     def test_manual_boxes_follow_media_time_and_preserve_queue_losses(self):
         boxes = manual_boxes([{"image_id": 5, "bbox": [10, 15, 25, 30]}])
