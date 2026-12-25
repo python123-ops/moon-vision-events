@@ -17,6 +17,8 @@ priv struct CameraSession {
   mut motion : Map[(Int32, Int32), MotionAnchor]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
   mut finite_lines : Map[(Int32, Int32), CrossingState]
+  mut passages : Array[Passage]
+  mut next_passage_id : Int32
 }
 
 ///|
@@ -190,6 +192,8 @@ pub fn Engine::apply(
         motion: Map([]),
         line_evidence: Map([]),
         finite_lines: Map([]),
+        passages: [],
+        next_passage_id: 1,
       }
       state.current = Some(active)
       active
@@ -213,6 +217,8 @@ pub fn Engine::apply(
   let tracks = tracked.tracks()
   let events = if self.bundle.schema_version == 1 {
     self.legacy_events(session, state.config.lines, frame, tracks, spatial)
+  } else if self.bundle.schema_version == 5 {
+    self.passage_events(session, state.config.lines, frame, detections)
   } else {
     self.finite_events(session, state.config.lines, frame, tracks)
   }
@@ -272,7 +278,16 @@ fn Engine::legacy_events(
         (Some(track), Some({ pending: Some(crossing), .. })) if crossing.direction ==
           direction &&
           frame.seq - crossing.after_seq < self.bundle.stable_frames =>
-          events.push(self.line_event(session, frame, line_id, track, crossing))
+          events.push(
+            self.line_event(
+              session,
+              frame,
+              line_id,
+              track_id,
+              track.bbox(),
+              crossing,
+            ),
+          )
         _ => ()
       }
     }
@@ -301,7 +316,9 @@ fn Engine::finite_events(
       )
       evidence[key] = state
       if crossing is Some(hit) {
-        events.push(self.line_event(session, frame, line.id, track, hit))
+        events.push(
+          self.line_event(session, frame, line.id, track.track_id(), box, hit),
+        )
       }
     }
   }
@@ -315,12 +332,11 @@ fn Engine::line_event(
   session : CameraSession,
   frame : DetectionFrame,
   line_id : Int32,
-  track : @mbmot.Track,
+  track_id : Int32,
+  box : @mbmot.BoundingBox,
   crossing : Crossing,
 ) -> VisionEvent {
   let direction = crossing.direction
-  let track_id = track.track_id()
-  let box = track.bbox()
   let event_id = sha256_text(
     "\{self.bundle_id}/\{frame.camera_id}/\{frame.session_id}/\{session.first_seq}/\{frame.seq}/\{line_id}/\{track_id}/\{direction}",
   )

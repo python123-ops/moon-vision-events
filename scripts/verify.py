@@ -27,6 +27,7 @@ HISTORICAL_REPLAYS = {
     1: "2c54867aa2caad7b3ade5e1c1b6313b8607e6f0ada05b2f3055b10bc38cfd412",
     2: "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
     3: "12a6ceb36099bd0dce472ecbaca753f53374e495ae5b028c9d56a6f61068f5b6",
+    4: "8b912e9c268fafdfdff650c7f3f65e657c898954b3aee1a183fdddfd52d57872",
 }
 
 
@@ -83,7 +84,7 @@ def write_json(path, data):
 
 def read_bundle(schema_version):
     bundle = json.loads(EXAMPLE.read_text(encoding="utf-8")) | {"schema_version": schema_version}
-    if schema_version == 4:
+    if schema_version >= 4:
         for camera in bundle["cameras"]:
             camera["regions"][0]["motion"] = {
                 "min_displacement": 0.03, "hold_ms": 2000, "zones_xyxy": [[0.2, 0.2, 0.8, 0.9]],
@@ -235,7 +236,7 @@ def integration(stack, args, workspace):
         post(base, row)
     assert len(get(base, "/v1/events")["events"]) == 1
     post(base, frame(bundle, "external", "stream-a", 8, 63), status=409)
-    if args.bundle_schema == 4:
+    if args.bundle_schema >= 4:
         for seq in range(1, 5):
             assert post(base, frame(bundle, "external", "parked", seq, 40))["status"] == "accepted"
         windows = get(base, "/v1/occupancy?camera=external")["windows"]
@@ -495,7 +496,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4, 5), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
