@@ -1,0 +1,25 @@
+{
+  "schema_version": 5,
+  "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+  "minimum_score": 0.1,
+  "stable_frames": 2,
+  "max_gap_us": 800000,
+  "window_us": 10000000,
+  "cameras": [
+    {
+      "id": "urban1",
+      "lines": [{"id": 1, "start": [0.03, 0.63], "end": [0.80, 0.63]}],
+      "regions": [
+        {
+          "id": 1,
+          "vertices": [[0.03, 0.63], [0.76, 0.63], [0.76, 0.90], [0.03, 0.90]],
+          "motion": {
+            "min_displacement": 0.03,
+            "hold_ms": 2000,
+            "zones_xyxy": [[0.03, 0.63, 0.17, 0.70], [0.58, 0.63, 0.76, 0.90]]
+          }
+        }
+      ]
+    }
+  ]
+}

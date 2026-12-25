@@ -1,0 +1,263 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-25",
+  "toolchain": {
+    "moon": "0.1.20261104",
+    "moonc": "0.10.20+65efd5b93",
+    "python": "3.12.3",
+    "av": "15.1.0",
+    "onnxruntime": "1.22.1",
+    "ffmpeg": "7.0.2",
+    "mediamtx": "1.22.1"
+  },
+  "scope": {
+    "crossings": "See crossings-v5.json. Only the labelled cases determine the crossing gate.",
+    "load": "Synthetic HTTP submissions with a moving box and 23 static boxes. One paced run. Excludes video inference.",
+    "rtsp": "Two local 720p publishers, adaptive YOLOX-Tiny capped at 5 fps. Stream progress is checked during a forced outage on street. The log includes gaps observed through adapter shutdown.",
+    "motion": "Rescored the first fixed and adaptive YOLOX-Tiny recordings from labeled-live-replay.json. All controls use schema 5.",
+    "remaining": [
+      "Eight-hour paced soak",
+      "Independent night crossing annotations",
+      "Site-specific field validation"
+    ]
+  },
+  "reproduction": {
+    "integration": "for v in 1 2 3 4 5; do python scripts/verify.py --bundle-schema $v --output _build/acceptance/integration-$v; done",
+    "bundle_switch": "python scripts/verify.py --suite bundle-switch --bundle-schema 5 --output _build/acceptance/bundle-switch",
+    "load": "python scripts/verify.py --suite load --bundle-schema 5 --load-seconds 180 --output _build/acceptance/load-v5",
+    "rtsp": "python scripts/verify.py --suite rtsp --bundle-schema 5 --rtsp-detector yolox-tiny --rtsp-fps 5 --rtsp-adaptive-fps --mediamtx mediamtx --ffmpeg ffmpeg --data _build/data --output _build/acceptance/rtsp-v5",
+    "motion": "python scripts/gram_live.py --bundle-schema 5 --detector yolox-tiny --labels _build/data/gram-labels.zip --reuse-recordings _build/validation/labeled-live/yolox-tiny --model _build/data/yolox_tiny.onnx --motion-rule examples/urban1-motion.json --output _build/acceptance/motion-v5",
+    "prepare_urban1": [
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_tiny.onnx --detector yolox-tiny --sample-stride 1 --workers 8 --threads 1 --output _build/validation/high-rate/tiny-stride1",
+      "python scripts/gram.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --model _build/data/yolox_s.onnx --detector yolox-s --sample-stride 1 --workers 8 --threads 1 --output _build/validation/high-rate/s-stride1"
+    ],
+    "live_inputs": "Use the two live runs described in labeled-live-replay.json. For run 1 set --output to _build/validation/labeled-live/yolox-tiny or _build/validation/labeled-live/yolox-s. Repeat under _build/validation/labeled-live-repeat for run 2. Queue drops and sampling times depend on runtime load.",
+    "night": [
+      "mkdir -p _build/acceptance/night",
+      "python scripts/video.py _build/data/night.webm --camera night --session-id night --model _build/data/yolox_tiny.onnx --detector yolox-tiny --fps 5 --threads 2 --record _build/acceptance/night/tiny.ndjson --summary _build/acceptance/night/tiny.json",
+      "python scripts/video.py _build/data/night.webm --camera night --session-id night --model _build/data/yolox_s.onnx --detector yolox-s --fps 5 --threads 2 --record _build/acceptance/night/s.ndjson --summary _build/acceptance/night/s.json"
+    ],
+    "urban1_5fps": "python scripts/verify_crossings.py --urban1-tiny _build/validation/high-rate/tiny-stride1/detections.ndjson --urban1-s _build/validation/high-rate/s-stride1/detections.ndjson --strides 5 --output _build/acceptance/urban1-5fps",
+    "all_recordings": "python scripts/verify_crossings.py --urban1-tiny _build/validation/high-rate/tiny-stride1/detections.ndjson --urban1-s _build/validation/high-rate/s-stride1/detections.ndjson --live _build/validation/labeled-live --live _build/validation/labeled-live-repeat --roads --night _build/acceptance/night --output _build/acceptance/crossings-v5"
+  },
+  "integration": {
+    "replay_sha256": "e7b07c24cb0c5136c1f0bba18d42f2415cc3f72a6b398a9ae40d9b913dfd2e9c",
+    "regression_exit": 3,
+    "baseline_f1": 1,
+    "motion": {
+      "moving_occupied_us": 1000000,
+      "parked_observed_us": 600000,
+      "parked_occupied_us": 0
+    },
+    "receiver_outage_seconds": 2.001,
+    "committed_before_crash": 1,
+    "received_after_restart": 1,
+    "pending_after_recovery": 0,
+    "conflicting_input": 409,
+    "retired_input": 409,
+    "false_crossings_across_gap": 0,
+    "platform": "Linux x86_64",
+    "bundle_schema": 5,
+    "logical_cpus_available": 4
+  },
+  "bundle_switch": {
+    "schema_sequence": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      1
+    ],
+    "archived_bundles": 5,
+    "retained_events": 5,
+    "event_ids_preserved": true,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4
+  },
+  "load": {
+    "streams": 4,
+    "source_fps": 10,
+    "boxes_per_frame": 24,
+    "simulated_seconds": 180.0,
+    "paced": true,
+    "committed_frames": 7200,
+    "elapsed_seconds": 179.916,
+    "request_to_ack_p95_ms_upper_bin": 20,
+    "p95_histogram_cap_ms": 1000,
+    "gateway_peak_rss_kib_sampled": 6084,
+    "database_bytes": 901120,
+    "database_wal_bytes": 1091832,
+    "metrics": "vision_frames_committed_total 7200\nvision_frames_duplicate_total 0\nvision_requests_rejected_total 0\nvision_events_retained 1028\nvision_gaps_retained 0\nvision_outbox_pending 0\nvision_outbox_deliveries_total 0\nvision_outbox_failures_total 0\nvision_sqlite_pages 220\nvision_sqlite_free_pages 0\nvision_source_online{camera=\"load-0\"} 1\nvision_source_online{camera=\"load-1\"} 1\nvision_source_online{camera=\"load-2\"} 1\nvision_source_online{camera=\"load-3\"} 1\n",
+    "platform": "Linux x86_64",
+    "bundle_schema": 5,
+    "logical_cpus_available": 4
+  },
+  "rtsp": {
+    "input_resolution": "1280x720",
+    "detector": "yolox-tiny",
+    "two_streams": true,
+    "reconnected": true,
+    "unaffected_stream_advanced": true,
+    "source_gap_recorded": true,
+    "warmup_seconds": 4,
+    "streams": {
+      "street": {
+        "camera": "street",
+        "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+        "fps_requested": 5.0,
+        "model_input_max_width": 416,
+        "cpu_threads": 1,
+        "connections": 2,
+        "sampled_frames": 131,
+        "acknowledged_frames": 131,
+        "failed_posts": 0,
+        "adaptive_fps": true,
+        "policy_skipped_frames": 681,
+        "decoder_queue_drops": 2,
+        "decoder_queue_startup_drops": 0,
+        "decoder_queue_drop_fraction": 0.015037593984962405,
+        "latency_samples": 131,
+        "decode_to_ack_p95_ms": 85.9705,
+        "adaptive_floor_fps": 2.0,
+        "adaptive_lowest_feedback_fps": 5.0,
+        "adaptive_final_target_fps": 5.0,
+        "p95_within_limit": true,
+        "enough_acknowledged_frames": true,
+        "gateway_gap_counts": {
+          "stream_lost": 1,
+          "missing_frames": 1
+        }
+      },
+      "night": {
+        "camera": "night",
+        "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+        "fps_requested": 5.0,
+        "model_input_max_width": 416,
+        "cpu_threads": 1,
+        "connections": 1,
+        "sampled_frames": 107,
+        "acknowledged_frames": 107,
+        "failed_posts": 0,
+        "adaptive_fps": true,
+        "policy_skipped_frames": 553,
+        "decoder_queue_drops": 0,
+        "decoder_queue_startup_drops": 0,
+        "decoder_queue_drop_fraction": 0.0,
+        "latency_samples": 107,
+        "decode_to_ack_p95_ms": 83.28179999999998,
+        "adaptive_floor_fps": 2.0,
+        "adaptive_lowest_feedback_fps": 5.0,
+        "adaptive_final_target_fps": 5.0,
+        "p95_within_limit": true,
+        "enough_acknowledged_frames": true,
+        "gateway_gap_counts": {
+          "source_timeout": 1
+        }
+      }
+    },
+    "target_p95_ms": 1000,
+    "minimum_acknowledged_frames": 30,
+    "passed": true,
+    "publisher_cpu_list": null,
+    "platform": "Linux x86_64",
+    "bundle_schema": 5,
+    "logical_cpus_available": 4
+  },
+  "motion": {
+    "fixed": {
+      "recording_sha256": "fadd1da4c29c6f27229a3290b11b4452c9b739c762e99b7941982748d65b2fdb",
+      "data_fingerprint": "1c136a3ed8e74dc1c8aeb54a00a3bd422eb6ec9bc95fb9896b94706ef4405a06",
+      "frames": 9630,
+      "gap_count": 2081,
+      "crossings": {
+        "tp": 24,
+        "fp": 4,
+        "fn_count": 120,
+        "precision": 0.8571428571428571,
+        "recall": 0.16666666666666666,
+        "f1": 0.27906976744186046,
+        "count_wape": 0.8055555555555556
+      },
+      "occupancy": {
+        "labelled_us": "937360000",
+        "observed_us": "603840000",
+        "false_positive_us": "38160000",
+        "false_negative_us": "51520000",
+        "coverage_fraction": 0.644192199368439,
+        "error_fraction": 0.14851616322204558,
+        "observed_windows": 94,
+        "window_mae": 0.10698878786952434
+      },
+      "occupancy_controls": {
+        "presence": {
+          "labelled_us": "937360000",
+          "observed_us": "603840000",
+          "false_positive_us": "313320000",
+          "false_negative_us": "44520000",
+          "coverage_fraction": 0.644192199368439,
+          "error_fraction": 0.5926073131955485,
+          "observed_windows": 94,
+          "window_mae": 0.5084618377567431
+        },
+        "whole_region": {
+          "labelled_us": "937360000",
+          "observed_us": "603840000",
+          "false_positive_us": "27080000",
+          "false_negative_us": "132520000",
+          "coverage_fraction": 0.644192199368439,
+          "error_fraction": 0.26430842607313193,
+          "observed_windows": 94,
+          "window_mae": 0.22575996676850735
+        }
+      }
+    },
+    "adaptive": {
+      "recording_sha256": "1c9e3ac6f5b0a4afe033a6ed9159dd008b6e7109936d765c74fb1a614f2dbf8e",
+      "data_fingerprint": "7b8272953a4b519afffde1204640aceb55abeeab03c5b38e201d6bc3126aa9fb",
+      "frames": 7937,
+      "gap_count": 1,
+      "crossings": {
+        "tp": 131,
+        "fp": 16,
+        "fn_count": 13,
+        "precision": 0.891156462585034,
+        "recall": 0.9097222222222222,
+        "f1": 0.9003436426116839,
+        "count_wape": 0.020833333333333332
+      },
+      "occupancy": {
+        "labelled_us": "937360000",
+        "observed_us": "936960000",
+        "false_positive_us": "207440000",
+        "false_negative_us": "12600000",
+        "coverage_fraction": 0.9995732696082615,
+        "error_fraction": 0.2348446038251366,
+        "observed_windows": 94,
+        "window_mae": 0.20996280756700583
+      },
+      "occupancy_controls": {
+        "presence": {
+          "labelled_us": "937360000",
+          "observed_us": "936960000",
+          "false_positive_us": "671680000",
+          "false_negative_us": "1640000",
+          "coverage_fraction": 0.9995732696082615,
+          "error_fraction": 0.7186219262295082,
+          "observed_windows": 94,
+          "window_mae": 0.715517676464331
+        },
+        "whole_region": {
+          "labelled_us": "937360000",
+          "observed_us": "936960000",
+          "false_positive_us": "169040000",
+          "false_negative_us": "94880000",
+          "coverage_fraction": 0.9995732696082615,
+          "error_fraction": 0.281676912568306,
+          "observed_windows": 94,
+          "window_mae": 0.24327718913317514
+        }
+      }
+    }
+  }
+}

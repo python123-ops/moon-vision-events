@@ -33,8 +33,8 @@ def write_json(path, data):
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-def box_clip(values):
-    limits = [WIDTH, HEIGHT, WIDTH, HEIGHT]
+def box_clip(values, width=WIDTH, height=HEIGHT):
+    limits = [width, height, width, height]
     box = [min(float(limit), max(0.0, float(value))) for limit, value in zip(limits, values, strict=True)]
     if box[0] >= box[2] or box[1] >= box[3]:
         return None
@@ -46,17 +46,24 @@ def coco_box(xyxy):
     return [left, top, right - left, bottom - top]
 
 
-def anchor(xyxy):
-    return (xyxy[0] + xyxy[2]) / (2 * WIDTH), xyxy[3] / HEIGHT
+def anchor(xyxy, width=WIDTH, height=HEIGHT):
+    return (xyxy[0] + xyxy[2]) / (2 * width), xyxy[3] / height
 
 
-def ground_truth(archive, stride, *, occupancy_labels=None):
-    prefix = "GRAM-RTMv4/Annotations/Urban1/xml/"
+def scene_dimensions(scene):
+    return {"Urban1": (WIDTH, HEIGHT, URBAN1_FRAMES),
+            "M-30": (800, 480, 7520), "M-30-HD": (1200, 720, 9390)}[scene]
+
+
+def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", collect_boxes=True):
+    width, height, frame_count = scene_dimensions(scene)
+    camera = scene.lower()
+    prefix = f"GRAM-RTMv4/Annotations/{scene}/xml/"
     # The official evaluation scripts pair detection frame i with annotation (i-1).xml.
     index = {int(Path(name).stem) + 1: name for name in archive.namelist()
              if name.startswith(prefix) and name.endswith(".xml")}
-    if set(index) != set(range(1, URBAN1_FRAMES + 1)):
-        raise ValueError("incomplete Urban1 manual annotation sequence")
+    if set(index) != set(range(1, frame_count + 1)):
+        raise ValueError(f"incomplete {scene} manual annotation sequence")
     last_sample = (len(index) - 1) // stride * stride * FRAME_US
     references = []
     previous = {}
@@ -64,20 +71,24 @@ def ground_truth(archive, stride, *, occupancy_labels=None):
     region_truth = collections.defaultdict(lambda: [0, 0])
     for frame_id, name in sorted(index.items()):
         root = ET.fromstring(archive.read(name))
+        if root.find("size") is not None and (
+                int(root.findtext("size/width")), int(root.findtext("size/height"))) != (width, height):
+            raise ValueError(f"unexpected {scene} dimensions at frame {frame_id}")
         timestamp = (frame_id - 1) * FRAME_US
         sampled = (frame_id - 1) % stride == 0
         if sampled:
-            images.append({"id": frame_id, "width": WIDTH, "height": HEIGHT})
+            images.append({"id": frame_id, "width": width, "height": height})
         occupied = False
         for item in root.findall("object"):
             if item.findtext("class") not in VEHICLES:
                 continue
-            bbox = box_clip([item.findtext(f"bndbox/{key}") for key in ("xmin", "ymin", "xmax", "ymax")])
+            bbox = box_clip([item.findtext(f"bndbox/{key}") for key in ("xmin", "ymin", "xmax", "ymax")],
+                            width, height)
             if bbox is None:
                 continue
-            x, y = anchor(bbox)
+            x, y = anchor(bbox, width, height)
             occupied |= REGION[0] < x < REGION[2] and REGION[1] < y < REGION[3]
-            if sampled:
+            if sampled and collect_boxes:
                 box = coco_box(bbox)
                 annotations.append({"id": len(annotations) + 1, "image_id": frame_id,
                                     "category_id": 1, "bbox": box, "area": box[2] * box[3], "iscrowd": 0})
@@ -91,7 +102,7 @@ def ground_truth(archive, stride, *, occupancy_labels=None):
             fraction = (LINE[1] - old[2]) / (y - old[2])
             crossing_x = old[1] + fraction * (x - old[1])
             if LINE[0] <= crossing_x <= LINE[2]:
-                references.append({"camera_id": "urban1", "session_id": "urban1",
+                references.append({"camera_id": camera, "session_id": camera,
                                    "rule_id": 1, "direction": "left_to_right" if old[2] > LINE[1] else "right_to_left",
                                    "pts_us": round((old[0] - 1 + fraction * (frame_id - old[0])) * FRAME_US)})
         if timestamp < last_sample:
@@ -103,18 +114,18 @@ def ground_truth(archive, stride, *, occupancy_labels=None):
                     occupancy_labels[-1]["end_us"] = timestamp + FRAME_US
                 else:
                     occupancy_labels.append({
-                        "camera_id": "urban1", "session_id": "urban1", "region_id": 1,
+                        "camera_id": camera, "session_id": camera, "region_id": 1,
                         "start_us": timestamp, "end_us": timestamp + FRAME_US, "occupied": occupied,
                     })
     return references, images, annotations, region_truth
 
 
-def bundle_for(model, confidence):
+def bundle_for(model, confidence, *, camera="urban1"):
     return {
         "schema_version": 1, "model_sha256": model, "minimum_score": confidence,
         "stable_frames": 2, "max_gap_us": 800_000, "window_us": WINDOW_US,
         "cameras": [{
-            "id": "urban1",
+            "id": camera,
             "lines": [{"id": 1, "start": [LINE[0], LINE[1]], "end": [LINE[2], LINE[1]]}],
             "regions": [{"id": 1, "vertices": [[REGION[0], REGION[1]], [REGION[2], REGION[1]],
                                                [REGION[2], REGION[3]], [REGION[0], REGION[3]]]}],
@@ -147,7 +158,7 @@ def detections_for(data, images, model, output):
     return coco
 
 
-def write_detection_frames(images, groups, model, output):
+def write_detection_frames(images, groups, model, output, *, camera="urban1", collect_predictions=True):
     predictions = []
     temporary = None
     try:
@@ -156,12 +167,14 @@ def write_detection_frames(images, groups, model, output):
             temporary = Path(stream.name)
             for sequence, (image, detections) in enumerate(zip(images, groups, strict=True), 1):
                 frame_id = image["id"]
-                record = {"kind": "frame", "schema_version": 1, "camera_id": "urban1",
-                          "session_id": "urban1", "seq": sequence, "pts_us": (frame_id - 1) * FRAME_US,
-                          "width": WIDTH, "height": HEIGHT, "model_sha256": model, "detections": detections}
+                record = {"kind": "frame", "schema_version": 1, "camera_id": camera,
+                          "session_id": camera, "seq": sequence, "pts_us": (frame_id - 1) * FRAME_US,
+                          "width": image.get("width", WIDTH), "height": image.get("height", HEIGHT),
+                          "model_sha256": model, "detections": detections}
                 stream.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
-                predictions.extend({"image_id": frame_id, "category_id": 1,
-                                    "bbox": coco_box(det["xyxy"]), "score": det["score"]} for det in detections)
+                if collect_predictions:
+                    predictions.extend({"image_id": frame_id, "category_id": 1,
+                                        "bbox": coco_box(det["xyxy"]), "score": det["score"]} for det in detections)
         temporary.replace(output)
     finally:
         if temporary is not None:

@@ -48,6 +48,17 @@ class LabelledReplayTests(unittest.TestCase):
         self.assertEqual(occupancy_controls(controls["whole_region"]), {"presence": urban_bundle(model)})
         self.assertEqual(occupancy_controls(controls["presence"]), {})
 
+    def test_v5_motion_controls_never_switch_the_crossing_algorithm(self):
+        model = self.summary["model_sha256"]
+        motion = {"min_displacement": 0.03, "hold_ms": 2000}
+        selected = motion | {"zones_xyxy": [[0.1, 0.3, 0.4, 0.6]]}
+        bundle = urban_bundle(model, selected, schema=5)
+        controls = occupancy_controls(bundle)
+        self.assertEqual(controls["presence"], urban_bundle(model, schema=5))
+        self.assertEqual(controls["whole_region"], urban_bundle(model, motion, schema=5))
+        with self.assertRaisesRegex(ValueError, "motion requires"):
+            urban_bundle(model, motion, schema=3)
+
     def test_misspelled_zones_cannot_silently_filter_the_entire_region(self):
         motion = {"min_displacement": 0.03, "hold_ms": 2000}
         for invalid in [{}, motion | {"zone_xyxy": []}, motion | {"zones_xyxy": None}]:

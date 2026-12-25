@@ -207,15 +207,18 @@ def read_motion_rule(path):
     return motion
 
 
-def urban_bundle(model_sha256, motion=None):
-    bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": 3}
+def urban_bundle(model_sha256, motion=None, *, schema=None):
+    if schema is None:
+        schema = 4 if motion is not None else 3
+    if schema not in (3, 4, 5) or (schema == 3 and motion is not None):
+        raise ValueError("motion requires bundle schema 4 or 5")
+    bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": schema}
     if motion is not None:
         required = {"min_displacement", "hold_ms"}
         if (not isinstance(motion, dict) or not required <= motion.keys()
                 or motion.keys() - required - {"zones_xyxy"}
                 or ("zones_xyxy" in motion and not isinstance(motion["zones_xyxy"], list))):
             raise ValueError("expected min_displacement, hold_ms and optional zones_xyxy")
-        bundle["schema_version"] = 4
         bundle["cameras"][0]["regions"][0]["motion"] = motion
     return bundle
 
@@ -227,7 +230,8 @@ def occupancy_controls(bundle):
         return {}
     presence = copy.deepcopy(bundle)
     del presence["cameras"][0]["regions"][0]["motion"]
-    presence["schema_version"] = 3
+    if presence["schema_version"] == 4:
+        presence["schema_version"] = 3
     controls = {"presence": presence}
     if "zones_xyxy" in region["motion"]:
         whole = copy.deepcopy(bundle)
@@ -299,7 +303,9 @@ def main():
     source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
     parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
     parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--motion-rule", type=Path, help="v4 JSON motion rule for the Urban1 region")
+    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5),
+                        help="defaults to 3 without motion, 4 with motion")
+    parser.add_argument("--motion-rule", type=Path, help="JSON motion rule for the Urban1 region")
     parser.add_argument("--fps", default=12.5, type=float)
     parser.add_argument("--threads", default=1, type=int)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
@@ -310,7 +316,9 @@ def main():
     if sha256(args.labels) != gram.DATASET_SHA256:
         raise ValueError("GRAM-RTM development kit checksum mismatch")
     motion = read_motion_rule(args.motion_rule) if args.motion_rule else None
-    bundle = urban_bundle(sha256(args.model), motion)
+    if args.bundle_schema == 3 and motion is not None:
+        parser.error("--motion-rule requires bundle schema 4 or 5")
+    bundle = urban_bundle(sha256(args.model), motion, schema=args.bundle_schema)
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as temporary:
         workspace = Path(temporary)

@@ -1,0 +1,19 @@
+{
+  "source": "Cars_driving_at_night.webm",
+  "source_sha256": "3dfc2c1ae60762e45ea68bc417695cc25a4fde5fcd771d4e3f8e59b0f2f7e9f8",
+  "status": "diagnostic_only",
+  "method": "AI visual estimates from contact sheets of the original video before reviewing detector outputs. No independent human annotations. Glare and concurrent vehicles can affect both counts and times.",
+  "interval_us": [0, 60000000],
+  "camera": "night",
+  "line": {"id": 1, "start": [0.22, 0.72], "end": [0.72, 0.72]},
+  "direction": "right_to_left",
+  "anchor": "Estimated vehicle front at the bottom center, moving down the near carriageway. Equal times represent distinct vehicles.",
+  "crossing_times_deciseconds": [
+    6, 7, 12, 14, 21, 32, 34, 55, 56, 60, 65, 74,
+    100, 112, 120, 123, 125, 137, 137, 149, 157, 158, 171, 174, 182, 189, 196, 197, 197, 199,
+    204, 208, 215, 223, 225, 237, 242, 245, 257, 260, 268, 274, 279, 284, 287, 296, 297,
+    301, 306, 314, 321, 326, 331, 338, 350, 352, 362, 363, 379, 380, 386, 389, 390, 400,
+    403, 416, 418, 425, 433, 433, 446, 450, 457, 462, 466, 487, 488, 491,
+    502, 510, 511, 521, 523, 534, 539, 542, 544, 549, 558, 570, 580, 581, 599
+  ]
+}

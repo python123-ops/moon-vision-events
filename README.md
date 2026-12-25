@@ -4,7 +4,7 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-`v0.1.0` 是参赛预览版。网关已通过断流重连、进程崩溃恢复和 Webhook 补发测试。当前预训练模型在公开标注集上的越线精度低于部署门槛。
+`v0.1.0` 是参赛预览版。当前[配置 5 验收结果](#越线配置版本-5)中，YOLOX-Tiny 通过了 Urban1 的三档离线采样和两轮自适应记录复测。固定采样过载和部分其他机位仍有漏计。通用演示继续使用配置 1。
 
 ## 运行演示
 
@@ -142,7 +142,7 @@ python scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
   --exe "$exe" --output _build/urban1-oracle
 ~~~
 
-## 实测
+## 配置 1 实测
 
 Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导出 144 个参考越线事件。两种预训练模型和人工框对照均使用同样的跟踪器、规则和时间容差。
 
@@ -233,6 +233,69 @@ PY
 - `hold_ms` 为 1 至 3,600,000 的整数。网关按媒体时间在每帧判断是否到期，沿用上一帧的计数到当前帧时间。只有仍可见且被跟踪器判定在区域内的车辆才计入。目标丢失或视频中断会清除运动证据。过滤影响占用时长、累计车时和峰值，观测时长保持不变。
 
 旧版 JSON 无需修改。配置 1 至 3 拒绝启用运动过滤，配置 4 使用独立的 `bundle_id`。直接在 MoonBit 中构造 `RegionRule` 时，原有代码需补上 `motion: None`。
+
+## 越线配置版本 5
+
+建议先用 [Urban1 的 YOLOX-Tiny 配置](examples/urban1-v5.json) 复测。在自有机位上使用时，按画面重画计数线和区域，核对模型哈希。在已有配置副本中设置 `schema_version` 为 `5` 即可启用，输入继续使用 DetectionFrame v1。
+
+配置 5 按相邻观测的媒体时间差估计车辆位置，并按类别、框尺寸和预测位置做一对一匹配。预测只用于关联。越线点和时间来自实测框底边中心与有限线段的交点。至少需要三次连续观测，起止位置都要离开线边的缓冲带，车辆中心也要沿穿越方向移动。
+
+- 新轨迹和确认帧的置信度至少为 0.25。已有轨迹可以使用分数达到 0.10 的观测继续关联。两者都受配置的 `minimum_score` 下限约束。
+- 默认 `stable_frames=2`。快速车辆的三次观测跨度达到 200 ms、两步都向目标侧移动且位移足够时，允许在首个越线后的观测确认。设置为 3 或更高时，按指定的目标侧样本数确认。待确认时间最长为 1 秒和 `stable_frames × max_gap_us` 中较大的一项，包含在线上停留的时间。
+- 目标缺测、序号跳变、分段或断流会清除越线证据。仅在同一 `bundle_id`、机位、会话和 `segment_first_seq` 内解释越线 `track_id`。区域占用继续使用配置 4 的 MBMOT 轨迹，不能按该编号关联两类数据。
+
+### 同一批检测框的升级结果
+
+Urban1 使用 144 个参考事件，按原阈值比较配置 4 和 5。F1 至少为 0.90，计数 WAPE 至多为 10%，相比基线的整体和各片段退化都不能超过 2 个百分点。判定使用未舍入的数值。确认延迟为媒体时间差。
+
+| 模型 | fps | F1 从配置 4 到 5 | 配置 5 误计 / 漏计 | 配置 5 计数 WAPE | 确认 P95 | 升级判定 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| YOLOX-Tiny | 5 | 0.571 → 0.906 | 7 / 19 | 8.33% | 450 ms | 通过 |
+| YOLOX-Tiny | 12.5 | 0.749 → 0.906 | 13 / 14 | 2.08% | 298 ms | 通过 |
+| YOLOX-Tiny | 25 | 0.760 → 0.908 | 10 / 16 | 4.17% | 313 ms | 通过 |
+| YOLOX-S | 5 | 0.550 → 0.924 | 5 / 16 | 7.64% | 415 ms | 通过 |
+| YOLOX-S | 12.5 | 0.784 → 0.896 | 10 / 19 | 10.42% | 313 ms | 两项未达标 |
+| YOLOX-S | 25 | 0.785 → 0.926 | 8 / 13 | 7.64% | 302 ms | WAPE 较基线上升 6.25 个百分点 |
+
+复用[两轮带标注的实时回放记录](verification/labeled-live-replay.json)，保留原始时间戳和队列缺帧。Tiny 自适应两轮 F1 分别为 0.9003、0.9220，计数 WAPE 分别为 2.08%、4.86%，均通过。Tiny 固定采样的 F1 只有 0.279、0.188。YOLOX-S 两种采样方式都未通过。首轮 Tiny 自适应的区域占用错误时长占比为 23.48%，与配置 4 的局部运动过滤结果一致。两轮均来自同一段录像。
+
+M-30 和 M-30-HD 使用 GRAM-RTM 开发包随附的检测记录，沿用 Urban1 的归一化线段和 25 fps 名义时基。原始检测分数超过 1 的按 1 处理。M-30-HD 的 233 次参考越线在三档采样下均通过，5 fps 的 F1 为 0.950，计数 WAPE 为 9.44%。M-30 有 253 次参考越线，5 fps 漏掉 86 次，三档都未通过。两个机位使用的检测器与 Urban1 的 YOLOX 不同。
+
+在相同时间点改用人工标注框，M-30 在 5 fps 下的漏计从 86 次降到 14 次，12.5 和 25 fps 下的 253 次越线均匹配。该机位需要同时检查检测框质量和稀疏采样下的轨迹关联。
+
+全量 20 组有标注的记录中 9 组通过。人工框对照和[夜间目视估计](examples/night-review.json)单列在 `diagnostic_only`。夜间取公开录像前 60 秒，93 个越线时刻由 AI 查看原视频缩略图估计，尚无人独立复核。它们可用于回看漏计片段，不计入验收通过数。
+
+四路合成检测框各 10 fps、每帧 24 框，按实际节奏运行 180 秒，7,200 帧全部提交，请求至确认 P95 所在区间上界为 20 ms。另用两路本地 720p RTSP 流、Tiny 自适应上限 5 fps 测试，街景流断开后重连，夜间流在此期间继续推进。两路解码到确认 P95 分别为 86.0、83.3 ms。街景队列丢了 2 帧。尚缺 8 小时连续运行、独立夜间标注和现场机位验证。
+
+[逐组越线数据](verification/crossings-v5.json) · [运行环境、网关结果和复现命令](verification/gateway-v5.json)
+
+### 复现配置 5
+
+完成原生构建后，以下两项无需下载数据集。第二项依次载入配置 1 至 5，再回滚到 1，检查历史事件 ID。
+
+~~~sh
+python3 scripts/verify.py --bundle-schema 5 --output _build/acceptance/integration-5
+python3 scripts/verify.py --suite bundle-switch --bundle-schema 5 --output _build/acceptance/bundle-switch
+~~~
+
+按[来源](#来源)准备开发包与 Urban1 图像归档，安装视频适配器依赖。以下命令只推理 5 fps 对应的帧。已生成原帧率记录时，也可以直接将其传给 `--urban1-tiny`。
+
+~~~sh
+python scripts/fetch-demo.py --detector yolox-tiny
+python scripts/gram.py --labels _build/data/gram-labels.zip \
+  --images _build/data/urban1.zip --detector yolox-tiny --model _build/data/yolox_tiny.onnx \
+  --sample-stride 5 --output _build/urban1-tiny-5
+python scripts/verify_crossings.py --urban1-tiny _build/urban1-tiny-5/detections.ndjson \
+  --strides 5 --output _build/acceptance/tiny-5
+~~~
+
+只需开发包即可复测另两个机位。脚本对配置 4、5 使用相同的输入，再按同一时间轴回放人工框。默认采样步长为 5、2、1。每组的 `*-compare.json` 含漏计和误计时刻，汇总保存在 `results.json`。任一有标注的检测记录未通过时返回 3，输入或执行错误返回 2。
+
+~~~sh
+python3 scripts/verify_crossings.py --roads --output _build/acceptance/roads
+~~~
+
+在下文的 `scripts/gram_live.py` 命令中增加 `--bundle-schema 5 --motion-rule examples/urban1-motion.json`，即可在实时队列中使用相同的配置。全量复测命令见[网关报告](verification/gateway-v5.json)的 `reproduction` 字段。重新运行实时队列时，机器负载会影响采样点和丢帧数。
 
 ## 源帧率接入与复验
 
