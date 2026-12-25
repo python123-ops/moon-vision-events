@@ -186,8 +186,8 @@ fn group_for(groups : Map[String, Group], key : String) -> Group {
 }
 
 ///|
-/// Match earliest compatible events in the same camera, session, rule and direction.
-/// Sorted interval matching maximizes the number of pairs within the tolerance.
+/// Match the maximum number of events for each camera, session, rule and direction.
+/// Resolve ambiguous matches by time proximity within bounded runs.
 pub fn evaluate(
   reference : Array[ReferenceEvent],
   candidate : Array[ReferenceEvent],
@@ -226,40 +226,35 @@ pub fn evaluate(
     }
     truth.sort_by((a, b) => a.pts_us.compare(b.pts_us))
     predictions.sort_by((a, b) => a.pts_us.compare(b.pts_us))
+    let pairs = group.time_pairs(tolerance_us)
+    let counts = Tally::new()
+    counts.tp = pairs.length()
+    counts.fp = predictions.length() - counts.tp
+    counts.fn_count = truth.length() - counts.tp
+    counts.abs_error = (truth.length() - predictions.length()).abs()
     let mut i = 0
     let mut j = 0
-    let counts = Tally::new()
-    counts.abs_error = (truth.length() - predictions.length()).abs()
-    while i < truth.length() && j < predictions.length() {
-      let expected = truth[i]
-      let actual = predictions[j]
-      let offset = actual.pts_us - expected.pts_us
-      if offset < -tolerance_us {
-        added.push(actual)
-        j += 1
-        counts.fp += 1
-      } else if offset > tolerance_us {
-        missing.push(expected)
-        i += 1
-        counts.fn_count += 1
-      } else {
-        matched.push({
-          reference: expected,
-          candidate: actual,
-          offset_us: offset,
-        })
-        i += 1
-        j += 1
-        counts.tp += 1
+    for pair in pairs {
+      let (x, y) = pair
+      for k in i..<x {
+        missing.push(truth[k])
       }
+      for k in j..<y {
+        added.push(predictions[k])
+      }
+      matched.push({
+        reference: truth[x],
+        candidate: predictions[y],
+        offset_us: predictions[y].pts_us - truth[x].pts_us,
+      })
+      i = x + 1
+      j = y + 1
     }
-    for remaining in i..<truth.length() {
-      missing.push(truth[remaining])
-      counts.fn_count += 1
+    for k in i..<truth.length() {
+      missing.push(truth[k])
     }
-    for remaining in j..<predictions.length() {
-      added.push(predictions[remaining])
-      counts.fp += 1
+    for k in j..<predictions.length() {
+      added.push(predictions[k])
     }
     scene_tally.add(counts)
     total.add(counts)

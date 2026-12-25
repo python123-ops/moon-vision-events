@@ -17,6 +17,7 @@ priv struct PassageSample {
 ///|
 priv struct Passage {
   id : Int32
+  verify_motion : Bool
   previous : PassageSample?
   latest : PassageSample
   lines : Array[PassageLine]
@@ -70,6 +71,7 @@ fn PassageSample::cost(
   self : PassageSample,
   next : PassageSample,
   prediction : (Double, Double),
+  radius : Double,
 ) -> Double? {
   guard self.class_id == next.class_id &&
     self.w <= 2.0 * next.w &&
@@ -84,26 +86,47 @@ fn PassageSample::cost(
   let dx = 2.0 * (next.cx - x) / (self.w + next.w)
   let dy = 2.0 * (next.cy - y) / (self.h + next.h)
   let distance = dx * dx + dy * dy
-  guard distance <= 1.0 else { return None }
+  guard distance <= radius * radius else { return None }
   let dw = (next.w - self.w) / (self.w + next.w)
   let dh = (next.h - self.h) / (self.h + next.h)
   Some(distance + dw * dw + dh * dh)
 }
 
 ///|
-/// Assign each observation at most once. The two indices give a total order
-/// even when two boxes are indistinguishable.
+/// Assign each observation at most once. Established tracks have priority
+/// over weak seeds. The indices break ties between identical boxes.
 fn associate_passages(
   paths : Array[Passage],
   observations : Array[PassageSample],
   pts_us : Int64,
+  tentative : Bool,
 ) -> Array[(Passage?, PassageSample)] {
-  let pairs : Array[(Double, Int32, Int32)] = []
+  let pairs : Array[(Int32, Double, Int32, Int32)] = []
   for i, path in paths {
     let predicted = path.prediction(pts_us)
+    let first = path.previous is None
+    let weak = first && path.latest.score < 0.25
+    let dt = pts_us - path.latest.pts_us
+    // With no velocity estimate, the wider search is valid only while
+    // eight box lengths per second fits the two-length displacement cap.
+    // At lower sampling rates keep the original one-length search.
+    let wider_search = tentative && first && dt >= 125_000L && dt <= 250_000L
+    let radius = if wider_search { dt.to_double() / 125_000.0 } else { 1.0 }
     for j, sample in observations {
-      if path.latest.cost(sample, predicted) is Some(cost) {
-        pairs.push((cost, i, j))
+      if path.latest.cost(sample, predicted, radius) is Some(cost) {
+        // A weak seed may use only an otherwise unmatched strong detection.
+        if weak &&
+          (
+            !wider_search ||
+            sample.score < 0.25 ||
+            path.latest.distance2(sample) < 0.25
+          ) {
+          continue
+        }
+        if path.verify_motion && !path.consistent_step(sample) {
+          continue
+        }
+        pairs.push((if weak { 1 } else { 0 }, cost, i, j))
       }
     }
   }
@@ -112,7 +135,7 @@ fn associate_passages(
   let assigned = Array::make(observations.length(), false)
   let matches = []
   for pair in pairs {
-    let (_, i, j) = pair
+    let (_, _, i, j) = pair
     if !used[i] && !assigned[j] {
       used[i] = true
       assigned[j] = true
@@ -120,7 +143,7 @@ fn associate_passages(
     }
   }
   for j, sample in observations {
-    if !assigned[j] && sample.score >= 0.25 {
+    if !assigned[j] && (tentative || sample.score >= 0.25) {
       matches.push((None, sample))
     }
   }
@@ -136,6 +159,27 @@ fn PassageSample::step(
     2.0 * (next.cx - self.cx) / (self.w + next.w),
     2.0 * (next.cy - self.cy) / (self.h + next.h),
   )
+}
+
+///|
+fn PassageSample::distance2(
+  self : PassageSample,
+  next : PassageSample,
+) -> Double {
+  let (u, v) = self.step(next)
+  u * u + v * v
+}
+
+///|
+/// A weak or long initial association needs a second moving step with
+/// a similar heading. Two different stationary cars cannot confirm it.
+fn Passage::consistent_step(self : Passage, c : PassageSample) -> Bool {
+  guard self.previous is Some(a) else { return false }
+  let (u, v) = a.step(self.latest)
+  let (p, q) = self.latest.step(c)
+  let dot = u * p + v * q
+  let distance = p * p + q * q
+  distance >= 0.04 && dot > 0.0 && 2.0 * dot * dot >= (u * u + v * v) * distance
 }
 
 ///|
@@ -171,6 +215,7 @@ fn LineRule::advance_passage(
   sample : PassageSample,
   stable : Int32,
   deadline_us : Int64,
+  tentative : Bool,
 ) -> (PassageLine, Crossing?) {
   let point = self.anchor(frame, sample.box)
   let prior = last.map(track => track.lines[index])
@@ -236,6 +281,13 @@ fn LineRule::advance_passage(
   let normal = dx * (sample.cy - start.cy) - dy * (sample.cx - start.cx)
   let mean_span = (span + dx.abs() * start.h + dy.abs() * start.w) * 0.5
   let progress = if from_left { -normal } else { normal }
+  // Weak evidence before the line requires substantial motion across it.
+  // Travel parallel to the line is insufficient even on a long track.
+  if tentative &&
+    start.score < 0.25 &&
+    (progress < 0.6 * mean_span || alignment <= 0.0) {
+    return (waiting, None)
+  }
   let traveled = u * u + v * v >= 1.0 && progress >= 0.1 * mean_span
   let short = progress >= 0.6 * mean_span &&
     alignment > 0.0 &&
@@ -267,7 +319,14 @@ fn Engine::passage_events(
   let next = []
   let deadline_us = (self.bundle.max_gap_us *
   self.bundle.stable_frames.to_int64()).max(1_000_000L)
-  for pair in associate_passages(session.passages, observations, frame.pts_us) {
+  let tentative = self.bundle.schema_version == 6
+  for
+    pair in associate_passages(
+      session.passages,
+      observations,
+      frame.pts_us,
+      tentative,
+    ) {
     let (last, sample) = pair
     let id = match last {
       Some(p) => p.id
@@ -286,6 +345,7 @@ fn Engine::passage_events(
         sample,
         self.bundle.stable_frames,
         deadline_us,
+        tentative,
       )
       states.push(state)
       if crossing is Some(hit) {
@@ -296,6 +356,10 @@ fn Engine::passage_events(
     }
     next.push({
       id,
+      verify_motion: tentative &&
+      last is Some(p) &&
+      p.previous is None &&
+      (p.latest.score < 0.25 || p.latest.distance2(sample) > 1.0),
       previous: last.map(p => p.latest),
       latest: sample,
       lines: states,

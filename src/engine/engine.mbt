@@ -217,7 +217,7 @@ pub fn Engine::apply(
   let tracks = tracked.tracks()
   let events = if self.bundle.schema_version == 1 {
     self.legacy_events(session, state.config.lines, frame, tracks, spatial)
-  } else if self.bundle.schema_version == 5 {
+  } else if self.bundle.schema_version >= 5 {
     self.passage_events(session, state.config.lines, frame, detections)
   } else {
     self.finite_events(session, state.config.lines, frame, tracks)
