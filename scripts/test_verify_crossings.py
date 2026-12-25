@@ -91,7 +91,7 @@ class CrossingChecks(unittest.TestCase):
     @unittest.skipUnless(EXE.exists(), "requires a native release build")
     @patch("builtins.print", lambda *args, **kwargs: None)
     def test_native_candidate_passes_a_sparse_crossing_and_rejects_the_wrong_direction(self):
-        args = SimpleNamespace(exe=EXE, output=self.directory)
+        args = SimpleNamespace(exe=EXE, output=self.directory, baseline_schema=4, candidate_schema=5)
         bundle = suite.read_json(suite.ROOT / "examples/bundle.json")
         path = self.directory / "detections.ndjson"
         rows = [verify.frame(bundle, "external", "demo", n, x) for n, x in enumerate((22, 40, 58), 1)]
@@ -108,6 +108,22 @@ class CrossingChecks(unittest.TestCase):
         self.assertEqual(failed["v5"]["fp"], 1)
         self.assertEqual(failed["v5"]["fn_count"], 1)
         self.assertTrue((self.directory / "reverse-compare.json").is_file())
+
+
+    @unittest.skipUnless(EXE.exists(), "requires a native release build")
+    @patch("builtins.print", lambda *args, **kwargs: None)
+    def test_v6_comparison_names_both_algorithms_and_recovers_fast_motion(self):
+        args = SimpleNamespace(exe=EXE, output=self.directory, baseline_schema=5, candidate_schema=6)
+        bundle = suite.read_json(suite.ROOT / "examples/bundle.json")
+        frames = [verify.frame(bundle, "external", "fast", n, x) for n, x in enumerate((17, 54, 82), 1)]
+        stream = self.directory / "fast.ndjson"
+        stream.write_text("".join(json.dumps(row) + "\n" for row in frames), encoding="utf-8")
+        truth = [{"camera_id": "external", "session_id": "fast", "rule_id": 1, "direction": "left_to_right",
+                  "pts_us": 178_378}]
+        row = suite.compare(args, self.directory, "fast", bundle, stream, truth, 3)
+        self.assertTrue(row["passed"])
+        self.assertEqual((row["v5"]["tp"], row["v6"]["tp"]), (0, 1))
+        self.assertNotEqual(row["v5_bundle_id"], row["v6_bundle_id"])
 
 
 if __name__ == "__main__":

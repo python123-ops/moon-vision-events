@@ -28,6 +28,7 @@ HISTORICAL_REPLAYS = {
     2: "3a21b0cbed24a42ecca1e17f1e9839556d05d9d3297ee432ce5e60ca6b6e260c",
     3: "12a6ceb36099bd0dce472ecbaca753f53374e495ae5b028c9d56a6f61068f5b6",
     4: "8b912e9c268fafdfdff650c7f3f65e657c898954b3aee1a183fdddfd52d57872",
+    5: "e7b07c24cb0c5136c1f0bba18d42f2415cc3f72a6b398a9ae40d9b913dfd2e9c",
 }
 
 
@@ -359,14 +360,36 @@ def rss_kib(pid):
     return 0
 
 
+def terminal_timeout(gap, final_state):
+    # The other adapter can still be running five seconds after this one
+    # finished. Only a timeout at its final committed frame is harmless.
+    return (gap["reason"] == "source_timeout" and gap["session_id"] == final_state["session_id"]
+            and int(gap["after_seq"]) == int(final_state["last_seq"]))
+
+
+def rtsp_passed(streams, queue_aware):
+    """A healthy queue must not hide sequence holes or unplanned reconnects."""
+    if set(streams) != {"street", "night"}:
+        return False
+    for camera, row in streams.items():
+        if not (row["p95_within_limit"] and row["enough_acknowledged_frames"] and row["all_frames_acknowledged"]):
+            return False
+        if queue_aware:
+            expected = 2 if camera == "street" else 1
+            if (row["connections"] != expected or row["decoder_queue_drops"]
+                    or row["unexpected_gaps"]):
+                return False
+    return True
+
+
 def rtsp(stack, args, workspace):
     from video import DETECTORS, sampling_rate
 
     fps = sampling_rate(args.rtsp_fps)
     if args.rtsp_detector not in DETECTORS or not 1 <= args.rtsp_threads <= 16:
         raise ValueError("invalid RTSP detector or thread limit")
-    if args.rtsp_adaptive_fps and fps == "source":
-        raise ValueError("adaptive RTSP verification requires a numeric sampling rate")
+    if (args.rtsp_adaptive_fps or args.rtsp_queue_aware) and fps == "source":
+        raise ValueError("adaptive or queue-aware verification requires a numeric sampling rate")
     name = ("ssd_mobilenet_v1_12" if args.rtsp_detector == "ssd"
             else args.rtsp_detector.replace("-", "_"))
     model = args.rtsp_model or args.data / f"{name}.onnx"
@@ -418,6 +441,8 @@ def rtsp(stack, args, workspace):
         ]
         if args.rtsp_adaptive_fps:
             command.append("--adaptive-fps")
+        elif args.rtsp_queue_aware:
+            command.append("--queue-aware")
         inference[name] = spawn(stack, command, args.output / f"{name}-adapter.log")
 
     def cameras():
@@ -461,11 +486,19 @@ def rtsp(stack, args, workspace):
             raise RuntimeError(f"{name} RTSP adapter failed")
         result = json.loads((args.output / f"{name}.json").read_text(encoding="utf-8"))
         latency = result["decode_to_ack_p95_ms"]
+        if args.rtsp_queue_aware and (not result.get("queue_aware")
+                                      or not 0 <= result["pressure_skipped_frames"] <= result["policy_skipped_frames"]):
+            raise RuntimeError(f"{name} did not preserve the queue sampling contract")
         stats[name] = result | {
+            "all_frames_acknowledged": not result["failed_posts"] and (
+                result["acknowledged_frames"] == result["sampled_frames"]),
             "p95_within_limit": latency is not None and latency <= target_p95_ms,
             "enough_acknowledged_frames": result["acknowledged_frames"] >= minimum_acknowledged_frames,
         }
+    final = cameras()
     gap_counts = {name: collections.Counter() for name in inference}
+    unexpected = collections.Counter()
+    end_timeouts = collections.Counter()
     source_gap_recorded = False
     cursor = 0
     while True:
@@ -473,16 +506,22 @@ def rtsp(stack, args, workspace):
         for gap in page["gaps"]:
             camera, reason = gap["camera_id"], gap["reason"]
             gap_counts[camera][reason] += 1
-            if (camera == "street" and gap["session_id"] == before["street"]["session_id"]
+            if (not source_gap_recorded and camera == "street" and gap["session_id"] == before["street"]["session_id"]
                     and reason in ("stream_lost", "source_timeout")):
                 source_gap_recorded = True
+            elif terminal_timeout(gap, final[camera]):
+                end_timeouts[camera] += 1
+            else:
+                unexpected[camera] += 1
         if len(page["gaps"]) < 500:
             break
         cursor = page["next_cursor"]
     assert source_gap_recorded, "the interrupted publisher session has no recorded source gap"
     for name, counts in gap_counts.items():
         stats[name]["gateway_gap_counts"] = dict(counts)
-    passed = all(row["p95_within_limit"] and row["enough_acknowledged_frames"] for row in stats.values())
+        stats[name]["unexpected_gaps"] = unexpected[name]
+        stats[name]["terminal_timeouts"] = end_timeouts[name]
+    passed = rtsp_passed(stats, args.rtsp_queue_aware)
     return {"input_resolution": "1280x720", "detector": args.rtsp_detector,
             "two_streams": True, "reconnected": True,
             "unaffected_stream_advanced": True, "source_gap_recorded": source_gap_recorded,
@@ -496,7 +535,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4, 5), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4, 5, 6), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
@@ -510,8 +549,11 @@ def main():
     parser.add_argument("--rtsp-detector", default="ssd")
     parser.add_argument("--rtsp-model", type=Path)
     parser.add_argument("--rtsp-fps", default="5", help="sampling rate or 'source' for the RTSP test")
-    parser.add_argument("--rtsp-adaptive-fps", action="store_true",
+    policy = parser.add_mutually_exclusive_group()
+    policy.add_argument("--rtsp-adaptive-fps", action="store_true",
                         help="adjust the RTSP test sampling rate to processing capacity")
+    policy.add_argument("--rtsp-queue-aware", action="store_true",
+                        help="use queue-aware sampling on both RTSP streams")
     parser.add_argument("--rtsp-threads", type=int, default=1)
     parser.add_argument("--rtsp-publisher-cpus", help="CPU list for the FFmpeg publishers")
     args = parser.parse_args()

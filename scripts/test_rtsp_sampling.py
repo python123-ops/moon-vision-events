@@ -1,6 +1,7 @@
 import unittest
 
 from rtsp_sampling import AdaptiveSampler, FixedSampler
+from verify import rtsp_passed, terminal_timeout
 
 
 class FixedSamplerTests(unittest.TestCase):
@@ -15,6 +16,45 @@ class FixedSamplerTests(unittest.TestCase):
         self.assertTrue(fixed.admit(0))
         self.assertFalse(fixed.admit(40_000))
         self.assertEqual(fixed.skipped_frames, 2)
+
+    def test_queue_deferral_uses_the_next_available_source_time(self):
+        sampler = FixedSampler(5)
+        def ready():
+            return True
+
+        def busy():
+            return False
+
+        self.assertTrue(sampler.admit(0, ready=ready))
+        self.assertFalse(sampler.admit(40_000, ready=busy))
+        self.assertFalse(sampler.admit(200_000, ready=busy))
+        self.assertFalse(sampler.admit(240_000, ready=busy))
+        self.assertTrue(sampler.admit(280_000, ready=ready))
+        self.assertFalse(sampler.admit(320_000, ready=ready))
+        self.assertTrue(sampler.admit(400_000, ready=ready))
+        self.assertEqual((sampler.skipped_frames, sampler.pressure_skips), (4, 2))
+        sampler.reset_media_clock()
+        self.assertTrue(sampler.admit(0, ready=ready))
+        self.assertEqual(sampler.pressure_skips, 2)
+
+
+class RtspGateTests(unittest.TestCase):
+    def test_last_timeout_requires_the_same_session_and_frame(self):
+        state = {"session_id": "b", "last_seq": "30"}
+        final = {"session_id": "b", "after_seq": 30, "reason": "source_timeout"}
+        self.assertTrue(terminal_timeout(final, state))
+        for changed in ({"session_id": "a"}, {"after_seq": 29}, {"reason": "stream_lost"}):
+            self.assertFalse(terminal_timeout(final | changed, state))
+
+    def test_fast_acks_cannot_mask_unexpected_gaps_or_stream_loss(self):
+        row = dict(p95_within_limit=True, enough_acknowledged_frames=True, all_frames_acknowledged=True,
+                   connections=1, decoder_queue_drops=0, unexpected_gaps=0)
+        streams = {"street": row | {"connections": 2}, "night": row}
+        self.assertTrue(rtsp_passed(streams, True))
+        self.assertFalse(rtsp_passed({"street": row}, True))
+        for change in ({"connections": 2}, {"decoder_queue_drops": 1},
+                       {"unexpected_gaps": 1}, {"all_frames_acknowledged": False}):
+            self.assertFalse(rtsp_passed(streams | {"night": row | change}, True))
 
 
 class AdaptiveSamplerTests(unittest.TestCase):

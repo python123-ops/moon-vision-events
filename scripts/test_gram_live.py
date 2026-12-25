@@ -35,6 +35,29 @@ class LabelledReplayTests(unittest.TestCase):
         with patch.object(gram, "URBAN1_FRAMES", 5):
             return list(recording_frames(self.frames, self.summary, adaptive, self.args, "a" * 64))
 
+    def test_queue_replay_audits_both_kinds_of_skips_and_original_sequence(self):
+        self.summary.update(queue_aware=True, decoder_queue_drops=0, pressure_skipped_frames=2,
+                            policy_skipped_frames=3)
+        self.rows[1].update(seq=2, pts_us=120_000)
+
+        def read():
+            self.frames.write_text("".join(json.dumps(row) + "\n" for row in self.rows), encoding="utf-8")
+            with patch.object(gram, "URBAN1_FRAMES", 5):
+                return list(recording_frames(self.frames, self.summary, False, self.args, "a" * 64, queue_aware=True))
+
+        self.assertEqual(read(), self.rows)
+        with self.assertRaisesRegex(ValueError, "metadata mismatch"):
+            self.recording()
+        self.summary.update(pressure_skipped_frames=1)
+        with self.assertRaisesRegex(ValueError, "pressure skips"):
+            read()
+        self.rows[1].update(seq=4)
+        with self.assertRaisesRegex(ValueError, "cadence"):
+            read()
+        self.rows[1].update(seq=2, pts_us=40_000)
+        with self.assertRaisesRegex(ValueError, "cadence"):
+            read()
+
     def test_motion_produces_independent_presence_and_whole_region_controls(self):
         motion = {"min_displacement": 0.03, "hold_ms": 2000}
         selected = motion | {"zones_xyxy": [[0.1, 0.3, 0.4, 0.6]]}

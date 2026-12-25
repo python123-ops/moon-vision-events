@@ -29,7 +29,8 @@ jobs:
           python3 scripts/verify.py --bundle-schema 3 --output _build/verification/v3
           python3 scripts/verify.py --bundle-schema 4 --output _build/verification/v4
           python3 scripts/verify.py --bundle-schema 5 --output _build/verification/v5
-          python3 scripts/verify.py --suite bundle-switch --bundle-schema 5 --output _build/verification/bundle-switch
+          python3 scripts/verify.py --bundle-schema 6 --output _build/verification/v6
+          python3 scripts/verify.py --suite bundle-switch --bundle-schema 6 --output _build/verification/bundle-switch
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,4 +1,4 @@
-"""Measure fixed and adaptive live replay on the same labelled Urban1 timeline."""
+"""Measure live sampling policies on the same labelled Urban1 timeline."""
 
 import argparse
 import collections
@@ -45,12 +45,16 @@ def prepare_video(images, path):
             video.mux(packet)
 
 
-def capture_pair(args, workspace, video, bundle):
+def sampling_modes(queue_aware):
+    return (*MODES, "queue") if queue_aware else MODES
+
+
+def capture_streams(args, workspace, video, bundle):
     """Give each replay its own gateway database and an identical camera and session."""
     with contextlib.ExitStack() as stack:
         gateways = Path(stack.enter_context(tempfile.TemporaryDirectory()))
         endpoints = {}
-        for mode in MODES:
+        for mode in sampling_modes(args.queue_aware):
             directory = gateways / mode
             directory.mkdir()
             gram.write_json(directory / "bundle.json", bundle)
@@ -58,7 +62,7 @@ def capture_pair(args, workspace, video, bundle):
             verify.gateway(stack, args.exe, directory, directory, port)
             endpoints[mode] = verify.base_url(port) + "/v1/frames"
         adapters = {}
-        for mode in MODES:
+        for mode in sampling_modes(args.queue_aware):
             command = [
                 sys.executable, "scripts/video.py", video, "--live-replay", "--fps", str(args.fps),
                 "--camera", "urban1", "--session-id", "urban1", "--endpoint", endpoints[mode],
@@ -67,6 +71,8 @@ def capture_pair(args, workspace, video, bundle):
             ]
             if mode == "adaptive":
                 command.append("--adaptive-fps")
+            elif mode == "queue":
+                command.append("--queue-aware")
             adapters[mode] = verify.spawn(stack, command, workspace / f"{mode}.log")
         for mode, process in adapters.items():
             if process.wait(timeout=gram.URBAN1_FRAMES / gram.FPS + 120) != 0:
@@ -77,14 +83,28 @@ def capture_pair(args, workspace, video, bundle):
                 raise RuntimeError(f"{mode} has unacknowledged detections")
 
 
-def recording_frames(frames, summary, adaptive, args, digest):
+def count_skipped(sampler, previous_pts, until_pts):
+    # Reconstruct the source grid. Each non-selected due frame must be
+    # accounted for by pressure rather than disappearing from the timeline.
+    start = previous_pts + gram.FRAME_US if previous_pts >= 0 else 0
+    for pts in range(start, until_pts, gram.FRAME_US):
+        sampler.admit(pts, ready=lambda: False)
+
+
+def recording_frames(frames, summary, adaptive, args, digest, *, queue_aware=False):
     """Check the original source timeline without filling or renumbering queue losses."""
     expected = {"camera": "urban1", "model_sha256": digest, "adaptive_fps": adaptive,
                 "live_replay": True, "fps_requested": args.fps, "cpu_threads": args.threads,
                 "failed_posts": 0, "connections": 1}
-    if any(summary.get(k) != v for k, v in expected.items()):
+    if (any(summary.get(k) != v for k, v in expected.items())
+            or summary.get("queue_aware", False) is not queue_aware or (queue_aware and adaptive)):
         raise ValueError(f"recording metadata mismatch for {frames.name}")
-    if not adaptive:
+    if queue_aware:
+        pressure = summary.get("pressure_skipped_frames")
+        if type(pressure) is not int or not 0 <= pressure <= summary["policy_skipped_frames"]:
+            raise ValueError("invalid pressure skip count")
+        sampler = FixedSampler(args.fps)
+    elif not adaptive:
         sampler = FixedSampler(args.fps)
         fixed_pts = [pts for pts in range(0, gram.URBAN1_FRAMES * gram.FRAME_US, gram.FRAME_US)
                      if sampler.admit(pts)]
@@ -100,7 +120,11 @@ def recording_frames(frames, summary, adaptive, args, digest):
                     or not previous_pts < pts < gram.URBAN1_FRAMES * gram.FRAME_US
                     or type(seq) is not int or seq <= previous_seq):
                 raise ValueError(f"invalid Urban1 timeline in {frames.name} on line {count + 1}")
-            if not adaptive and (seq > len(fixed_pts) or fixed_pts[seq - 1] != pts):
+            if queue_aware:
+                count_skipped(sampler, previous_pts, pts)
+                if seq != count + 1 or (count == 0 and pts != 0) or not sampler.admit(pts):
+                    raise ValueError(f"invalid queue sampling cadence on line {count + 1}")
+            if not adaptive and not queue_aware and (seq > len(fixed_pts) or fixed_pts[seq - 1] != pts):
                 raise ValueError(f"fixed sampling time mismatch on line {count + 1}")
             count += 1
             previous_seq, previous_pts = seq, pts
@@ -108,7 +132,11 @@ def recording_frames(frames, summary, adaptive, args, digest):
     if (not count or count != summary["acknowledged_frames"] or count != summary["sampled_frames"]
             or previous_seq - count != summary["decoder_queue_drops"]):
         raise ValueError(f"inconsistent recording counts for {frames.name}")
-    if adaptive:
+    if queue_aware:
+        count_skipped(sampler, previous_pts, gram.URBAN1_FRAMES * gram.FRAME_US)
+        if pressure != sampler.pressure_skips:
+            raise ValueError("pressure skips disagree with the original recording cadence")
+    if adaptive or queue_aware:
         complete = previous_seq + summary["policy_skipped_frames"] == gram.URBAN1_FRAMES
     else:
         complete = previous_seq == len(fixed_pts)
@@ -210,8 +238,8 @@ def read_motion_rule(path):
 def urban_bundle(model_sha256, motion=None, *, schema=None):
     if schema is None:
         schema = 4 if motion is not None else 3
-    if schema not in (3, 4, 5) or (schema == 3 and motion is not None):
-        raise ValueError("motion requires bundle schema 4 or 5")
+    if schema not in (3, 4, 5, 6) or (schema == 3 and motion is not None):
+        raise ValueError("motion requires bundle schema 4 or later")
     bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": schema}
     if motion is not None:
         required = {"min_displacement", "hold_ms"}
@@ -250,7 +278,7 @@ def checked_occupancy(selected, control):
     return control["occupancy"]
 
 
-def evaluate_pair(args, workspace, bundle):
+def evaluate_streams(args, workspace, bundle):
     occupancy = []
     with ZipFile(args.labels) as archive:
         truth, _, annotations, _ = gram.ground_truth(archive, 1, occupancy_labels=occupancy)
@@ -266,10 +294,11 @@ def evaluate_pair(args, workspace, bundle):
         gram.write_json(workspace / f"{name}.tmp", config)
     records = args.reuse_recordings or workspace
     results = {}
-    for mode in MODES:
+    for mode in sampling_modes(args.queue_aware):
         frames = records / f"{mode}.ndjson"
         summary = json.loads((records / f"{mode}.json").read_text(encoding="utf-8"))
-        rows = recording_frames(frames, summary, mode == "adaptive", args, bundle["model_sha256"])
+        rows = recording_frames(frames, summary, mode == "adaptive", args, bundle["model_sha256"],
+                                queue_aware=mode == "queue")
         write_manual(rows, boxes, manual_frames)
         report = score(args.exe, workspace, workspace / "bundle.json", frames, workspace / f"{mode}-score.json")
         manual = score(args.exe, workspace, manual_bundle, manual_frames)
@@ -303,10 +332,12 @@ def main():
     source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
     parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
     parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5),
+    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5, 6),
                         help="defaults to 3 without motion, 4 with motion")
     parser.add_argument("--motion-rule", type=Path, help="JSON motion rule for the Urban1 region")
     parser.add_argument("--fps", default=12.5, type=float)
+    parser.add_argument("--queue-aware", action="store_true",
+                        help="also run a third, queue-aware stream and use its crossing result for the exit code")
     parser.add_argument("--threads", default=1, type=int)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", required=True, type=Path)
@@ -317,7 +348,7 @@ def main():
         raise ValueError("GRAM-RTM development kit checksum mismatch")
     motion = read_motion_rule(args.motion_rule) if args.motion_rule else None
     if args.bundle_schema == 3 and motion is not None:
-        parser.error("--motion-rule requires bundle schema 4 or 5")
+        parser.error("--motion-rule requires bundle schema 4 or later")
     bundle = urban_bundle(sha256(args.model), motion, schema=args.bundle_schema)
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=args.output) as temporary:
@@ -328,15 +359,16 @@ def main():
             with tempfile.TemporaryDirectory() as video_dir:
                 video = Path(video_dir) / "urban1.avi"
                 prepare_video(args.images, video)
-                capture_pair(args, workspace, video, bundle)
-        report = evaluate_pair(args, workspace, bundle)
+                capture_streams(args, workspace, video, bundle)
+        report = evaluate_streams(args, workspace, bundle)
         gram.write_json(workspace / "results.json", report)
         for path in workspace.iterdir():
             if path.suffix in (".ndjson", ".json") and path.name != "results.json":
                 path.replace(args.output / path.name)
         (workspace / "results.json").replace(args.output / "results.json")
     print(json.dumps(report, indent=2))
-    return 0 if report["results"]["adaptive"]["crossing_limits_met"] else 3
+    selected = "queue" if args.queue_aware else "adaptive"
+    return 0 if report["results"][selected]["crossing_limits_met"] else 3
 
 
 if __name__ == "__main__":

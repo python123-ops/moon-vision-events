@@ -7,15 +7,22 @@ class FixedSampler:
     def __init__(self, fps):
         self.interval_us = None if fps == "source" else 1_000_000 / fps
         self.skipped_frames = 0
+        self.pressure_skips = 0
         self._next_us = 0
 
     def reset_media_clock(self):
         self._next_us = 0
 
-    def admit(self, pts_us):
+    def admit(self, pts_us, *, ready=None):
         if self.interval_us is None:
             return True
         if pts_us < self._next_us:
+            self.skipped_frames += 1
+            return False
+        # A busy queue defers this opportunity. Keep the current time slot
+        # open so a later source frame can use it when capacity returns.
+        if ready is not None and not ready():
+            self.pressure_skips += 1
             self.skipped_frames += 1
             return False
         self._next_us = (int(pts_us / self.interval_us) + 1) * self.interval_us

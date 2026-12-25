@@ -1,4 +1,4 @@
-"""Compare line schemas 4 and 5 on identical observations, without changing release limits."""
+"""Compare line schemas on identical observations, without changing release limits."""
 
 import argparse
 import collections
@@ -85,9 +85,10 @@ def score_summary(report, side):
 
 
 def compare(args, scratch, name, bundle, recording, truth, frames, *, diagnostic=False):
-    baseline, candidate, labels = (scratch / path for path in ("v4.json", "v5.json", "truth.json"))
-    gram.write_json(baseline, bundle | {"schema_version": 4})
-    gram.write_json(candidate, bundle | {"schema_version": 5})
+    before, after = f"v{args.baseline_schema}", f"v{args.candidate_schema}"
+    baseline, candidate, labels = (scratch / path for path in ("baseline.json", "candidate.json", "truth.json"))
+    gram.write_json(baseline, bundle | {"schema_version": args.baseline_schema})
+    gram.write_json(candidate, bundle | {"schema_version": args.candidate_schema})
     gram.write_json(labels, truth)
     command = [args.exe, "compare", baseline, candidate, recording, recording, labels]
     run = subprocess.run(command, check=False, capture_output=True, text=True)
@@ -100,15 +101,15 @@ def compare(args, scratch, name, bundle, recording, truth, frames, *, diagnostic
     gram.write_json(args.output / f"{name}-compare.json", report)
     result = {"case": name, "frames": frames, "references": len(truth),
               "gaps": report["candidate_gap_count"], "timeline_sha256": report["data_fingerprint"],
-              "v4_bundle_id": report["baseline_bundle_id"], "v5_bundle_id": report["candidate_bundle_id"],
+              f"{before}_bundle_id": report["baseline_bundle_id"], f"{after}_bundle_id": report["candidate_bundle_id"],
               "detections_sha256": gram_live.sha256(recording),
-              "v4": score_summary(report, "baseline"), "v5": score_summary(report, "candidate")}
+              before: score_summary(report, "baseline"), after: score_summary(report, "candidate")}
     if not diagnostic:
         result.update(absolute_limits_met=report["absolute_limits_met"],
                       regression=bool(report["overall_regression"] or report["regressed_scenes"]),
                       passed=report["passed"])
     status = "diagnostic" if diagnostic else "pass" if report["passed"] else "fail"
-    print(name, status, result["v5"], flush=True)
+    print(name, status, result[after], flush=True)
     return result
 
 
@@ -135,13 +136,29 @@ def live_replays(args, scratch, truth, models):
     settings = SimpleNamespace(fps=12.5, threads=1)
     for index, source in enumerate(args.live, 1):
         for model, digest in models.items():
-            for mode in gram_live.MODES:
+            for mode in gram_live.sampling_modes(args.queue_aware):
                 recording = source / model / f"{mode}.ndjson"
                 summary = read_json(recording.with_suffix(".json"))
-                rows = gram_live.recording_frames(recording, summary, mode == "adaptive", settings, digest)
-                count = sum(1 for _ in rows)
+                rows = gram_live.recording_frames(recording, summary, mode == "adaptive", settings, digest,
+                                                  queue_aware=mode == "queue")
+                count = longest = 0
+                previous = None
+                for row in rows:
+                    count += 1
+                    if previous is not None:
+                        longest = max(longest, row["pts_us"] - previous)
+                    previous = row["pts_us"]
                 name = f"urban1-live{index}-{model}-{mode}"
-                yield compare(args, scratch, name, urban_config(digest), recording, truth, count)
+                result = compare(args, scratch, name, urban_config(digest), recording, truth, count)
+                if args.queue_aware:
+                    if summary.get("longest_sample_interval_us", longest) != longest:
+                        raise ValueError("sample interval disagrees with the live recording")
+                    result["capture"] = {key: summary[key] for key in (
+                        "fps_requested", "cpu_threads", "policy_skipped_frames", "decoder_queue_drops",
+                        "acknowledged_frames", "failed_posts", "latency_samples", "decode_to_ack_p95_ms")}
+                    result["capture"].update(longest_sample_interval_us=longest,
+                                             pressure_skipped_frames=summary.get("pressure_skipped_frames", 0))
+                yield result
 
 
 def road_replays(args, scratch, scene, archive, protocol):
@@ -175,7 +192,8 @@ def evaluate(args, scratch):
         raise ValueError("GRAM-RTM development kit checksum mismatch")
     offline = read_json(ROOT / "verification/high-rate.json")["offline_urban1"]
     models = {name: offline[name]["model_sha256"] for name in ("yolox-tiny", "yolox-s")}
-    protocol = {"baseline_schema": 4, "candidate_schema": 5, "limits": LIMITS,
+    protocol = {"baseline_schema": args.baseline_schema, "candidate_schema": args.candidate_schema,
+                "limits": LIMITS,
                 "urban1_template": "examples/urban1-v5.json", "minimum_score": 0.1, "stable_frames": 2,
                 "gram_labels_sha256": gram.DATASET_SHA256, "gram_frame_interval_us": gram.FRAME_US,
                 "gram_line": gram.bundle_for(gram.DATASET_SHA256, 0.1)["cameras"][0]["lines"][0],
@@ -218,6 +236,9 @@ def main():
     parser.add_argument("--labels", type=Path, default=Path("_build/data/gram-labels.zip"))
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--candidate-schema", type=int, choices=(5, 6), default=5)
+    parser.add_argument("--baseline-schema", type=int, choices=(4, 5), help="default: preceding schema")
+    parser.add_argument("--queue-aware", action="store_true", help="include queue-aware recordings in --live")
     parser.add_argument("--urban1-tiny", type=Path, help="Urban1 YOLOX-Tiny detection NDJSON")
     parser.add_argument("--urban1-s", type=Path, help="Urban1 YOLOX-S detection NDJSON")
     parser.add_argument("--strides", type=int, nargs="+", choices=(1, 2, 5), default=[5, 2, 1])
@@ -227,6 +248,12 @@ def main():
     parser.add_argument("--night", type=Path, help="also review tiny.ndjson and s.ndjson against visual estimates")
     parser.add_argument("--night-video", type=Path, default=Path("_build/data/night.webm"))
     args = parser.parse_args()
+    if args.baseline_schema is None:
+        args.baseline_schema = args.candidate_schema - 1
+    if args.baseline_schema >= args.candidate_schema:
+        parser.error("the baseline must precede the candidate")
+    if args.queue_aware and not args.live:
+        parser.error("--queue-aware requires --live")
     if not (args.urban1_tiny or args.urban1_s or args.roads or args.live):
         parser.error("select at least one labelled source")
     if len(args.strides) != len(set(args.strides)):
