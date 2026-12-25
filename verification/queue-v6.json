@@ -1,0 +1,284 @@
+{
+  "schema_version": 1,
+  "protocol": {
+    "baseline_schema": 5,
+    "candidate_schema": 6,
+    "limits": {
+      "minimum_f1": 0.9,
+      "maximum_count_wape": 0.1,
+      "event_tolerance_us": 500000,
+      "max_metric_regression": 0.02
+    },
+    "urban1_template": "examples/urban1-v5.json",
+    "minimum_score": 0.1,
+    "stable_frames": 2,
+    "gram_labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "gram_frame_interval_us": 40000,
+    "gram_line": {
+      "id": 1,
+      "start": [
+        0.03,
+        0.63
+      ],
+      "end": [
+        0.8,
+        0.63
+      ]
+    },
+    "model_sha256": {
+      "yolox-tiny": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "yolox-s": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+    }
+  },
+  "passed": false,
+  "passed_cases": 2,
+  "total_cases": 6,
+  "results": [
+    {
+      "case": "urban1-live1-yolox-tiny-fixed",
+      "frames": 8188,
+      "references": 144,
+      "gaps": 3524,
+      "timeline_sha256": "6169a8c523d65b865a42a4646bdf0e2831a83ce6fd9e36c043fe7836eb5c3011",
+      "v5_bundle_id": "88bc88d971cd80be21dd5e7e3d35e12e5d6fe65d331c2fb89c550ef30d1889b2",
+      "v6_bundle_id": "29cbb6c3092dcfa4eac07ee3341a59b5dc316acc9334d90a82170fcd1fcdf54e",
+      "detections_sha256": "4dc1415c312891aefff7a60e71d40632fccab0fa083103ccb67b73dcb3f39bbc",
+      "v5": {
+        "tp": 1,
+        "fp": 0,
+        "fn_count": 143,
+        "f1": 0.013793103448275862,
+        "count_wape": 0.9930555555555556,
+        "confirmation_p95_us": 102667
+      },
+      "v6": {
+        "tp": 1,
+        "fp": 0,
+        "fn_count": 143,
+        "f1": 0.013793103448275862,
+        "count_wape": 0.9930555555555556,
+        "confirmation_p95_us": 102667
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 11717,
+        "decoder_queue_drops": 3530,
+        "acknowledged_frames": 8188,
+        "failed_posts": 0,
+        "latency_samples": 4096,
+        "decode_to_ack_p95_ms": 278.0575,
+        "longest_sample_interval_us": 320000,
+        "pressure_skipped_frames": 0
+      }
+    },
+    {
+      "case": "urban1-live1-yolox-tiny-adaptive",
+      "frames": 6753,
+      "references": 144,
+      "gaps": 0,
+      "timeline_sha256": "9c6ecbae4c607808acb4c0ea58b17a1fe49090532d0a2da1bb26fb9029c8080f",
+      "v5_bundle_id": "88bc88d971cd80be21dd5e7e3d35e12e5d6fe65d331c2fb89c550ef30d1889b2",
+      "v6_bundle_id": "29cbb6c3092dcfa4eac07ee3341a59b5dc316acc9334d90a82170fcd1fcdf54e",
+      "detections_sha256": "1ad2409037dff72215d8aee4038dc5d1f09194242dfa5d0db6fdbd370d05aa0d",
+      "v5": {
+        "tp": 131,
+        "fp": 12,
+        "fn_count": 13,
+        "f1": 0.9128919860627178,
+        "count_wape": 0.020833333333333332,
+        "confirmation_p95_us": 339071
+      },
+      "v6": {
+        "tp": 131,
+        "fp": 12,
+        "fn_count": 13,
+        "f1": 0.9128919860627178,
+        "count_wape": 0.020833333333333332,
+        "confirmation_p95_us": 339882
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 16682,
+        "decoder_queue_drops": 0,
+        "acknowledged_frames": 6753,
+        "failed_posts": 0,
+        "latency_samples": 4096,
+        "decode_to_ack_p95_ms": 140.46925,
+        "longest_sample_interval_us": 240000,
+        "pressure_skipped_frames": 0
+      }
+    },
+    {
+      "case": "urban1-live1-yolox-tiny-queue",
+      "frames": 8190,
+      "references": 144,
+      "gaps": 0,
+      "timeline_sha256": "f23ac94ba4af6bde6d29f79ac67fc484c7349f705101faf7d6c59ec960b26fdf",
+      "v5_bundle_id": "88bc88d971cd80be21dd5e7e3d35e12e5d6fe65d331c2fb89c550ef30d1889b2",
+      "v6_bundle_id": "29cbb6c3092dcfa4eac07ee3341a59b5dc316acc9334d90a82170fcd1fcdf54e",
+      "detections_sha256": "5d9f0fce51a12a28fb0e8f2750894840feca8ce342ada4334f3d08c43eda48bf",
+      "v5": {
+        "tp": 132,
+        "fp": 12,
+        "fn_count": 12,
+        "f1": 0.9166666666666666,
+        "count_wape": 0.013888888888888888,
+        "confirmation_p95_us": 311796
+      },
+      "v6": {
+        "tp": 132,
+        "fp": 12,
+        "fn_count": 12,
+        "f1": 0.9166666666666666,
+        "count_wape": 0.013888888888888888,
+        "confirmation_p95_us": 311796
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 15245,
+        "decoder_queue_drops": 0,
+        "acknowledged_frames": 8190,
+        "failed_posts": 0,
+        "latency_samples": 4096,
+        "decode_to_ack_p95_ms": 261.55525,
+        "longest_sample_interval_us": 280000,
+        "pressure_skipped_frames": 11181
+      }
+    },
+    {
+      "case": "urban1-live1-yolox-s-fixed",
+      "frames": 2208,
+      "references": 144,
+      "gaps": 2206,
+      "timeline_sha256": "b4e6f09f0251c411b6f8912466ae28387061e2ad943c7da1eeb5d4b8ccbd1f5c",
+      "v5_bundle_id": "5ad6747d2b842cfe8875b7e46270765e9bc9afd4b9a4fe0fc82d786a5c7e31fd",
+      "v6_bundle_id": "857cac704be5bc4bd8c280a7ae42e7c82ab3f61580ee6e27514cd66ad00217e6",
+      "detections_sha256": "3faa5e216f8e245e44cf25273efb75290416bc4baf5dfc602940a4b7433cf3e6",
+      "v5": {
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 144,
+        "f1": 0,
+        "count_wape": 1,
+        "confirmation_p95_us": null
+      },
+      "v6": {
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 144,
+        "f1": 0,
+        "count_wape": 1,
+        "confirmation_p95_us": null
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 11717,
+        "decoder_queue_drops": 9510,
+        "acknowledged_frames": 2208,
+        "failed_posts": 0,
+        "latency_samples": 2208,
+        "decode_to_ack_p95_ms": 629.1972000000001,
+        "longest_sample_interval_us": 640000,
+        "pressure_skipped_frames": 0
+      }
+    },
+    {
+      "case": "urban1-live1-yolox-s-adaptive",
+      "frames": 1901,
+      "references": 144,
+      "gaps": 3,
+      "timeline_sha256": "00c88a93decca41f9eb6ee56b312462b8eccd42498de73c6dcb73a3637a68a2d",
+      "v5_bundle_id": "5ad6747d2b842cfe8875b7e46270765e9bc9afd4b9a4fe0fc82d786a5c7e31fd",
+      "v6_bundle_id": "857cac704be5bc4bd8c280a7ae42e7c82ab3f61580ee6e27514cd66ad00217e6",
+      "detections_sha256": "6a036e161e7c4cdc686970c74f2bef0e45149f7c837f450708d86b4077174001",
+      "v5": {
+        "tp": 39,
+        "fp": 6,
+        "fn_count": 105,
+        "f1": 0.4126984126984127,
+        "count_wape": 0.6875,
+        "confirmation_p95_us": 799720
+      },
+      "v6": {
+        "tp": 39,
+        "fp": 6,
+        "fn_count": 105,
+        "f1": 0.4126984126984127,
+        "count_wape": 0.6875,
+        "confirmation_p95_us": 799720
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 21531,
+        "decoder_queue_drops": 3,
+        "acknowledged_frames": 1901,
+        "failed_posts": 0,
+        "latency_samples": 1901,
+        "decode_to_ack_p95_ms": 729.612,
+        "longest_sample_interval_us": 1000000,
+        "pressure_skipped_frames": 0
+      }
+    },
+    {
+      "case": "urban1-live1-yolox-s-queue",
+      "frames": 2205,
+      "references": 144,
+      "gaps": 0,
+      "timeline_sha256": "d19b6145a2ea2278863b05e6524bb5941c398668f27b9ec34e4981aca756dc32",
+      "v5_bundle_id": "5ad6747d2b842cfe8875b7e46270765e9bc9afd4b9a4fe0fc82d786a5c7e31fd",
+      "v6_bundle_id": "857cac704be5bc4bd8c280a7ae42e7c82ab3f61580ee6e27514cd66ad00217e6",
+      "detections_sha256": "15f6c820686a3a9764538be6b38111a885e9036f8c27c8d9e98d9f82fe2bb50e",
+      "v5": {
+        "tp": 63,
+        "fp": 3,
+        "fn_count": 81,
+        "f1": 0.6,
+        "count_wape": 0.5416666666666666,
+        "confirmation_p95_us": 931036
+      },
+      "v6": {
+        "tp": 63,
+        "fp": 3,
+        "fn_count": 81,
+        "f1": 0.6,
+        "count_wape": 0.5416666666666666,
+        "confirmation_p95_us": 931036
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false,
+      "capture": {
+        "fps_requested": 12.5,
+        "cpu_threads": 1,
+        "policy_skipped_frames": 21230,
+        "decoder_queue_drops": 0,
+        "acknowledged_frames": 2205,
+        "failed_posts": 0,
+        "latency_samples": 2205,
+        "decode_to_ack_p95_ms": 980.6615999999999,
+        "longest_sample_interval_us": 680000,
+        "pressure_skipped_frames": 20169
+      }
+    }
+  ]
+}

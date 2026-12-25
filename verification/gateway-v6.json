@@ -1,0 +1,232 @@
+{
+  "schema_version": 1,
+  "recorded_on": "2026-12-25",
+  "toolchain": {
+    "moon": "0.1.20261104",
+    "moonc": "0.10.20+65efd5b93",
+    "python": "3.12.3",
+    "av": "15.1.0",
+    "onnxruntime": "1.22.1",
+    "ffmpeg": "7.0.2",
+    "mediamtx": "1.22.1"
+  },
+  "tests": {
+    "native_passed": 44,
+    "python_passed": 28,
+    "gateway_bundle_schemas": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+    ]
+  },
+  "historical_recordings": {
+    "reference": "verification/crossings-v5.json",
+    "new_comparison": "verification/crossings-v6.json",
+    "same_recording_and_timeline_hashes": 28,
+    "labelled_cases": 20,
+    "diagnostics_excluded": 8,
+    "v4_to_v5_passed": 9,
+    "v4_to_v6_passed": 9,
+    "v5_to_v6_passed": 10,
+    "v4_to_v6_regressions": [
+      "urban1-yolox-s-stride1"
+    ],
+    "v5_to_v6_regressions": [],
+    "gate_changes_using_same_v4_baseline": [],
+    "pairing_check": {
+      "case": "m-30-supplied-stride5",
+      "schema": 5,
+      "tolerance_us": 500000,
+      "earliest_eligible": {
+        "score": {
+          "tp": 167,
+          "fp": 0,
+          "fn_count": 86,
+          "precision": 1,
+          "recall": 0.6600790513833992,
+          "f1": 0.7952380952380952,
+          "count_wape": 0.33992094861660077
+        },
+        "mean_absolute_offset_us": 69135.63473053892
+      },
+      "minimum_offset_within_bounded_runs": {
+        "score": {
+          "tp": 167,
+          "fp": 0,
+          "fn_count": 86,
+          "precision": 1,
+          "recall": 0.6600790513833992,
+          "f1": 0.7952380952380952,
+          "count_wape": 0.33992094861660077
+        },
+        "mean_absolute_offset_us": 29806.02395209581
+      },
+      "note": "Same detections and event times. Only the pairing of ambiguous events changed."
+    }
+  },
+  "new_live_recordings": {
+    "results": "verification/queue-v6.json",
+    "source": "GRAM-RTM Urban1",
+    "source_frames": 23435,
+    "nominal_fps": 25,
+    "images_sha256": "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50",
+    "protocol": "One concurrent capture with three policies per model. Each model shared four logical CPUs across its three adapters and three gateways. One inference thread per adapter. Capture used schema 5. The identical six recorded streams were then scored with schemas 5 and 6.",
+    "latency": "Decode to HTTP acknowledgement for at most the last 4096 acknowledged samples, measured during capture. The offline confirmation delay is a media-time interval.",
+    "pressure": "pressure_skipped_frames is a subset of policy_skipped_frames. No frame numbers or timestamps were changed for scoring.",
+    "repeatability": "New captures depend on scheduling and host load. Compare on the same recordings. The combined suite reports exit 3 because some policies fail."
+  },
+  "integration": {
+    "replay_sha256": "c0bc8c24e0d41032e2e15473b236ea856e84373e921101af46091b92840373e7",
+    "regression_exit": 3,
+    "baseline_f1": 1,
+    "motion": {
+      "moving_occupied_us": 1000000,
+      "parked_observed_us": 600000,
+      "parked_occupied_us": 0
+    },
+    "receiver_outage_seconds": 2.0,
+    "committed_before_crash": 1,
+    "received_after_restart": 1,
+    "pending_after_recovery": 0,
+    "conflicting_input": 409,
+    "retired_input": 409,
+    "false_crossings_across_gap": 0,
+    "platform": "Linux x86_64",
+    "bundle_schema": 6,
+    "logical_cpus_available": 4
+  },
+  "bundle_switch": {
+    "schema_sequence": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      1
+    ],
+    "archived_bundles": 6,
+    "retained_events": 6,
+    "event_ids_preserved": true,
+    "platform": "Linux x86_64",
+    "logical_cpus_available": 4
+  },
+  "rtsp": {
+    "input_resolution": "1280x720",
+    "detector": "yolox-tiny",
+    "two_streams": true,
+    "reconnected": true,
+    "unaffected_stream_advanced": true,
+    "source_gap_recorded": true,
+    "warmup_seconds": 4,
+    "streams": {
+      "street": {
+        "camera": "street",
+        "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+        "fps_requested": 12.5,
+        "model_input_max_width": 416,
+        "cpu_threads": 1,
+        "connections": 2,
+        "sampled_frames": 282,
+        "longest_sample_interval_us": 166667,
+        "acknowledged_frames": 282,
+        "failed_posts": 0,
+        "adaptive_fps": false,
+        "policy_skipped_frames": 504,
+        "decoder_queue_drops": 0,
+        "decoder_queue_startup_drops": 0,
+        "decoder_queue_drop_fraction": 0.0,
+        "latency_samples": 282,
+        "decode_to_ack_p95_ms": 201.12634999999997,
+        "queue_aware": true,
+        "pressure_skipped_frames": 258,
+        "all_frames_acknowledged": true,
+        "p95_within_limit": true,
+        "enough_acknowledged_frames": true,
+        "gateway_gap_counts": {
+          "stream_lost": 1
+        },
+        "unexpected_gaps": 0,
+        "terminal_timeouts": 0
+      },
+      "night": {
+        "camera": "night",
+        "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+        "fps_requested": 12.5,
+        "model_input_max_width": 416,
+        "cpu_threads": 1,
+        "connections": 1,
+        "sampled_frames": 234,
+        "longest_sample_interval_us": 200000,
+        "acknowledged_frames": 234,
+        "failed_posts": 0,
+        "adaptive_fps": false,
+        "policy_skipped_frames": 426,
+        "decoder_queue_drops": 0,
+        "decoder_queue_startup_drops": 0,
+        "decoder_queue_drop_fraction": 0.0,
+        "latency_samples": 234,
+        "decode_to_ack_p95_ms": 199.55295,
+        "queue_aware": true,
+        "pressure_skipped_frames": 225,
+        "all_frames_acknowledged": true,
+        "p95_within_limit": true,
+        "enough_acknowledged_frames": true,
+        "gateway_gap_counts": {
+          "source_timeout": 1
+        },
+        "unexpected_gaps": 0,
+        "terminal_timeouts": 1
+      }
+    },
+    "target_p95_ms": 1000,
+    "minimum_acknowledged_frames": 30,
+    "passed": true,
+    "publisher_cpu_list": null,
+    "platform": "Linux x86_64",
+    "bundle_schema": 6,
+    "logical_cpus_available": 4
+  },
+  "load": {
+    "streams": 4,
+    "source_fps": 10,
+    "boxes_per_frame": 24,
+    "simulated_seconds": 180.0,
+    "paced": true,
+    "committed_frames": 7200,
+    "elapsed_seconds": 179.922,
+    "request_to_ack_p95_ms_upper_bin": 23,
+    "p95_histogram_cap_ms": 1000,
+    "gateway_peak_rss_kib_sampled": 6140,
+    "database_bytes": 901120,
+    "database_wal_bytes": 1104192,
+    "metrics": "vision_frames_committed_total 7200\nvision_frames_duplicate_total 0\nvision_requests_rejected_total 0\nvision_events_retained 1028\nvision_gaps_retained 0\nvision_outbox_pending 0\nvision_outbox_deliveries_total 0\nvision_outbox_failures_total 0\nvision_sqlite_pages 220\nvision_sqlite_free_pages 0\nvision_source_online{camera=\"load-0\"} 1\nvision_source_online{camera=\"load-1\"} 1\nvision_source_online{camera=\"load-2\"} 1\nvision_source_online{camera=\"load-3\"} 1\n",
+    "platform": "Linux x86_64",
+    "bundle_schema": 6,
+    "logical_cpus_available": 4
+  },
+  "limits": [
+    "The paced four-stream load test lasted 180 seconds and excluded video inference. The eight-hour soak remains outstanding.",
+    "No independently annotated night footage or on-site validation was available.",
+    "M-30 failed the 10% WAPE limit at all three sample rates."
+  ],
+  "reproduction": {
+    "setup": "Use the raw data and pinned weights in verification/gateway-v5.json. The historical recordings are the two runs described in verification/labeled-live-replay.json. Build with moon build --target native --release.",
+    "integration": "python scripts/verify.py --bundle-schema 6 --output _build/acceptance/next/integration-6",
+    "switch": "python scripts/verify.py --suite bundle-switch --bundle-schema 6 --output _build/acceptance/next/bundle-switch",
+    "load": "python scripts/verify.py --suite load --bundle-schema 6 --load-seconds 180 --output _build/acceptance/next/load-final",
+    "rtsp": "python scripts/verify.py --suite rtsp --bundle-schema 6 --rtsp-detector yolox-tiny --rtsp-fps 12.5 --rtsp-queue-aware --data _build/data --output _build/acceptance/next/rtsp-release",
+    "v5_to_v6": "python scripts/verify_crossings.py --candidate-schema 6 --urban1-tiny _build/validation/high-rate/tiny-stride1/detections.ndjson --urban1-s _build/validation/high-rate/s-stride1/detections.ndjson --live _build/validation/labeled-live --live _build/validation/labeled-live-repeat --roads --night _build/acceptance/night --output _build/acceptance/crossings-v6",
+    "v4_to_v6": "python scripts/verify_crossings.py --baseline-schema 4 --candidate-schema 6 --urban1-tiny _build/validation/high-rate/tiny-stride1/detections.ndjson --urban1-s _build/validation/high-rate/s-stride1/detections.ndjson --live _build/validation/labeled-live --live _build/validation/labeled-live-repeat --roads --night _build/acceptance/night --output _build/acceptance/v4-to-v6",
+    "pairing": "Compare the matched offsets in m-30-supplied-stride5-compare.json for the schema 5 candidate from aa74693 and the schema 5 baseline in this release.",
+    "new_capture": "Run both commands concurrently with disjoint sets of four logical CPUs. Adjust the CPU sets to the host. Each command starts all three policies and preserves results on exit 3.",
+    "capture_commands": [
+      "taskset -c 0-3 python scripts/gram_live.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --detector yolox-tiny --model _build/data/yolox_tiny.onnx --threads 1 --fps 12.5 --queue-aware --bundle-schema 5 --output _build/acceptance/queue/yolox-tiny",
+      "taskset -c 4-7 python scripts/gram_live.py --labels _build/data/gram-labels.zip --images _build/data/urban1.zip --detector yolox-s --model _build/data/yolox_s.onnx --threads 1 --fps 12.5 --queue-aware --bundle-schema 5 --output _build/acceptance/queue/yolox-s"
+    ],
+    "compare_capture": "python scripts/verify_crossings.py --candidate-schema 6 --live _build/acceptance/queue --queue-aware --output _build/acceptance/queue-v6"
+  }
+}
