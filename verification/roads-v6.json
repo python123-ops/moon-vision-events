@@ -1,0 +1,380 @@
+{
+  "schema_version": 1,
+  "protocol": {
+    "baseline_schema": 5,
+    "candidate_schema": 6,
+    "limits": {
+      "minimum_f1": 0.9,
+      "maximum_count_wape": 0.1,
+      "event_tolerance_us": 500000,
+      "max_metric_regression": 0.02
+    },
+    "urban1_template": "examples/urban1-v5.json",
+    "minimum_score": 0.1,
+    "stable_frames": 2,
+    "gram_labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "gram_line": {
+      "id": 1,
+      "start": [
+        0.03,
+        0.63
+      ],
+      "end": [
+        0.8,
+        0.63
+      ]
+    },
+    "model_sha256": {
+      "yolox-tiny": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "yolox-s": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+    },
+    "source_fps": {
+      "Urban1": 25,
+      "M-30": 30,
+      "M-30-HD": 30
+    },
+    "supplied_detections_sha256": {
+      "M-30": "954dabcf87a436c5dd764e0e4358e4ff9df561212e89a57f1f80fcf6b4c048a4",
+      "M-30-HD": "97d1f7b734f9a761e5279083fdd3aed54e02431242e7fff23fc5d83ef4225a30"
+    }
+  },
+  "passed": false,
+  "passed_cases": 3,
+  "total_cases": 6,
+  "results": [
+    {
+      "case": "m-30-supplied-stride6",
+      "frames": 1254,
+      "references": 253,
+      "gaps": 0,
+      "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+      "v5_bundle_id": "870014ae72998590614d22236d4ee0023edb379c8bebee049655a6c4c41b9314",
+      "v6_bundle_id": "b337030271340fc9b8cca63c91875f76ec8c890fb58d908f8ae280e4e37948a0",
+      "detections_sha256": "beb9ad8078b098b6e8bd0243499e170f3b1673539d1eae5162fa9e8d60983c35",
+      "v5": {
+        "tp": 128,
+        "fp": 0,
+        "fn_count": 125,
+        "f1": 0.6719160104986877,
+        "count_wape": 0.49407114624505927,
+        "confirmation_p95_us": 354510
+      },
+      "v6": {
+        "tp": 211,
+        "fp": 0,
+        "fn_count": 42,
+        "f1": 0.9094827586206896,
+        "count_wape": 0.16600790513833993,
+        "confirmation_p95_us": 328728
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false
+    },
+    {
+      "case": "m-30-supplied-stride3",
+      "frames": 2507,
+      "references": 253,
+      "gaps": 0,
+      "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+      "v5_bundle_id": "870014ae72998590614d22236d4ee0023edb379c8bebee049655a6c4c41b9314",
+      "v6_bundle_id": "b337030271340fc9b8cca63c91875f76ec8c890fb58d908f8ae280e4e37948a0",
+      "detections_sha256": "cebd984d8f22100b06b1683a56d9b330bc4849591420ee435f30c1b16912528e",
+      "v5": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "v6": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false
+    },
+    {
+      "case": "m-30-supplied-stride1",
+      "frames": 7520,
+      "references": 253,
+      "gaps": 0,
+      "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+      "v5_bundle_id": "870014ae72998590614d22236d4ee0023edb379c8bebee049655a6c4c41b9314",
+      "v6_bundle_id": "b337030271340fc9b8cca63c91875f76ec8c890fb58d908f8ae280e4e37948a0",
+      "detections_sha256": "827480699274e72f28708068f3b7f67258a8b4413341e4892cb462ac1a3b2654",
+      "v5": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "v6": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "absolute_limits_met": false,
+      "regression": false,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-supplied-stride6",
+      "frames": 1565,
+      "references": 233,
+      "gaps": 0,
+      "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+      "v5_bundle_id": "bf552ef39e1ce06c78f6002ab05ee79aabdefa44618fa61a0507efbd5246c6ca",
+      "v6_bundle_id": "d7db7cbf36ec9457e54523ce2219d38cffdd37e966e4bf2bd205a6c9f0085fe0",
+      "detections_sha256": "98c48b448687aea0c5e965c4ac096035a10e8932a739eb5293364c02ebd4dd4b",
+      "v5": {
+        "tp": 204,
+        "fp": 0,
+        "fn_count": 29,
+        "f1": 0.9336384439359268,
+        "count_wape": 0.12446351931330472,
+        "confirmation_p95_us": 297722
+      },
+      "v6": {
+        "tp": 216,
+        "fp": 0,
+        "fn_count": 17,
+        "f1": 0.9621380846325167,
+        "count_wape": 0.07296137339055794,
+        "confirmation_p95_us": 283158
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-supplied-stride3",
+      "frames": 3130,
+      "references": 233,
+      "gaps": 0,
+      "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+      "v5_bundle_id": "bf552ef39e1ce06c78f6002ab05ee79aabdefa44618fa61a0507efbd5246c6ca",
+      "v6_bundle_id": "d7db7cbf36ec9457e54523ce2219d38cffdd37e966e4bf2bd205a6c9f0085fe0",
+      "detections_sha256": "37db256921be4d0f999b0a6aaf277e246583c7161b21faeff4a1e586eabd0a1e",
+      "v5": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "v6": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-supplied-stride1",
+      "frames": 9390,
+      "references": 233,
+      "gaps": 0,
+      "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+      "v5_bundle_id": "bf552ef39e1ce06c78f6002ab05ee79aabdefa44618fa61a0507efbd5246c6ca",
+      "v6_bundle_id": "d7db7cbf36ec9457e54523ce2219d38cffdd37e966e4bf2bd205a6c9f0085fe0",
+      "detections_sha256": "48033bcfdcb13489fda5e7a607f4f6a1af62cdc2a5dd7d316a7f2caee3a901c4",
+      "v5": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "v6": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    }
+  ],
+  "diagnostic_only": {
+    "manual_boxes": [
+      {
+        "case": "m-30-manual-stride6",
+        "frames": 1254,
+        "references": 253,
+        "gaps": 0,
+        "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+        "v5_bundle_id": "a6c96e385263db2a4483bb7b3571afbc5a4b75373db745caac1ec27a2c351cbb",
+        "v6_bundle_id": "e9434fa6c592d4719edcee9e1d10b8aca38fb218d2604c35521d5d1c34873986",
+        "detections_sha256": "721ff8a6093bfd1fa25d18a18f7016d856881d8d574eba2747bf7a803ab37204",
+        "v5": {
+          "tp": 196,
+          "fp": 0,
+          "fn_count": 57,
+          "f1": 0.8730512249443207,
+          "count_wape": 0.22529644268774704,
+          "confirmation_p95_us": 337359
+        },
+        "v6": {
+          "tp": 250,
+          "fp": 0,
+          "fn_count": 3,
+          "f1": 0.9940357852882704,
+          "count_wape": 0.011857707509881422,
+          "confirmation_p95_us": 276429
+        }
+      },
+      {
+        "case": "m-30-manual-stride3",
+        "frames": 2507,
+        "references": 253,
+        "gaps": 0,
+        "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+        "v5_bundle_id": "a6c96e385263db2a4483bb7b3571afbc5a4b75373db745caac1ec27a2c351cbb",
+        "v6_bundle_id": "e9434fa6c592d4719edcee9e1d10b8aca38fb218d2604c35521d5d1c34873986",
+        "detections_sha256": "4f2682ca70edb0b5ecec144fda8d902fc9ea140a5ad3e425e454525791d2d2cf",
+        "v5": {
+          "tp": 253,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 177600
+        },
+        "v6": {
+          "tp": 253,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 177600
+        }
+      },
+      {
+        "case": "m-30-manual-stride1",
+        "frames": 7520,
+        "references": 253,
+        "gaps": 0,
+        "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+        "v5_bundle_id": "a6c96e385263db2a4483bb7b3571afbc5a4b75373db745caac1ec27a2c351cbb",
+        "v6_bundle_id": "e9434fa6c592d4719edcee9e1d10b8aca38fb218d2604c35521d5d1c34873986",
+        "detections_sha256": "f7dcd3c3da7b99cd62c85ccfe9062ebb5f39f631cf7346cbd5269a228136c6a4",
+        "v5": {
+          "tp": 253,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 64668
+        },
+        "v6": {
+          "tp": 253,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 64668
+        }
+      },
+      {
+        "case": "m-30-hd-manual-stride6",
+        "frames": 1565,
+        "references": 233,
+        "gaps": 0,
+        "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+        "v5_bundle_id": "4bff7444048df0bad1256e4da490707037d656b30e90d94c5fcc1b23a98e2b57",
+        "v6_bundle_id": "cd177e872a21ab4d5881b048fb3491e5c3d57fd051f17b8cce633dda496e97ef",
+        "detections_sha256": "026732176657be16f759d5f37687e40cb82bfdabad354b575d8717537f1ba6b6",
+        "v5": {
+          "tp": 232,
+          "fp": 0,
+          "fn_count": 1,
+          "f1": 0.9978494623655914,
+          "count_wape": 0.004291845493562232,
+          "confirmation_p95_us": 227742
+        },
+        "v6": {
+          "tp": 233,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 227637
+        }
+      },
+      {
+        "case": "m-30-hd-manual-stride3",
+        "frames": 3130,
+        "references": 233,
+        "gaps": 0,
+        "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+        "v5_bundle_id": "4bff7444048df0bad1256e4da490707037d656b30e90d94c5fcc1b23a98e2b57",
+        "v6_bundle_id": "cd177e872a21ab4d5881b048fb3491e5c3d57fd051f17b8cce633dda496e97ef",
+        "detections_sha256": "de789ad458b9d757d3783e2d16b0c6da929218f3695f69a10db7f792a392f561",
+        "v5": {
+          "tp": 233,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 194616
+        },
+        "v6": {
+          "tp": 233,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 194616
+        }
+      },
+      {
+        "case": "m-30-hd-manual-stride1",
+        "frames": 9390,
+        "references": 233,
+        "gaps": 0,
+        "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+        "v5_bundle_id": "4bff7444048df0bad1256e4da490707037d656b30e90d94c5fcc1b23a98e2b57",
+        "v6_bundle_id": "cd177e872a21ab4d5881b048fb3491e5c3d57fd051f17b8cce633dda496e97ef",
+        "detections_sha256": "0406d440931604387a5cc082c82cf13e93be913120b5de0f97df3ffc4179b706",
+        "v5": {
+          "tp": 233,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 77500
+        },
+        "v6": {
+          "tp": 233,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 77500
+        }
+      }
+    ]
+  }
+}

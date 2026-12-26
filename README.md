@@ -4,7 +4,7 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-`v0.1.0` 是参赛预览版。[配置 6](#越线配置版本-6) 改进了低帧率越线关联，增加了按队列余量采样的方式。YOLOX-Tiny 在 Urban1 的三档离线采样中均通过升级检查，M-30 的计数误差仍超标。通用演示继续使用配置 1。
+`v0.1.0` 是参赛预览版。[配置 6](#越线配置版本-6) 支持低帧率越线关联。在[两个公路机位的检测器验收](#公路机位的检测器验收)中，限定标注区域后 12 组离线对照全部通过。全画面有 6 组未通过，均来自 M-30-HD。通用演示继续使用配置 1。
 
 ## 运行演示
 
@@ -32,6 +32,10 @@ python scripts/video.py _build/data/street.webm \
   --endpoint http://127.0.0.1:8787/v1/frames \
   --record _build/street.ndjson --summary _build/street-adapter.json
 ~~~
+
+如需限定观测范围，给 `scripts/video.py` 增加 `--roi-mask gate.png`。区域图使用与视频同尺寸的 PNG 或 JPEG。检测框中心落在纯黑像素上时，适配器在发送前剔除该框。建议使用黑白 PNG，避免 JPEG 压缩使边界出现非黑像素。尺寸不匹配时停止处理。过滤同时影响越线和占用，空帧仍按原时间戳发送。
+
+启用区域图后，`--summary` 记录 `roi_mask_sha256` 和 `roi_excluded_boxes`。本地文件的默认会话号包含区域图指纹。手动指定 `--session-id` 时，更换区域图后应使用新的会话号。区域图由适配器处理，网关的 `bundle_id` 仍只绑定规则和模型。
 
 ## 原生构建和回放
 
@@ -92,6 +96,8 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 ~~~
 
 truth.json 是过线事件数组。每条包含 camera_id、session_id、rule_id、direction 和 pts_us。比较按机位、会话、规则、方向和 ±0.5 秒做一对一匹配。候选版本要求 F1 至少 0.90，计数加权绝对误差至多 0.10，整体及各片段的相关指标退化至多 0.02。退出码为 3 时仍会输出漏计、误计和匹配偏差。确认通过并保存原配置后，再用新配置重启网关。回滚时加载前一份通过的配置。bbox 命令调用 MoonDetEval 评估检测框，便于定位错误来自检测还是事件规则。
+
+`compare` 的 `reference_changes` 按同一批人工标注对照两侧结果。`lost` 列出只有基线匹配到的事件，`recovered` 列出只有候选匹配到的事件。`matched_by_both` 和 `missed_by_both` 统计两侧均匹配和均漏计的数量。`baseline_unmatched` 与 `candidate_unmatched` 列出两侧未匹配的预测。可用 `evidence` 中的事件编号、轨迹号、起止帧和确认框查验原始记录。同机位、会话、计数线、方向和时刻有多条预测时，保留数量，证据置空。
 
 两种采样策略可能保留不同的帧。用 `score` 将每条检测流单独对照同一份标注，`compare` 仍要求两条流的帧和缺测记录一致。
 
@@ -234,6 +240,46 @@ PY
 
 旧版 JSON 无需修改。配置 1 至 3 拒绝启用运动过滤，配置 4 使用独立的 `bundle_id`。直接在 MoonBit 中构造 `RegionRule` 时，原有代码需补上 `motion: None`。
 
+## 公路机位的检测器验收
+
+在配置 6 下，分别用 YOLOX-Tiny 和 YOLOX-S 替换 GRAM-RTM 开发包附带的检测器。两侧共用人工轨迹、计数线、采样帧、置信度门槛 0.10、两帧确认规则和 ±500 ms 配对容差。每个机位测试 5、10 和 30 fps。以下结果衡量离线越线精度，采样频率不代表在线推理吞吐量。
+
+[GRAM-RTM 数据集](https://gram.web.uah.es/data/datasets/rtm/index.html)的 M-30 和 M-30-HD 原片均为 30 fps，Urban1 为 25 fps。脚本按原始帧号换算微秒时间，穿越时刻由相邻人工标注位置插值得到。公路默认从图像 1 开始，每 6、3 或 1 帧采样一次。[原检测器与人工框对照](verification/roads-v6.json)中，M-30 在 5 fps 下分别漏计 42 辆和 3 辆。
+
+开发包 `README.txt` 指出排除区域的车辆缺少标注。为检验它对结果的影响，每组保留全画面和标注区域两次回放。标注区域组在跟踪前按 `ROI/<机位>-map.jpg` 过滤两侧检测框，沿用 `inROI.m` 的框中心判定。所有人工越线事件都保留。这里评测的是网关越线事件，与原数据集的检测框评分方法不同。
+
+[24 组检测器对照](verification/detectors-v6.json)中，全画面通过 6/12 组，标注区域通过 12/12 组。下表列出 5 fps 的结果。M-30 有 253 个参考事件，M-30-HD 有 233 个。
+
+| 机位 | 检测器 | 全画面未匹配预测 | 标注区域漏计 | 标注区域误计 | 标注区域 F1 | 标注区域计数 WAPE |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| M-30 | YOLOX-Tiny | 7 | 3 | 7 | 0.9804 | 1.58% |
+| M-30 | YOLOX-S | 1 | 4 | 1 | 0.9901 | 1.19% |
+| M-30-HD | YOLOX-Tiny | 71 | 0 | 3 | 0.9936 | 1.29% |
+| M-30-HD | YOLOX-S | 67 | 0 | 1 | 0.9979 | 0.43% |
+
+M-30 的 Tiny 在 5 fps 下补回了原检测器漏掉的 42 个参考事件，同时漏掉了原来能匹配的 3 个事件。M-30-HD 的 Tiny 在全画面中有 71 次未匹配预测，其中 66 次的确认框中心位于排除区。过滤发生在跟踪前，可能改变轨迹关联。两组结果不能通过直接扣减排除区事件换算。全画面未标注区域的实际计数精度仍未知。
+
+### 复现公路评测
+
+完成原生构建并安装 `requirements.txt`。从上面的数据集页面下载开发包、M-30 和 M-30-HD 的原始图像 ZIP，分别保存为 `_build/data/gram-labels.zip`、`_build/data/m-30.zip` 和 `_build/data/m-30-hd.zip`。图像只用于测试。脚本校验归档和权重，记录区域图、检测记录与时间轴的 SHA-256。
+
+~~~sh
+python scripts/fetch-demo.py --detector yolox-tiny
+python scripts/fetch-demo.py --detector yolox-s
+python scripts/verify_detectors.py --workers 8 --threads 1 --output _build/acceptance/roads
+~~~
+
+首次运行会保存全帧检测流，并完成两种范围的对照。下列命令可复用检测记录，或单独复核原检测器与人工框。三次评测都包含未达标的组，保存报告后返回 3。输入或执行错误返回 2。
+
+~~~sh
+python scripts/verify_detectors.py --reuse-recordings _build/acceptance/roads --output _build/acceptance/detectors-v6
+python scripts/verify_crossings.py --candidate-schema 6 --roads --output _build/acceptance/roads-v6
+~~~
+
+`verify_detectors.py` 的 `results.json` 按范围汇总通过数，`*-compare.json` 保留逐条配对。`review.csv` 的 `nearest_image`、`first_evidence_image` 和 `confirmation_image` 对应原始 JPEG 编号，首张为 1。`confirmation_best_iou` 是确认框与同帧人工车辆框的最大交并比。`confirmation_inside_roi` 记录确认框中心是否位于标注区。这两列用于定位问题，不参与验收判定。
+
+下文配置 5 和 6 的历史公路结果沿用 25 fps 名义时基。复现历史报告中的 `--roads` 命令时增加 `--legacy-road-clock`，即可恢复当时的采样帧和时间轴。Urban1 的结果不受影响。
+
 ## 越线配置版本 6
 
 配置 6 改进了快速车辆刚进入画面时的关联。原有配置和事件格式保持兼容。使用时复制机位配置，将 `schema_version` 设为 `6`，核对模型哈希和计数线。区域占用仍使用配置 4 的规则。
@@ -285,7 +331,7 @@ Tiny 按队列余量采样时，编号前共跳过 15,245 帧，其中 11,181 �
 ~~~sh
 python3 scripts/verify.py --bundle-schema 6 --output _build/acceptance/integration-6
 python3 scripts/verify.py --suite bundle-switch --bundle-schema 6 --output _build/acceptance/switch-6
-python3 scripts/verify_crossings.py --candidate-schema 6 --roads --output _build/acceptance/roads-6
+python3 scripts/verify_crossings.py --candidate-schema 6 --roads --legacy-road-clock --output _build/acceptance/roads-6
 ~~~
 
 准备好下文的 Urban1 归档和 Tiny 权重后，可用以下命令在配置 6 上重新采集三路记录。脚本按队列余量模式的越线结果返回退出码。机器负载会影响采样点。复用已有三路记录时，用 `--reuse-recordings` 和记录目录替换 `--images` 及其路径。
