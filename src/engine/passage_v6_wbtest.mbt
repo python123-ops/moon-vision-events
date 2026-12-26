@@ -103,3 +103,28 @@ test "v6 cannot complete tentative motion after a gap or missing observation" {
     assert_eq(runtime.apply(changed).events.length(), 0)
   }
 }
+
+///|
+test "v6 requires sufficient new evidence after a cut close to the line" {
+  // After the first clear sample at 44, a short reversal ending at 60
+  // has only 16 pixels of net progress on a 30-pixel box.
+  let runtime = Engine::new({ ..test_bundle(), schema_version: 6, })
+  for i, x in [60.0, 56.0, 52.0] {
+    ignore(runtime.apply(test_frame(i + 1, x)))
+  }
+  ignore(
+    runtime.interrupt({
+      schema_version: 1,
+      camera_id: "gate",
+      session_id: "clip",
+      reason: "stream_lost",
+    }),
+  )
+  for i, x in [48.0, 44.0, 40.0, 36.0, 36.0, 40.0, 44.0, 48.0, 52.0, 56.0, 60.0] {
+    assert_eq(runtime.apply(test_frame(i + 4, x)).events.length(), 0)
+  }
+  let events = runtime.apply(test_frame(15, 64.0)).events
+  assert_eq(events.length(), 1)
+  assert_eq(events[0].evidence_from_seq, 11)
+  assert_eq(events[0].evidence_to_seq, 15)
+}

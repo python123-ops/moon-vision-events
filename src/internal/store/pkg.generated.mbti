@@ -50,18 +50,19 @@ pub fn Store::bundle(Self, String) -> @json.Json? raise
 pub fn Store::claim(Self) -> Delivery? raise
 pub fn Store::close(Self) -> Unit raise
 pub fn Store::counts(Self) -> Counts raise
-pub fn Store::events(Self, Int64, String?, Int32) -> @json.Json raise
-pub fn Store::gaps(Self, Int64, Int32) -> @json.Json raise
+pub fn Store::events(Self, Int64, String?, Int32, session? : String) -> @json.Json raise
+pub fn Store::gaps(Self, Int64, Int32, camera? : String, session? : String) -> @json.Json raise
 pub fn Store::mark_failed(Self, String) -> Unit raise
 pub fn Store::mark_gap(Self, @engine.Gap) -> Bool raise
 pub fn Store::mark_idle(Self, Int64, String) -> Array[String] raise
-pub fn Store::occupancy(Self, String?, Int32) -> @json.Json raise
+pub fn Store::occupancy(Self, String?, Int32, session? : String) -> @json.Json raise
 pub fn Store::open(String) -> Self raise
 pub fn Store::pending_count(Self) -> Int64 raise
 pub fn Store::prune(Self) -> Unit raise
 pub fn Store::register_bundle(Self, @engine.Bundle) -> Unit raise
 pub fn Store::retry(Self, Delivery) -> Unit raise
 pub fn Store::save_frame(Self, @engine.DetectionFrame, String, @engine.FrameResult, String?) -> Unit raise
+pub fn Store::session_summary(Self, String, String) -> @json.Json? raise
 pub fn Store::sources(Self) -> Array[@json.Json] raise
 
 // Type aliases

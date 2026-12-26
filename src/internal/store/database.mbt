@@ -143,6 +143,16 @@ fn Store::prepare_schema(self : Store) -> Unit raise {
       }
     })
   }
+  // Existing version 1 databases keep their rows and cursor sequence.
+  self.exec(
+    "CREATE INDEX IF NOT EXISTS events_session_cursor ON events(camera,json_extract(payload,'$.session_id'),cursor)",
+  )
+  self.exec(
+    "CREATE INDEX IF NOT EXISTS gaps_session_cursor ON gaps(json_extract(payload,'$.camera_id'),json_extract(payload,'$.session_id'),cursor)",
+  )
+  self.exec(
+    "CREATE INDEX IF NOT EXISTS occupancy_session ON occupancy(camera,session,bundle,region,segment)",
+  )
 }
 
 ///|

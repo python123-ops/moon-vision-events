@@ -75,6 +75,7 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 | 发送一帧或报告断流 | POST /v1/frames，Content-Type 为 application/json，正文上限 32 KiB |
 | 按机位查询越线 | GET /v1/events?after=0&limit=100&camera=street，使用 next_cursor 翻页 |
 | 查询缺测、占用 | GET /v1/gaps、GET /v1/occupancy |
+| 查询单次会话的事件、待投递量和占用汇总 | GET /v1/session?camera=gate-0&session=first |
 | 查看流水线版本 | GET /v1/bundle?BUNDLE_ID |
 | 查看源状态、积压和指标 | GET /healthz、GET /metrics |
 
@@ -85,6 +86,32 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 - 默认监听本机回环地址。服务放在共享网络时，通过可信反向代理管理访问，并为生产者设置 MOON_VISION_TOKEN。该可选令牌校验帧写入，查询接口由部署边界控制。
 
 示例接收端可替换成任意支持同一 Webhook 协议的程序。源服务也可以将第三方推理元数据转换为 DetectionFrame v1，通过同一个接口投递。
+
+## 会话对账与故障恢复
+
+`GET /v1/session` 要求同时指定 `camera` 和 `session`。缺少参数、重复参数或附加分页参数返回 400，查不到会话返回 404。`/v1/events`、`/v1/gaps` 和 `/v1/occupancy` 都能按机位或机位与会话组合过滤。不同机位可以复用同一会话名。越线和缺测明细用各自的 `next_cursor` 翻页，切换筛选条件时从 0 开始。
+
+~~~sh
+curl -fsS 'http://127.0.0.1:8787/v1/session?camera=gate-0&session=first'
+curl -fsS 'http://127.0.0.1:8787/v1/events?camera=gate-0&session=first&after=0&limit=2'
+~~~
+
+用实际机位和会话名替换上面的示例值。汇总在同一个 SQLite 读取快照内完成，返回当前仍保留的数据。历史会话的最后一条明细清理后，会话本身也可能过期。
+
+- `current` 表示该机位最后使用的会话，`online` 表示该会话仍在线。`last_seq`、`last_pts_us` 是最后提交帧的序号和媒体时间。序号可以跳跃，不能据此推算收帧数。
+- `retained_events`、`retained_gaps`、`outbox_pending` 分别给出保留的越线数、缺测数和待确认的投递数。`lines` 按配置哈希、规则和方向拆分越线及待确认数。
+- `regions` 按配置哈希和区域列出有观测的连续段数、观测时长、占用时长、车辆累计时长和峰值。占用率用总占用时长除以总观测时长，断流区间不计入分母。没有观测的区域没有汇总行。
+
+完成原生构建后，可独立运行恢复测试和可选的加速负载测试。
+
+~~~sh
+python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
+python3 scripts/verify.py --suite load --bundle-schema 6 --load-seconds 180 --unpaced --output _build/verification/load
+~~~
+
+[四路恢复测试](verification/recovery-v6.json)在接收端离线且有 8 条待投递事件时强制终止网关。预先写入一条接收记录模拟确认丢失，重启后再提交重复帧、冲突帧、断流、跳号和新会话。8 个会话共提交 196 帧，产生 16 条缺测，接收端去重后保存 24 个事件，积压归零。脚本将越线、缺测和占用汇总与离线回放核对，并逐条校验接收内容。配置 6 在断流后重新累积运动证据，靠近统计线的短距离折返可能达不到确认条件。
+
+[加速负载测试](verification/load-unpaced-v6.json)省略帧间等待，用 19.595 秒提交了 7,200 帧合成检测框。样本覆盖 180 秒媒体时间，不含解码和推理。
 
 ## 版本验收
 

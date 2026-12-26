@@ -94,28 +94,53 @@ async fn Gateway::request(
       }
       (Get, "/metrics") =>
         (200, "OK", "text/plain; version=0.0.4", self.metrics())
+      (Get, "/v1/session") => {
+        let filters = read_query(query, summary=true)
+        guard filters.camera is Some(camera) && filters.session is Some(session) else {
+          raise ClientError(400, "camera and session are required")
+        }
+        match self.store.session_summary(camera, session) {
+          Some(value) => json_response(200, value)
+          None => json_response(404, { "error": "unknown camera or session" })
+        }
+      }
       (Get, "/v1/events") => {
         let filters = read_query(query)
         json_response(
           200,
-          self.store.events(filters.after, filters.camera, filters.limit),
+          self.store.events(
+            filters.after,
+            filters.camera,
+            filters.limit,
+            session?=filters.session,
+          ),
         )
       }
       (Get, "/v1/gaps") => {
         let filters = read_query(query)
-        guard filters.camera is None else {
-          raise ClientError(
-            400, "camera filter is available for events and occupancy",
-          )
-        }
-        json_response(200, self.store.gaps(filters.after, filters.limit))
+        json_response(
+          200,
+          self.store.gaps(
+            filters.after,
+            filters.limit,
+            camera?=filters.camera,
+            session?=filters.session,
+          ),
+        )
       }
       (Get, "/v1/occupancy") => {
         let filters = read_query(query)
         guard filters.after == 0L else {
-          raise ClientError(400, "occupancy supports camera and limit")
+          raise ClientError(400, "occupancy does not support cursor pagination")
         }
-        json_response(200, self.store.occupancy(filters.camera, filters.limit))
+        json_response(
+          200,
+          self.store.occupancy(
+            filters.camera,
+            filters.limit,
+            session?=filters.session,
+          ),
+        )
       }
       (Get, "/v1/bundle") =>
         match self.store.bundle(query) {
@@ -266,13 +291,15 @@ fn Gateway::ingest(self : Gateway, input : @engine.Input) -> Json raise {
 priv struct Query {
   after : Int64
   camera : String?
+  session : String?
   limit : Int32
 }
 
 ///|
-fn read_query(raw : String) -> Query raise HttpError {
+fn read_query(raw : String, summary~ : Bool = false) -> Query raise HttpError {
   let mut after = 0L
   let mut camera = None
+  let mut session = None
   let mut limit = 100
   if raw != "" {
     let seen : Map[String, Unit] = Map([])
@@ -286,16 +313,18 @@ fn read_query(raw : String) -> Query raise HttpError {
       }
       seen[name] = ()
       match name {
-        "after" =>
+        "after" if !summary =>
           after = @string.parse_int64(value) catch {
             _ => raise ClientError(400, "invalid cursor")
           }
-        "limit" =>
+        "limit" if !summary =>
           limit = @string.parse_int(value) catch {
             _ => raise ClientError(400, "invalid limit")
           }
         "camera" if @engine.identifier(value.to_owned()) =>
           camera = Some(value.to_owned())
+        "session" if @engine.identifier(value.to_owned()) =>
+          session = Some(value.to_owned())
         _ => raise ClientError(400, "unknown or invalid query parameter")
       }
     }
@@ -305,5 +334,8 @@ fn read_query(raw : String) -> Query raise HttpError {
       400, "cursor must be nonnegative and limit between 1 and 500",
     )
   }
-  { after, camera, limit, }
+  guard session is None || camera is Some(_) else {
+    raise ClientError(400, "session filter requires camera")
+  }
+  { after, camera, session, limit, }
 }

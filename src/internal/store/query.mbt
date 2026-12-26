@@ -4,38 +4,60 @@ pub fn Store::events(
   after : Int64,
   camera : String?,
   limit : Int32,
+  session? : String,
 ) -> Json raise {
-  let selected = camera.map(id => @sqlite3.Text(id)).unwrap_or(Null)
-  let stmt = self.statement(
-    "SELECT cursor,payload FROM events WHERE cursor>? AND (? IS NULL OR camera=?) ORDER BY cursor LIMIT ?",
-    [Integer(after), selected, selected, Integer(limit.to_int64())],
-  )
-  defer stmt.finalize()
-  let events = []
-  let mut next = after
-  while stmt.step() {
-    next = stmt.column(index=0)
-    let payload : String = stmt.column(index=1)
-    events.push(@json.parse(payload))
-  }
+  let (events, next) = self.page(false, after, camera, session, limit)
   { "events": events, "next_cursor": next }
 }
 
 ///|
-pub fn Store::gaps(self : Store, after : Int64, limit : Int32) -> Json raise {
-  let stmt = self.statement(
-    "SELECT cursor,payload FROM gaps WHERE cursor>? ORDER BY cursor LIMIT ?",
-    [Integer(after), Integer(limit.to_int64())],
-  )
+pub fn Store::gaps(
+  self : Store,
+  after : Int64,
+  limit : Int32,
+  camera? : String,
+  session? : String,
+) -> Json raise {
+  let (gaps, next) = self.page(true, after, camera, session, limit)
+  { "gaps": gaps, "next_cursor": next }
+}
+
+///|
+fn Store::page(
+  self : Store,
+  gaps : Bool,
+  after : Int64,
+  camera : String?,
+  session : String?,
+  limit : Int32,
+) -> (Array[Json], Int64) raise {
+  let table = if gaps { "gaps" } else { "events" }
+  let field = if gaps {
+    "json_extract(payload,'$.camera_id')"
+  } else {
+    "camera"
+  }
+  let mut sql = "SELECT cursor,payload FROM \{table} WHERE cursor>?"
+  let args : Array[@sqlite3.Value] = [Integer(after)]
+  if camera is Some(id) {
+    sql += " AND \{field}=?"
+    args.push(Text(id))
+  }
+  if session is Some(id) {
+    sql += " AND json_extract(payload,'$.session_id')=?"
+    args.push(Text(id))
+  }
+  args.push(Integer(limit.to_int64()))
+  let stmt = self.statement(sql + " ORDER BY cursor LIMIT ?", args)
   defer stmt.finalize()
-  let gaps = []
+  let rows = []
   let mut next = after
   while stmt.step() {
     next = stmt.column(index=0)
     let payload : String = stmt.column(index=1)
-    gaps.push(@json.parse(payload))
+    rows.push(@json.parse(payload))
   }
-  { "gaps": gaps, "next_cursor": next }
+  (rows, next)
 }
 
 ///|
@@ -43,15 +65,25 @@ pub fn Store::occupancy(
   self : Store,
   camera : String?,
   limit : Int32,
+  session? : String,
 ) -> Json raise {
-  let selected = camera.map(id => @sqlite3.Text(id)).unwrap_or(Null)
+  let mut sql =
+    #|SELECT bundle, camera, session, segment, region, window, window_us, observed, occupied, vehicle_us, peak
+    #|FROM occupancy WHERE 1
+  let args : Array[@sqlite3.Value] = []
+  if camera is Some(id) {
+    sql += " AND camera=?"
+    args.push(Text(id))
+  }
+  if session is Some(id) {
+    sql += " AND session=?"
+    args.push(Text(id))
+  }
+  args.push(Integer(limit.to_int64()))
   let stmt = self.statement(
-    (
-      #|SELECT bundle, camera, session, segment, region, window, window_us, observed, occupied, vehicle_us, peak
-      #|FROM occupancy WHERE (? IS NULL OR camera=?)
-      #|ORDER BY updated_s DESC, window DESC, camera, session, segment, region, bundle LIMIT ?
-    ),
-    [selected, selected, Integer(limit.to_int64())],
+    sql +
+    " ORDER BY updated_s DESC, window DESC, camera, session, segment, region, bundle LIMIT ?",
+    args,
   )
   defer stmt.finalize()
   let values : Array[Json] = []
@@ -131,6 +163,14 @@ pub fn Store::prune(self : Store) -> Unit raise {
         (
           #|DELETE FROM sessions WHERE updated_s<unixepoch()-604800 AND NOT EXISTS (
           #| SELECT 1 FROM sources a WHERE a.camera=sessions.camera AND a.session=sessions.session
+          #|) AND NOT EXISTS (
+          #| SELECT 1 FROM events e WHERE e.camera=sessions.camera
+          #| AND json_extract(e.payload,'$.session_id')=sessions.session
+          #|) AND NOT EXISTS (
+          #| SELECT 1 FROM gaps g WHERE json_extract(g.payload,'$.camera_id')=sessions.camera
+          #| AND json_extract(g.payload,'$.session_id')=sessions.session
+          #|) AND NOT EXISTS (
+          #| SELECT 1 FROM occupancy w WHERE w.camera=sessions.camera AND w.session=sessions.session
           #|)
         ),
       ] {

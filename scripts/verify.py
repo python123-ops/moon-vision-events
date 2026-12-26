@@ -274,6 +274,156 @@ def integration(stack, args, workspace):
     return report
 
 
+def recovery_rows(bundle, camera, index):
+    """A round trip, restart, split crossing, skipped frame and a new session."""
+    # Reach the line at the first observation after a cut. There must be
+    # no crossing without a measured approach in the new segment.
+    positions = [32, 38, 44, 50, 56, 62, 68]
+    route = positions if index % 2 == 0 else positions[::-1]
+    forward = route + route[::-1]
+    rows = [frame(bundle, camera, "first", n, x) for n, x in enumerate(forward, 1)]
+    gap = {"kind": "gap", "schema_version": 1, "camera_id": camera, "session_id": "first"}
+    rows.append(gap | {"reason": "gateway_restart"})
+    for n, x in enumerate(forward + route, 15):
+        if n == 25:
+            rows.append(gap | {"reason": "stream_lost"})
+        rows.append(frame(bundle, camera, "first", n, x))
+    rows.extend(frame(bundle, camera, "first", n, x) for n, x in enumerate(route[::-1], 37))
+    rows.extend(frame(bundle, camera, "second", n, x) for n, x in enumerate(route[::-1], 1))
+    return rows
+
+
+def session_page(base, key, query):
+    rows, cursor = [], 0
+    while True:
+        page = get(base, f"/v1/{key}?{query}&limit=2&after={cursor}")
+        if not page[key]:
+            assert int(page["next_cursor"]) == cursor
+            return rows
+        assert int(page["next_cursor"]) > cursor and len(page[key]) <= 2
+        cursor = int(page["next_cursor"])
+        rows.extend(page[key])
+
+
+def check_session(base, camera, session, replay, backlog):
+    query = f"camera={camera}&session={session}"
+    summary = get(base, "/v1/session?" + query)
+    events = session_page(base, "events", query)
+    gaps = session_page(base, "gaps", query)
+    windows = get(base, "/v1/occupancy?" + query)["windows"]
+    expected = [row for row in replay if row["session_id"] == session]
+    assert events == [row for row in expected if row["kind"] == "line.crossed"]
+    assert gaps == [row["data"] for row in expected if row["kind"] == "gap"]
+    assert all(w["camera_id"] == camera and w["session_id"] == session for w in windows)
+    assert summary["camera_id"] == camera and summary["session_id"] == session
+    assert summary["current"] == (session == "second")
+    assert int(summary["last_seq"]) == (43 if session == "first" else 7)
+    assert int(summary["retained_events"]) == len(events)
+    assert int(summary["retained_gaps"]) == len(gaps)
+    assert int(summary["outbox_pending"]) == (len(events) if backlog else 0)
+    counts = collections.Counter((e["bundle_id"], e["rule_id"], e["direction"]) for e in events)
+    assert {(r["bundle_id"], r["rule_id"], r["direction"]): int(r["count"]) for r in summary["lines"]} == counts
+    for line in summary["lines"]:
+        assert int(line["outbox_pending"]) == (int(line["count"]) if backlog else 0)
+    slices = [row["data"] for row in expected if row["kind"] == "occupancy"]
+    region, = summary["regions"]
+    assert int(region["observed_segments"]) == len({s["segment_first_seq"] for s in slices})
+    for field in ("observed_us", "occupied_us", "vehicle_us"):
+        assert int(region[field]) == sum(int(s[field]) for s in slices) == sum(int(w[field]) for w in windows)
+    assert int(region["peak"]) == max(int(s["peak"]) for s in slices)
+    assert region["occupancy_fraction"] == int(region["occupied_us"]) / int(region["observed_us"])
+    return summary
+
+
+def recovery(stack, args, workspace):
+    bundle = read_bundle(args.bundle_schema)
+    template = next(c for c in bundle["cameras"] if c["id"] == "external")
+    cameras = [f"gate-{i}" for i in range(4)]
+    bundle["cameras"] = [template | {"id": name} for name in cameras]
+    config = workspace / "bundle.json"
+    write_json(config, bundle)
+    samples, replay = {}, {}
+    for index, camera in enumerate(cameras):
+        samples[camera] = recovery_rows(bundle, camera, index)
+        source = "".join(json.dumps(row) + "\n" for row in samples[camera])
+        offline = subprocess.check_output([args.exe, "replay", config, "-"], input=source.encode())
+        rows = [json.loads(line) for line in offline.splitlines()]
+        replay[camera] = [row | {"session_id": row["data"]["session_id"]} if "data" in row else row for row in rows]
+        assert [r["data"]["reason"] for r in rows if r["kind"] == "gap"] == [
+            "gateway_restart", "stream_lost", "missing_frames", "new_session"]
+    port, receiver_port = free_port(), free_port()
+    while receiver_port == port:
+        receiver_port = free_port()
+    base, receiver = base_url(port), base_url(receiver_port)
+    destination = receiver + "/events"
+    proc = gateway(stack, args.exe, workspace, args.output, port, destination)
+
+    def feed(camera, resume):
+        rows = samples[camera]
+        if resume:
+            last = rows[13]
+            assert post(base, last)["status"] == "duplicate"
+            post(base, last | {"pts_us": last["pts_us"] + 1}, status=409)
+        for row in rows[15:] if resume else rows[:14]:
+            if row["kind"] == "gap":
+                assert post(base, row)["status"] == "gap"
+                assert post(base, row)["status"] == "ignored"
+            else:
+                assert post(base, row)["status"] == "accepted"
+        if resume:
+            post(base, rows[0], status=409)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=len(cameras)) as pool:
+        list(pool.map(lambda camera: feed(camera, False), cameras))
+        pending = int(get(base, "/healthz")["outbox_pending"])
+        assert pending == 8
+        stop(proc, crash=True)
+        # Simulate a receipt persisted by the receiver before its acknowledgement was lost.
+        receiver_db = workspace / "receiver.sqlite"
+        with sqlite3.connect(workspace / "events.sqlite") as db, sqlite3.connect(receiver_db) as inbox:
+            seed = db.execute("SELECT id,payload FROM events ORDER BY cursor LIMIT 1").fetchone()
+            inbox.execute("CREATE TABLE received (id TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+            inbox.execute("INSERT INTO received VALUES (?,?)", seed)
+        gateway(stack, args.exe, workspace, args.output, port, destination)
+        list(pool.map(lambda camera: feed(camera, True), cameras))
+
+    for query in ("", "?camera=gate-0", "?session=first", "?camera=gate-0&session=first&limit=2",
+                  "?camera=gate-0&session=first&after=0", "?camera=gate-0&session=first&session=second"):
+        request(base, "/v1/session" + query, status=400)
+    for key in ("events", "gaps", "occupancy"):
+        request(base, f"/v1/{key}?session=first", status=400)
+    for key in ("events", "gaps"):
+        assert session_page(base, key, "camera=gate-0") == [
+            row.get("data", row) for row in replay["gate-0"]
+            if row["kind"] == ("gap" if key == "gaps" else "line.crossed")]
+    request(base, "/v1/session?camera=gate-0&session=unknown", status=404)
+    expected = {e["event_id"]: e for rows in replay.values() for e in rows if e["kind"] == "line.crossed"}
+    assert len(expected) == 24
+    assert int(get(base, "/healthz")["outbox_pending"]) == len(expected)
+    sessions = [(name, session) for name in cameras for session in ("first", "second")]
+    for camera, session in sessions:
+        check_session(base, camera, session, replay[camera], True)
+    spawn(stack, [sys.executable, "examples/receiver.py", receiver_db, "--port", str(receiver_port)],
+          args.output / "receiver.log")
+    wait_for(lambda: int(get(base, "/healthz")["outbox_pending"]) == 0, seconds=40)
+    with sqlite3.connect(receiver_db) as db:
+        received = {key: json.loads(payload) for key, payload in db.execute("SELECT id,payload FROM received")}
+    assert received == expected
+    final = [check_session(base, camera, session, replay[camera], False) for camera, session in sessions]
+    committed = sum(row["kind"] == "frame" for rows in samples.values() for row in rows)
+    metrics = request(base, "/metrics").decode()
+    assert f"vision_frames_committed_total {committed}\n" in metrics
+    assert f"vision_outbox_deliveries_total {len(expected)}\n" in metrics
+    assert f"vision_events_retained {len(expected)}\n" in metrics
+    return {"passed": True, "cameras": len(cameras), "sessions": len(sessions), "committed_frames": committed,
+            "pending_at_crash": pending, "pending_before_receiver": len(expected), "preexisting_receipts": 1,
+            "unique_receipts": len(received), "pending_after_recovery": 0,
+            "gap_records": sum(int(row["retained_gaps"]) for row in final),
+            "observed_us": sum(int(row["observed_us"]) for s in final for row in s["regions"]),
+            "occupied_us": sum(int(row["occupied_us"]) for s in final for row in s["regions"]),
+            "events_sha256": hashlib.sha256(json.dumps(expected, sort_keys=True).encode()).hexdigest()}
+
+
 def bundle_switch(stack, args, workspace):
     port = free_port()
     base = base_url(port)
@@ -540,7 +690,10 @@ def rtsp(stack, args, workspace):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    suites = {"integration": integration, "bundle-switch": bundle_switch, "load": load, "rtsp": rtsp}
+    if not __debug__:
+        parser.error("verification requires Python assertions, run without -O")
+    suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
+              "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
     parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4, 5, 6), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
