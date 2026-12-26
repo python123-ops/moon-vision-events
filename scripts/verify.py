@@ -163,6 +163,13 @@ def replay_check(exe, workspace, bundle):
     report = json.loads(reject.stdout)
     assert not report["passed"] and report["baseline"]["score"]["f1"] == 1.0
     assert len(report["changes"]["missing"]) == 1
+    changes = report["reference_changes"]
+    lost, = changes["lost"]
+    assert changes["recovered"] == [] and changes["missed_by_both"] == changes["matched_by_both"] == 0
+    assert lost["observed"] == report["changes"]["missing"][0]
+    for key in ("event_id", "track_id", "segment_first_seq", "evidence_from_seq", "evidence_to_seq"):
+        assert lost["evidence"][key] == line_event[key]
+    assert lost["evidence"]["confirmation_xyxy"] == line_event["xyxy"]
     score_command = [exe, "score", bundle_path, ndjson, truth]
     scored = json.loads(subprocess.check_output(score_command))
     assert scored["crossings"] == report["baseline"] and scored["occupancy"] is None

@@ -47,6 +47,7 @@ priv struct ReplaySummary {
   gap_count : Int32
   events : Array[@evaluation.ReferenceEvent]
   confirmation_delays : Array[Int64]
+  evidence : EvidenceIndex
 }
 
 ///|
@@ -55,6 +56,7 @@ async fn replay_reader(
   input : &@io.Reader,
   emit : Bool,
   occupancy : @evaluation.OccupancyEvaluator?,
+  review : Bool,
 ) -> ReplaySummary {
   let lines = LineReader::new(input)
   let mut fingerprint = ""
@@ -63,6 +65,7 @@ async fn replay_reader(
   let mut gaps = 0
   let events = []
   let confirmation_delays = []
+  let evidence : EvidenceIndex = { by_time: Map([]), }
   while lines.next() is Some(line) {
     rows += 1
     if line.trim().is_empty() {
@@ -93,7 +96,18 @@ async fn replay_reader(
               guard events.length() < 50_000 else {
                 raise @engine.Invalid("comparison exceeds 50000 events")
               }
-              events.push(@evaluation.of_event(event))
+              let observed = @evaluation.of_event(event)
+              events.push(observed)
+              if review {
+                evidence.record(observed, {
+                  event_id: event.event_id,
+                  track_id: event.track_id,
+                  segment_first_seq: event.segment_first_seq,
+                  evidence_from_seq: event.evidence_from_seq,
+                  evidence_to_seq: event.evidence_to_seq,
+                  confirmation_xyxy: event.xyxy,
+                })
+              }
               confirmation_delays.push(event.confirmed_pts_us - event.pts_us)
             }
           }
@@ -128,7 +142,14 @@ async fn replay_reader(
     }
   }
   guard frames > 0 else { raise @engine.Invalid("no frames in input") }
-  { fingerprint, frames, gap_count: gaps, events, confirmation_delays, }
+  {
+    fingerprint,
+    frames,
+    gap_count: gaps,
+    events,
+    confirmation_delays,
+    evidence,
+  }
 }
 
 ///|
@@ -153,14 +174,15 @@ async fn replay(
   path : String,
   emit : Bool,
   occupancy? : @evaluation.OccupancyEvaluator,
+  review~ : Bool = false,
 ) -> ReplaySummary {
   let runtime = @engine.Engine::new(bundle)
   if path == "-" {
-    replay_reader(runtime, @stdio.stdin, emit, occupancy)
+    replay_reader(runtime, @stdio.stdin, emit, occupancy, review)
   } else {
     let file = @fs.open(path, mode=ReadOnly)
     defer file.close()
-    replay_reader(runtime, file, emit, occupancy)
+    replay_reader(runtime, file, emit, occupancy, review)
   }
 }
 
@@ -232,8 +254,8 @@ async fn compare(
   truth_path : String,
 ) -> Int32 {
   let truth = @evaluation.parse_reference(read_text(truth_path, 8_388_608L))
-  let base = replay(base_bundle, base_path, false)
-  let candidate = replay(next_bundle, next_path, false)
+  let base = replay(base_bundle, base_path, false, review=true)
+  let candidate = replay(next_bundle, next_path, false, review=true)
   guard base.fingerprint == candidate.fingerprint else {
     raise @engine.Invalid(
       "baseline and candidate must cover the same source frames and gaps",
@@ -281,6 +303,12 @@ async fn compare(
     "baseline": before,
     "candidate": after,
     "changes": changes,
+    "reference_changes": reference_changes(
+      before,
+      after,
+      base.evidence,
+      candidate.evidence,
+    ),
   })
   if passed {
     0
