@@ -70,11 +70,15 @@ def fetch(directory, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", default="_build/data", type=Path)
-    parser.add_argument("--night", action="store_true")
+    media = parser.add_mutually_exclusive_group()
+    media.add_argument("--night", action="store_true")
+    media.add_argument("--model-only", action="store_true", help="skip demonstration videos")
     parser.add_argument("--detector", choices=MODELS, default="ssd")
     args = parser.parse_args()
     args.dir.mkdir(parents=True, exist_ok=True)
-    assets = ["street.webm", "night.webm"] if args.night else ["street.webm"]
+    assets = [] if args.model_only else ["street.webm"]
+    if args.night:
+        assets.append("night.webm")
     for name in [*assets, MODELS[args.detector]]:
         path = fetch(args.dir, name)
         print(f"{digest(path)}  {path}")

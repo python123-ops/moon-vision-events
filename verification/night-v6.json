@@ -1,0 +1,1893 @@
+{
+  "schema_version": 1,
+  "dataset": "https://www.kaggle.com/datasets/bratjay/ua-detrac-orig",
+  "selection": "All stable night sequences in the test split. Only annotated frames are evaluated.",
+  "test_sequences": 40,
+  "annotated_frames": 11163,
+  "reference_crossings": 147,
+  "image_size": [
+    960,
+    540
+  ],
+  "reference": "Interpolate bottom centres of the same annotated ID at most two source frames apart.",
+  "ignore_policy": "Masked runs exclude observed box centres in XML ignore regions before tracking, including the manual control. Reference events are unchanged.",
+  "source_fps": 25,
+  "minimum_score": 0.1,
+  "stable_frames": 2,
+  "line": [
+    0.03,
+    0.63,
+    0.8
+  ],
+  "limits": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1,
+    "event_tolerance_us": 500000,
+    "max_metric_regression": 0.02
+  },
+  "bundle_schema": 6,
+  "reproduction": {
+    "inference": "CPU, one ONNX thread per model. Deterministic frame selection.",
+    "model_input_sides": {
+      "yolox-tiny": 416,
+      "yolox-s": 640
+    },
+    "models": [
+      "python scripts/fetch-demo.py --model-only --detector yolox-tiny",
+      "python scripts/fetch-demo.py --model-only --detector yolox-s"
+    ],
+    "evaluate": "python scripts/verify_night.py --archive _build/data/ua-detrac-orig.zip --workers 8 --output _build/acceptance/ua-recordings",
+    "replay": "python scripts/verify_night.py --archive _build/data/ua-detrac-orig.zip --reuse-recordings _build/acceptance/ua-recordings --output _build/acceptance/night-v6"
+  },
+  "baseline": "yolox-tiny",
+  "candidate": "yolox-s",
+  "model_sha256": {
+    "yolox-tiny": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+    "yolox-s": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+  },
+  "sources": {
+    "MVI_40742": {
+      "annotated_frames": 1655,
+      "reference_crossings": 14,
+      "ignored_regions": 5,
+      "xml_sha256": "0364d4428215e98a59264a540d2b8f7218a3b0c488bc271d093fa53d439a0610",
+      "images_sha256": "f0ee0007faa0c683042dc20d65074cd9522e31de7fe0ca07ea5e43f5e7d7fda8",
+      "detections_sha256": {
+        "yolox-tiny": "f192e57fbe0e62459724f45431d8701a7dc94980b13492c6fdaaddb1052b5c66",
+        "yolox-s": "90ac8662b4537f8a5202b088841342b895ab9bebf0c3d025c4adc2495370b8e6"
+      }
+    },
+    "MVI_40743": {
+      "annotated_frames": 1629,
+      "reference_crossings": 23,
+      "ignored_regions": 6,
+      "xml_sha256": "c8a8ee2411df9feaa1482bb3f9b39e9be52a0e7184a77e321a3b4a7c0a3e11c6",
+      "images_sha256": "79c0b2b5898beeb068f080cce3fdd4e1e755ac39c086c0ef02e9f6ad59730dbe",
+      "detections_sha256": {
+        "yolox-tiny": "a8d425500267bdb16cdf9a04fff09fb05f0248384b728fc492a153ed1c0f06e4",
+        "yolox-s": "626289e92cf92736b33d4e3a2ed61a7e31df06b0c86cbe73c02f41dbce9133e1"
+      }
+    },
+    "MVI_40772": {
+      "annotated_frames": 1200,
+      "reference_crossings": 29,
+      "ignored_regions": 2,
+      "xml_sha256": "5eb7f2f1b261b5dad226b2aae59e984a45fad86ec4088791c51ee21156945b9f",
+      "images_sha256": "c551919dd4fbd093608df69e1cdacb6ceecede17d4bc5755933bba9783e3f3e8",
+      "detections_sha256": {
+        "yolox-tiny": "49b6ce553ccc8ff65ff96f0ccfea0dee84d19e2b94c4fa28d5affb307a1a73b9",
+        "yolox-s": "24e32c45e803e7572d4fe7698e1f83278fcdb835af6d95f052d054cd23d495b2"
+      }
+    },
+    "MVI_40773": {
+      "annotated_frames": 985,
+      "reference_crossings": 12,
+      "ignored_regions": 5,
+      "xml_sha256": "10454921ec353499ef85ff0b83f8e67b9a692809d0d5be8eaeec4db45dc5f175",
+      "images_sha256": "a20f09b387333eac5a0fdd69cd43f1b349544bc82ce32900efdb60f9da0fe08e",
+      "detections_sha256": {
+        "yolox-tiny": "a7b43f44704deb992ba612e197618fda82ca3edbb3e4665ee7c45dbfac2fed8c",
+        "yolox-s": "008156de8ed7d05212d41811d29787583ccaaf2427855ade2e624a667ad25181"
+      }
+    },
+    "MVI_40774": {
+      "annotated_frames": 950,
+      "reference_crossings": 4,
+      "ignored_regions": 4,
+      "xml_sha256": "dc676601b1abd60dced781ee4ec85f730ee73c9d12c9f0b11d2b36580cbf133f",
+      "images_sha256": "ffe71530065edb0173ea1e5416c28aad41c145746256cbc72329dab407236be6",
+      "detections_sha256": {
+        "yolox-tiny": "b86a19f63a33d603bbed18d3be220548f9f33ea3d21f84357709e9563f7deb13",
+        "yolox-s": "7bbedeb76227a5f5e5f625046d3b617e871e13ece7ff3d42250cc84589cc249c"
+      }
+    },
+    "MVI_40775": {
+      "annotated_frames": 975,
+      "reference_crossings": 24,
+      "ignored_regions": 6,
+      "xml_sha256": "db6bb521552b2d665f5f0f910cdcdff46df78ecb643343418caa6c40af1719e5",
+      "images_sha256": "66617dfaed3fa08c979315fc8295391433e395faa611ff89a30fc9c51031d127",
+      "detections_sha256": {
+        "yolox-tiny": "4cb40b296f79e5dd8b6a610f7f1146d32da96eaddb88a3d105575b773b9b0a5a",
+        "yolox-s": "09169b3c422f5b9ccc0d573acb813c4ef2291791b0985f7b18e081d5335cc3bf"
+      }
+    },
+    "MVI_40792": {
+      "annotated_frames": 1810,
+      "reference_crossings": 4,
+      "ignored_regions": 4,
+      "xml_sha256": "141479733d4b252b0d8cf522a6e028300a7cbe8324e6905bab0e87bf23332d77",
+      "images_sha256": "fdb05c5fdddb0a75383133a0e31d52d9f628c61cb749a25e268566d80feecefc",
+      "detections_sha256": {
+        "yolox-tiny": "6a92f1202a5681a889c3c0daa470040d747f831153567548d82b0f1752a44bef",
+        "yolox-s": "1eb078b6fa8451939944297b7c9886a2a284f4a325501a6cc8f4a8fe8a1f3eec"
+      }
+    },
+    "MVI_40793": {
+      "annotated_frames": 1959,
+      "reference_crossings": 37,
+      "ignored_regions": 3,
+      "xml_sha256": "4722cf82de9c036745a7b4ab3e727a8a068a4f1a1e3d9238a44158c97b2a5242",
+      "images_sha256": "091d81d40fcde4b6d6a5f44c44a6c5e4f5249a7e126845fa073a261916e7b906",
+      "detections_sha256": {
+        "yolox-tiny": "e89213986f2073d1306c9a167dcb77f32a5702b6a26a85bb05d3e3c9dcc30fb4",
+        "yolox-s": "eaf5d841fa111bd9bb366a0238d8048ed687202d5c864232c96beda241c30718"
+      }
+    }
+  },
+  "passed": false,
+  "results": [
+    {
+      "scope": "full",
+      "fps": 5.0,
+      "stride": 5,
+      "sampled_frames": 2233,
+      "references": 147,
+      "timeline_sha256": "989df2dacfa31c7bf2c97655491e02a6d0c76f2f7f32e9280832908017dea2bb",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 0,
+        "yolox-s": 0,
+        "manual": 0
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742",
+        "mvi_40773/mvi_40773"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 129,
+          "fp": 7,
+          "fn_count": 18,
+          "precision": 0.9485294117647058,
+          "recall": 0.8775510204081632,
+          "f1": 0.911660777385159,
+          "count_wape": 0.11564625850340136
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 3,
+            "fn_count": 4,
+            "precision": 0.7692307692307693,
+            "recall": 0.7142857142857143,
+            "f1": 0.7407407407407407,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9565217391304348,
+            "f1": 0.9777777777777777,
+            "count_wape": 0.043478260869565216
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 2,
+            "fn_count": 5,
+            "precision": 0.9230769230769231,
+            "recall": 0.8275862068965517,
+            "f1": 0.8727272727272727,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 1,
+            "precision": 0.9583333333333334,
+            "recall": 0.9583333333333334,
+            "f1": 0.9583333333333334,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 130,
+          "fp": 5,
+          "fn_count": 17,
+          "precision": 0.9629629629629629,
+          "recall": 0.8843537414965986,
+          "f1": 0.9219858156028369,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 24,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.96,
+            "recall": 1,
+            "f1": 0.9795918367346939,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 132,
+          "fp": 0,
+          "fn_count": 15,
+          "precision": 1,
+          "recall": 0.8979591836734694,
+          "f1": 0.946236559139785,
+          "count_wape": 0.10204081632653061
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.7931034482758621,
+            "f1": 0.8846153846153846,
+            "count_wape": 0.20689655172413793
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    },
+    {
+      "scope": "masked",
+      "fps": 5.0,
+      "stride": 5,
+      "sampled_frames": 2233,
+      "references": 147,
+      "timeline_sha256": "989df2dacfa31c7bf2c97655491e02a6d0c76f2f7f32e9280832908017dea2bb",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 14069,
+        "yolox-s": 18606,
+        "manual": 1838
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742",
+        "mvi_40773/mvi_40773"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 129,
+          "fp": 7,
+          "fn_count": 18,
+          "precision": 0.9485294117647058,
+          "recall": 0.8775510204081632,
+          "f1": 0.911660777385159,
+          "count_wape": 0.11564625850340136
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 3,
+            "fn_count": 4,
+            "precision": 0.7692307692307693,
+            "recall": 0.7142857142857143,
+            "f1": 0.7407407407407407,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9565217391304348,
+            "f1": 0.9777777777777777,
+            "count_wape": 0.043478260869565216
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 2,
+            "fn_count": 5,
+            "precision": 0.9230769230769231,
+            "recall": 0.8275862068965517,
+            "f1": 0.8727272727272727,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 1,
+            "precision": 0.9583333333333334,
+            "recall": 0.9583333333333334,
+            "f1": 0.9583333333333334,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 130,
+          "fp": 5,
+          "fn_count": 17,
+          "precision": 0.9629629629629629,
+          "recall": 0.8843537414965986,
+          "f1": 0.9219858156028369,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 24,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.96,
+            "recall": 1,
+            "f1": 0.9795918367346939,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 132,
+          "fp": 0,
+          "fn_count": 15,
+          "precision": 1,
+          "recall": 0.8979591836734694,
+          "f1": 0.946236559139785,
+          "count_wape": 0.10204081632653061
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.7931034482758621,
+            "f1": 0.8846153846153846,
+            "count_wape": 0.20689655172413793
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    },
+    {
+      "scope": "full",
+      "fps": 12.5,
+      "stride": 2,
+      "sampled_frames": 5584,
+      "references": 147,
+      "timeline_sha256": "eea007827bc74723b8941872cd721b3d64dafe0197ef2eb5160dfef56691658c",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 0,
+        "yolox-s": 0,
+        "manual": 0
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 127,
+          "fp": 8,
+          "fn_count": 20,
+          "precision": 0.9407407407407408,
+          "recall": 0.8639455782312925,
+          "f1": 0.900709219858156,
+          "count_wape": 0.1360544217687075
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 6,
+            "precision": 0.9583333333333334,
+            "recall": 0.7931034482758621,
+            "f1": 0.8679245283018868,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 3,
+            "fn_count": 2,
+            "precision": 0.88,
+            "recall": 0.9166666666666666,
+            "f1": 0.8979591836734694,
+            "count_wape": 0.125
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 130,
+          "fp": 3,
+          "fn_count": 17,
+          "precision": 0.9774436090225563,
+          "recall": 0.8843537414965986,
+          "f1": 0.9285714285714286,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 4,
+            "precision": 0.9090909090909091,
+            "recall": 0.7142857142857143,
+            "f1": 0.8,
+            "count_wape": 0.21428571428571427
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9565217391304348,
+            "recall": 0.9166666666666666,
+            "f1": 0.9361702127659575,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 131,
+          "fp": 0,
+          "fn_count": 16,
+          "precision": 1,
+          "recall": 0.891156462585034,
+          "f1": 0.9424460431654677,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 7,
+            "precision": 1,
+            "recall": 0.7586206896551724,
+            "f1": 0.8627450980392157,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    },
+    {
+      "scope": "masked",
+      "fps": 12.5,
+      "stride": 2,
+      "sampled_frames": 5584,
+      "references": 147,
+      "timeline_sha256": "eea007827bc74723b8941872cd721b3d64dafe0197ef2eb5160dfef56691658c",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 35375,
+        "yolox-s": 46513,
+        "manual": 4395
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 127,
+          "fp": 8,
+          "fn_count": 20,
+          "precision": 0.9407407407407408,
+          "recall": 0.8639455782312925,
+          "f1": 0.900709219858156,
+          "count_wape": 0.1360544217687075
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 6,
+            "precision": 0.9583333333333334,
+            "recall": 0.7931034482758621,
+            "f1": 0.8679245283018868,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 3,
+            "fn_count": 2,
+            "precision": 0.88,
+            "recall": 0.9166666666666666,
+            "f1": 0.8979591836734694,
+            "count_wape": 0.125
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 130,
+          "fp": 3,
+          "fn_count": 17,
+          "precision": 0.9774436090225563,
+          "recall": 0.8843537414965986,
+          "f1": 0.9285714285714286,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 4,
+            "precision": 0.9090909090909091,
+            "recall": 0.7142857142857143,
+            "f1": 0.8,
+            "count_wape": 0.21428571428571427
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9565217391304348,
+            "recall": 0.9166666666666666,
+            "f1": 0.9361702127659575,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 131,
+          "fp": 0,
+          "fn_count": 16,
+          "precision": 1,
+          "recall": 0.891156462585034,
+          "f1": 0.9424460431654677,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 7,
+            "precision": 1,
+            "recall": 0.7586206896551724,
+            "f1": 0.8627450980392157,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    },
+    {
+      "scope": "full",
+      "fps": 25.0,
+      "stride": 1,
+      "sampled_frames": 11163,
+      "references": 147,
+      "timeline_sha256": "c8df17300b6cca16545b072181d70f98861f6a7e9a8367ec4e500a47073f83d5",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 0,
+        "yolox-s": 0,
+        "manual": 0
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 127,
+          "fp": 7,
+          "fn_count": 20,
+          "precision": 0.9477611940298507,
+          "recall": 0.8639455782312925,
+          "f1": 0.9039145907473309,
+          "count_wape": 0.11564625850340136
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 3,
+            "fn_count": 4,
+            "precision": 0.7692307692307693,
+            "recall": 0.7142857142857143,
+            "f1": 0.7407407407407407,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 6,
+            "precision": 0.9583333333333334,
+            "recall": 0.7931034482758621,
+            "f1": 0.8679245283018868,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9565217391304348,
+            "recall": 0.9166666666666666,
+            "f1": 0.9361702127659575,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 129,
+          "fp": 5,
+          "fn_count": 18,
+          "precision": 0.9626865671641791,
+          "recall": 0.8775510204081632,
+          "f1": 0.9181494661921709,
+          "count_wape": 0.10204081632653061
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 2,
+            "fn_count": 2,
+            "precision": 0.9166666666666666,
+            "recall": 0.9166666666666666,
+            "f1": 0.9166666666666666,
+            "count_wape": 0
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 131,
+          "fp": 0,
+          "fn_count": 16,
+          "precision": 1,
+          "recall": 0.891156462585034,
+          "f1": 0.9424460431654677,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 7,
+            "precision": 1,
+            "recall": 0.7586206896551724,
+            "f1": 0.8627450980392157,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    },
+    {
+      "scope": "masked",
+      "fps": 25.0,
+      "stride": 1,
+      "sampled_frames": 11163,
+      "references": 147,
+      "timeline_sha256": "c8df17300b6cca16545b072181d70f98861f6a7e9a8367ec4e500a47073f83d5",
+      "upgrade_passed": false,
+      "removed_boxes": {
+        "yolox-tiny": 70616,
+        "yolox-s": 93029,
+        "manual": 8774
+      },
+      "absolute_limits_met": false,
+      "overall_regression": false,
+      "regressed_scenes": [
+        "mvi_40742/mvi_40742"
+      ],
+      "yolox-tiny": {
+        "score": {
+          "tp": 127,
+          "fp": 7,
+          "fn_count": 20,
+          "precision": 0.9477611940298507,
+          "recall": 0.8639455782312925,
+          "f1": 0.9039145907473309,
+          "count_wape": 0.11564625850340136
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 3,
+            "fn_count": 4,
+            "precision": 0.7692307692307693,
+            "recall": 0.7142857142857143,
+            "f1": 0.7407407407407407,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 23,
+            "fp": 1,
+            "fn_count": 6,
+            "precision": 0.9583333333333334,
+            "recall": 0.7931034482758621,
+            "f1": 0.8679245283018868,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9090909090909091,
+            "recall": 0.8333333333333334,
+            "f1": 0.8695652173913043,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 1,
+            "fn_count": 2,
+            "precision": 0.9565217391304348,
+            "recall": 0.9166666666666666,
+            "f1": 0.9361702127659575,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "yolox-s": {
+        "score": {
+          "tp": 129,
+          "fp": 5,
+          "fn_count": 18,
+          "precision": 0.9626865671641791,
+          "recall": 0.8775510204081632,
+          "f1": 0.9181494661921709,
+          "count_wape": 0.10204081632653061
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40743",
+          "mvi_40773",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 10,
+            "fp": 2,
+            "fn_count": 4,
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307693,
+            "count_wape": 0.14285714285714285
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 24,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8275862068965517,
+            "f1": 0.9056603773584906,
+            "count_wape": 0.1724137931034483
+          },
+          "mvi_40773": {
+            "tp": 11,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "count_wape": 0.08333333333333333
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.8,
+            "recall": 1,
+            "f1": 0.8888888888888888,
+            "count_wape": 0.25
+          },
+          "mvi_40775": {
+            "tp": 22,
+            "fp": 2,
+            "fn_count": 2,
+            "precision": 0.9166666666666666,
+            "recall": 0.9166666666666666,
+            "f1": 0.9166666666666666,
+            "count_wape": 0
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 31,
+            "fp": 0,
+            "fn_count": 6,
+            "precision": 1,
+            "recall": 0.8378378378378378,
+            "f1": 0.9117647058823529,
+            "count_wape": 0.16216216216216217
+          }
+        }
+      },
+      "manual_diagnostic_only": {
+        "score": {
+          "tp": 131,
+          "fp": 0,
+          "fn_count": 16,
+          "precision": 1,
+          "recall": 0.891156462585034,
+          "f1": 0.9424460431654677,
+          "count_wape": 0.10884353741496598
+        },
+        "cameras_meeting_absolute_limits": [
+          "mvi_40742",
+          "mvi_40743",
+          "mvi_40774",
+          "mvi_40775",
+          "mvi_40792"
+        ],
+        "cameras": {
+          "mvi_40742": {
+            "tp": 13,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9285714285714286,
+            "f1": 0.9629629629629629,
+            "count_wape": 0.07142857142857142
+          },
+          "mvi_40743": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40772": {
+            "tp": 22,
+            "fp": 0,
+            "fn_count": 7,
+            "precision": 1,
+            "recall": 0.7586206896551724,
+            "f1": 0.8627450980392157,
+            "count_wape": 0.2413793103448276
+          },
+          "mvi_40773": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 2,
+            "precision": 1,
+            "recall": 0.8333333333333334,
+            "f1": 0.9090909090909091,
+            "count_wape": 0.16666666666666666
+          },
+          "mvi_40774": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40775": {
+            "tp": 23,
+            "fp": 0,
+            "fn_count": 1,
+            "precision": 1,
+            "recall": 0.9583333333333334,
+            "f1": 0.9787234042553191,
+            "count_wape": 0.041666666666666664
+          },
+          "mvi_40792": {
+            "tp": 4,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "mvi_40793": {
+            "tp": 32,
+            "fp": 0,
+            "fn_count": 5,
+            "precision": 1,
+            "recall": 0.8648648648648649,
+            "f1": 0.927536231884058,
+            "count_wape": 0.13513513513513514
+          }
+        }
+      }
+    }
+  ]
+}

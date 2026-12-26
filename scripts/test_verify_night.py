@@ -1,0 +1,141 @@
+import hashlib
+import io
+import json
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+from zipfile import ZipFile
+
+import gram_live
+import verify_night as suite
+
+
+EXE = suite.crossings.ROOT / "_build/native/release/build/cmd/cmd.exe"
+NAME = "MVI_40742"
+
+
+def scene(frames):
+    root = ET.Element("sequence", name=NAME)
+    ET.SubElement(root, "sequence_attribute", camera_state="stable", sence_weather="night")
+    ignored = ET.SubElement(root, "ignored_region")
+    ET.SubElement(ignored, "box", left="375", width="50", top="200", height="200")
+    for n, targets in enumerate(frames, 1):
+        group = ET.SubElement(ET.SubElement(root, "frame", num=str(n)), "target_list")
+        for ident, x, y in targets:
+            target = ET.SubElement(group, "target", id=str(ident))
+            ET.SubElement(target, "box", left=str(x - 15), top=str(y - 40), width="30", height="40")
+    return root
+
+
+class NightChecks(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+
+    def test_all_and_only_stable_night_sequences_are_selected(self):
+        names = [*suite.LABELS, *(f"extra{i}" for i in range(32))]
+        for weather, count, valid in (("sunny", 40, True), ("night", 40, False), ("sunny", 39, False)):
+            with self.subTest(weather=weather, count=count), ZipFile(io.BytesIO(), "w") as archive:
+                for name in names[:count]:
+                    tree = scene([])
+                    tree.set("name", name)
+                    if name not in suite.LABELS:
+                        tree.find("sequence_attribute").set("sence_weather", weather)
+                    archive.writestr(f"{suite.TEST_XML}/{name}.xml", ET.tostring(tree))
+                if valid:
+                    suite.validate_split(archive)
+                else:
+                    with self.assertRaises(ValueError):
+                        suite.validate_split(archive)
+
+    def test_reference_interpolates_by_id_and_excludes_line_extension_and_long_gaps(self):
+        tree = scene([[(1, 400, 320.2), (2, 300, 360.2), (3, 900, 320.2), (4, 500, 320.2)],
+                      [(2, 300, 320.2), (1, 400, 360.2), (3, 900, 360.2)], [], [(4, 500, 360.2)]])
+        truth, manual, ignored = suite.annotations(tree, NAME)
+        self.assertEqual([(e["direction"], e["pts_us"]) for e in truth],
+                         [("left_to_right", 20_000), ("right_to_left", 20_000)])
+        self.assertEqual(len(manual), 4)
+        self.assertTrue(all(set(box) == {"xyxy", "score", "class_id"} for group in manual for box in group))
+        self.assertFalse(suite.included(manual[0][0]["xyxy"], ignored))
+        self.assertTrue(suite.included(manual[0][1]["xyxy"], ignored))
+
+    def test_invalid_annotations_are_rejected(self):
+        for tag, field, value in (("sequence_attribute", "camera_state", "unstable"), ("frame", "num", "2"),
+                                  (".//target", "id", "2"), (".//target/box", "left", "nan")):
+            tree = scene([[(1, 400, 320), (2, 300, 360)], [(1, 400, 360), (2, 300, 320)]])
+            tree.find(tag).set(field, value)
+            with self.subTest(tag=tag), self.assertRaises(ValueError):
+                suite.annotations(tree, NAME)
+        with self.assertRaisesRegex(ValueError, "no rectangle"):
+            suite.rectangle(None)
+
+    def test_masking_keeps_sample_times_and_empty_frames(self):
+        tree = scene([[(1, 400, 320)], [(1, 400, 360)], [], [], [(2, 300, 320)]])
+        _, groups, ignored = suite.annotations(tree, NAME)
+        stream = io.StringIO()
+        self.assertEqual(suite.resample(stream, NAME, groups, "a" * 64, 2, ignored), 1)
+        rows = [json.loads(line) for line in stream.getvalue().splitlines()]
+        self.assertEqual([(row["seq"], row["pts_us"], len(row["detections"])) for row in rows],
+                         [(1, 0, 0), (2, 80_000, 0), (3, 160_000, 1)])
+
+    def test_reuse_validates_digests_timeline_and_detections_before_filtering(self):
+        path = self.directory / "capture.ndjson"
+        model = "a" * 64
+        with path.open("w", encoding="utf-8") as stream:
+            suite.resample(stream, NAME, [[], []], model, 1, [])
+        rows = [json.loads(line) for line in path.read_text().splitlines()]
+        meta = {"images_sha256": suite.IMAGE_DIGESTS[NAME], "detections_sha256": gram_live.sha256(path)}
+
+        def read(data):
+            return list(suite.read_recording(path, NAME, model, 2, data))
+
+        self.assertEqual(read(meta), [[], []])
+        for key in meta:
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                read(meta | {key: "b" * 64})
+        for bad in (rows[:1], rows + rows[:1], [rows[0], rows[1] | {"seq": True}],
+                    [rows[0] | {"model_sha256": "b" * 64}, rows[1]], [rows[0], rows[1] | {"pts_us": 40_001}],
+                    [rows[0], rows[1] | {"detections": [{"xyxy": [5, 6, 2, 9], "class_id": 1, "score": 0.9}]}]):
+            path.write_text("".join(json.dumps(row) + "\n" for row in bad), encoding="utf-8")
+            with self.assertRaises(ValueError):
+                read(meta | {"detections_sha256": gram_live.sha256(path)})
+
+    @unittest.skipUnless(EXE.exists(), "requires a native release build")
+    @patch("builtins.print", lambda *args, **kwargs: None)
+    @patch.object(suite, "STRIDES", (1,))
+    def test_native_replay_keeps_reference_when_mask_hides_a_crossing(self):
+        tree = scene([[(1, 400, y)] for y in range(290, 391, 5)])
+        raw = ET.tostring(tree)
+        archive = self.directory / "data.zip"
+        with ZipFile(archive, "w") as output:
+            output.writestr(f"{suite.TEST_XML}/{NAME}.xml", raw)
+        _, groups, _ = suite.annotations(tree, NAME)
+        models = dict(zip(suite.MODELS, ["a" * 64, "b" * 64]))
+        meta = {}
+        for model, digest in models.items():
+            path = self.directory / suite.recording_name(NAME, model)
+            with path.open("w", encoding="utf-8") as stream:
+                suite.resample(stream, NAME, groups, digest, 1, [])
+            meta[model] = {NAME: {"images_sha256": suite.IMAGE_DIGESTS[NAME],
+                                  "detections_sha256": gram_live.sha256(path)}}
+        args = SimpleNamespace(archive=archive, exe=EXE)
+        with patch.object(suite, "LABELS", {NAME: hashlib.sha256(raw).hexdigest()}):
+            result = suite.evaluate(args, self.directory, self.directory, self.directory, meta, models)
+        full, masked = result["results"]
+        self.assertTrue(full["upgrade_passed"])
+        self.assertFalse(masked["upgrade_passed"])
+        self.assertFalse(result["passed"])
+        self.assertEqual(full["timeline_sha256"], masked["timeline_sha256"])
+        self.assertEqual(masked["references"], 1)
+        self.assertEqual(masked["removed_boxes"]["manual"], len(groups))
+        for model in (*suite.MODELS, "manual_diagnostic_only"):
+            self.assertEqual(full[model]["score"]["tp"], 1)
+            self.assertEqual(masked[model]["score"]["fn_count"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

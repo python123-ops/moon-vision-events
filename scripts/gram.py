@@ -238,9 +238,22 @@ def ordered_inference(infer, encoded, workers):
             yield from pool.map(infer, batch)
 
 
+def infer_jpegs(detector, encoded, workers, width, height):
+    import av
+
+    def infer(item):
+        name, data = item
+        with av.open(io.BytesIO(data), format="mjpeg") as source:
+            frame = next(source.decode(video=0), None)
+        if frame is None or (frame.width, frame.height) != (width, height):
+            raise ValueError(f"invalid JPEG or unexpected image dimensions in {name}")
+        return detector.detect(frame)
+
+    return ordered_inference(infer, encoded, workers)
+
+
 def infer_images(path, model, images, output, detector_name, workers, threads, *,
                  scene="Urban1", collect_predictions=True):
-    import av
     from video import load_detector
 
     width, height, _ = scene_dimensions(scene)
@@ -258,15 +271,7 @@ def infer_images(path, model, images, output, detector_name, workers, threads, *
                     raise ValueError(f"cannot read {scene} frame {name}") from error
                 yield name, data
 
-        def infer(encoded):
-            name, data = encoded
-            with av.open(io.BytesIO(data), format="mjpeg") as source:
-                frame = next(source.decode(video=0))
-            if (frame.width, frame.height) != (width, height):
-                raise ValueError(f"unexpected image dimensions in {name}")
-            return detector.detect(frame)
-
-        groups = ordered_inference(infer, encoded_frames(), workers)
+        groups = infer_jpegs(detector, encoded_frames(), workers, width, height)
         predictions = write_detection_frames(images, groups, detector.digest, output, camera=scene.lower(),
                                              fps=SOURCE_FPS[scene], collect_predictions=collect_predictions)
     return detector.digest, predictions
