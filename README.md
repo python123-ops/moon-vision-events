@@ -4,11 +4,23 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-`v0.1.0` 是参赛预览版。可选的[配置 7](#越线配置版本-7)改进了水平线贴边越线和断流后的短距离折返。8 段夜间录像中，固定 YOLOX-Tiny 的规则升级通过 6/6 组，固定 YOLOX-S 通过 4/6 组。[公路检测器对照](#公路机位的检测器验收)限定标注区域后通过 12/12 组，全画面通过 6/12 组。通用演示继续使用配置 1。
+**v0.2.0 验收版**提供班次对账、录像复核、区域占用与缺测查询、模型对比四个工作台页面。先运行下方的合成演示，再看[验收报告与复现步骤](ACCEPTANCE.md)。[配置 7](#越线配置版本-7)负责越线改进。[配置 8](ACCEPTANCE.md#区域占用)可选，在指定区域要求连续运动证据。两段新机位录像中，只有一段同时达到越线和占用门槛。
+
+## 一条命令体验工作台
+
+Linux x86-64 上安装 Docker Compose 后，在仓库根目录运行以下命令。首次构建需要联网下载工具链和依赖。演示使用本地生成的轨迹与短片，无需下载模型、视频或数据集。
+
+~~~sh
+docker compose run --build --rm --service-ports acceptance
+~~~
+
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+
+只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
 ## 运行演示
 
-在 Linux x86-64 上使用 Docker Compose。命令启动网关和示例接收端，运行有开放许可的街道录像，再发送一组外部检测框。
+如需验证真实视频解码和推理，下列命令使用配置 1，启动网关和示例接收端，运行开放许可的街道录像并发送一组外部检测框。
 
 ~~~sh
 docker compose run --build --rm demo
@@ -74,6 +86,7 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 | --- | --- |
 | 发送一帧或报告断流 | POST /v1/frames，Content-Type 为 application/json，正文上限 32 KiB |
 | 按机位查询越线 | GET /v1/events?after=0&limit=100&camera=street，使用 next_cursor 翻页 |
+| 按写入时间跨会话对账 | GET /v1/shift?camera=gate&from_s=0&to_s=2000000000，使用 until 和 next_cursor 翻页 |
 | 查询缺测、占用 | GET /v1/gaps、GET /v1/occupancy |
 | 查询单次会话的事件、待投递量和占用汇总 | GET /v1/session?camera=gate-0&session=first |
 | 查看流水线版本 | GET /v1/bundle?BUNDLE_ID |
@@ -88,6 +101,15 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 示例接收端可替换成任意支持同一 Webhook 协议的程序。源服务也可以将第三方推理元数据转换为 DetectionFrame v1，通过同一个接口投递。
 
 ## 会话对账与故障恢复
+
+`GET /v1/shift` 按网关写入的 Unix 秒筛选，包含 `from_s`，不含 `to_s`。工作台按浏览器本地时区展示。会话内的媒体时间只用于定位录像。服务按配置、计数线和方向汇总越线，`session_count` 只计算有越线的会话。单页默认 100 条，上限 500 条。首个请求不传 `until`，后续请求带上首个响应的 `until` 和上一页的 `next_cursor` 作为 `after`，持续到 `has_more` 为假。这样可排除后来写入的事件。清理已过期事件、投递和新增缺测仍会影响后续查询。完整导出前会复核总数、唯一 ID 和分组计数。
+
+以下[外部系统示例](examples/shift_report.py)查询最近一小时，每页请求 1 条，输出全班次 JSON。工作台也能导出包含事件编号和证据帧的 CSV。请在有数据时运行，演示需保持启动。
+
+~~~sh
+end=$(( $(date +%s) + 1 ))
+python3 examples/shift_report.py gate "$((end - 3600))" "$end" --limit 1 > shift.json
+~~~
 
 `GET /v1/session` 要求同时指定 `camera` 和 `session`。缺少参数、重复参数或附加分页参数返回 400，查不到会话返回 404。`/v1/events`、`/v1/gaps` 和 `/v1/occupancy` 都能按机位或机位与会话组合过滤。不同机位可以复用同一会话名。越线和缺测明细用各自的 `next_cursor` 翻页，切换筛选条件时从 0 开始。
 
@@ -144,6 +166,8 @@ truth.json 是过线事件数组。每条包含 camera_id、session_id、rule_id
 - `coverage_fraction` 为连续观测与标注重合的时长占标注总时长的比例。序号缺口和超过 `max_gap_us` 的时段会中断观测。
 - `error_fraction` 为重合时段内占用判断错误的时间比例。误报和漏报时长分别见 `false_positive_us` 和 `false_negative_us`。
 - `window_mae` 先计算每个窗口内预测与标注占用比例的绝对差，再对有观测的窗口等权平均。没有重合时段时，两项误差均为 `null`。
+
+`worst_false_positive_windows` 和 `worst_false_negative_windows` 各列出误报或漏报时长最长的至多 5 个窗口。窗口内二者可能抵消，排查时应分别查看。
 
 `score` 输出匹配明细、确认延迟和覆盖统计。退出码 0 表示越线 F1、计数 WAPE 均达到绝对门槛，3 表示至少一项未达标，2 表示输入或执行出错。占用指标单独报告。
 
@@ -489,7 +513,7 @@ M-30 和 M-30-HD 使用 GRAM-RTM 开发包随附的检测记录，沿用 Urban1 
 
 全量 20 组有标注的记录中 9 组通过。人工框对照和[夜间目视估计](examples/night-review.json)单列在 `diagnostic_only`。夜间取公开录像前 60 秒，93 个越线时刻由 AI 查看原视频缩略图估计，尚无人独立复核。它们可用于回看漏计片段，不计入验收通过数。
 
-四路合成检测框各 10 fps、每帧 24 框，按实际节奏运行 180 秒，7,200 帧全部提交，请求至确认 P95 所在区间上界为 20 ms。另用两路本地 720p RTSP 流、Tiny 自适应上限 5 fps 测试，街景流断开后重连，夜间流在此期间继续推进。两路解码到确认 P95 分别为 86.0、83.3 ms。街景队列丢了 2 帧。尚缺 8 小时连续运行、独立夜间标注和现场机位验证。
+四路合成检测框各 10 fps、每帧 24 框，按实际节奏运行 180 秒，7,200 帧全部提交，请求至确认 P95 所在区间上界为 20 ms。另用两路本地 720p RTSP 流、Tiny 自适应上限 5 fps 测试，街景流断开后重连，夜间流在此期间继续推进。两路解码到确认 P95 分别为 86.0、83.3 ms。街景队列丢了 2 帧。独立夜间标注的后续结果见[配置 7 复测](#夜间独立标注复测)。现场机位仍需单独验证。
 
 [逐组越线数据](verification/crossings-v5.json) · [运行环境、网关结果和复现命令](verification/gateway-v5.json)
 
