@@ -248,8 +248,8 @@ def compact(report):
 
 
 def compare_rules(args, dest, scratch, tag, path, model, truth, detector_report, side):
-    """Replay identical boxes and verify that both comparisons produced identical v7 events."""
-    before, after = bundle(model, 6), bundle(model, 7)
+    """Replay identical boxes and verify that both comparisons produced identical candidate events."""
+    before, after = bundle(model, args.bundle_schema - 1), bundle(model, args.bundle_schema)
     report = crossings.run_comparison(args.exe, scratch, tag, before, after, path, path, truth,
                                       detector_report["frames"])
     if (report["candidate_bundle_id"] != detector_report[f"{side}_bundle_id"]
@@ -284,7 +284,7 @@ def gate_summary(results, schema):
     return {"passed": detector_passed and rules_passed, "detector_upgrade_passed": detector_passed,
             "passed_detector_cases": sum(row["upgrade_passed"] for row in results),
             "total_detector_cases": len(results), "rule_upgrade_passed": rules_passed,
-            "baseline_bundle_schema": 6, "rule_upgrades_by_model": by_model,
+            "baseline_bundle_schema": schema - 1, "rule_upgrades_by_model": by_model,
             "passed_rule_cases": sum(stats["passed_cases"] for stats in by_model.values()),
             "total_rule_cases": len(results) * len(MODELS)}
 
@@ -337,16 +337,16 @@ def evaluate(args, dest, scratch, recordings, metadata, models):
                "overall_regression": report["overall_regression"], "regressed_scenes": report["regressed_scenes"],
                tiny: compact(report["baseline"]), large: compact(report["candidate"]),
                "manual_diagnostic_only": compact(control)}
-        if schema == 7:
+        if schema >= 7:
             row["rule_upgrades"] = {
-                name: compare_rules(args, dest, scratch, f"{tag}-{name}-v6-v7", paths[name], models[name],
-                                    truth, report, side)
+                name: compare_rules(args, dest, scratch, f"{tag}-{name}-v{schema - 1}-v{schema}",
+                                    paths[name], models[name], truth, report, side)
                 for name, side in ((tiny, "baseline"), (large, "candidate"))
             }
         results.append(row)
         print(tag, row[tiny]["score"], row[large]["score"], flush=True)
     gates = gate_summary(results, schema)
-    option = " --bundle-schema 7" if schema == 7 else ""
+    option = f" --bundle-schema {schema}" if schema >= 7 else ""
     return {"schema_version": 1, "dataset": "https://www.kaggle.com/datasets/bratjay/ua-detrac-orig",
             "selection": "All stable night sequences in the test split. Only annotated frames are evaluated.",
             "test_sequences": 40, "annotated_frames": sum(item["annotated_frames"] for item in files.values()),
@@ -375,8 +375,8 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--workers", type=int, default=4, help="JPEG workers per model, one CPU thread per ONNX call")
     parser.add_argument("--reuse-recordings", type=Path)
-    parser.add_argument("--bundle-schema", type=int, choices=(6, 7), default=6,
-                        help="schema 7 also compares 6 and 7 with each detector held fixed")
+    parser.add_argument("--bundle-schema", type=int, choices=(6, 7, 8), default=6,
+                        help="schemas 7 and 8 compare against the prior schema for each fixed detector")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not 1 <= args.workers <= 16:
@@ -405,7 +405,7 @@ def main():
                 if file.name != "results.json":
                     file.replace(args.output / file.name)
             (dest / "results.json").replace(args.output / "results.json")
-        if args.bundle_schema == 7:
+        if args.bundle_schema >= 7:
             print(f"Rule upgrades: {report['passed_rule_cases']}/{report['total_rule_cases']}. "
                   f"Detector changes: {report['passed_detector_cases']}/{report['total_detector_cases']}.")
         return 0 if report["passed"] else 3

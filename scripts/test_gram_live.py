@@ -1,3 +1,4 @@
+import copy
 import json
 import tempfile
 import unittest
@@ -7,8 +8,10 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import gram
-from gram_live import (checked_occupancy, empty_region_detections, manual_boxes,
-                       occupancy_controls, read_motion_rule, recording_frames, urban_bundle, write_manual)
+import verify_occupancy
+from gram_live import (apply_occupancy_limits, checked_occupancy, empty_region_detections, manual_boxes,
+                       occupancy_controls, read_motion_rule, recording_frames, replay_status, urban_bundle,
+                       write_manual)
 
 
 class LabelledReplayTests(unittest.TestCase):
@@ -71,16 +74,71 @@ class LabelledReplayTests(unittest.TestCase):
         self.assertEqual(occupancy_controls(controls["whole_region"]), {"presence": urban_bundle(model)})
         self.assertEqual(occupancy_controls(controls["presence"]), {})
 
-    def test_v5_motion_controls_never_switch_the_crossing_algorithm(self):
+    def test_motion_controls_never_switch_the_crossing_algorithm(self):
         model = self.summary["model_sha256"]
         motion = {"min_displacement": 0.03, "hold_ms": 2000}
         selected = motion | {"zones_xyxy": [[0.1, 0.3, 0.4, 0.6]]}
-        bundle = urban_bundle(model, selected, schema=5)
-        controls = occupancy_controls(bundle)
-        self.assertEqual(controls["presence"], urban_bundle(model, schema=5))
-        self.assertEqual(controls["whole_region"], urban_bundle(model, motion, schema=5))
+        for schema in (5, 6, 7, 8):
+            bundle = urban_bundle(model, selected, schema=schema)
+            controls = occupancy_controls(bundle)
+            self.assertEqual(controls["presence"], urban_bundle(model, schema=schema))
+            self.assertEqual(controls["whole_region"], urban_bundle(model, motion, schema=schema))
         with self.assertRaisesRegex(ValueError, "motion requires"):
             urban_bundle(model, motion, schema=3)
+
+    def test_occupancy_limits_are_inclusive_and_independent_of_crossings(self):
+        metrics = {"coverage_fraction": 0.99, "error_fraction": 0.10, "window_mae": 0.10}
+        report = {"results": {
+            "adaptive": {"crossing_limits_met": True, "occupancy": metrics},
+            "queue": {"crossing_limits_met": True, "occupancy": metrics | {"coverage_fraction": 0.98}},
+            "fixed": {"crossing_limits_met": False, "occupancy": metrics | {"error_fraction": 0.11}},
+        }}
+        self.assertEqual(replay_status(report, True), 0)
+        apply_occupancy_limits(report)
+        self.assertEqual(report["occupancy_limits"], {
+            "minimum_coverage_fraction": 0.99, "maximum_error_fraction": 0.10, "maximum_window_mae": 0.10,
+        })
+        self.assertTrue(report["results"]["adaptive"]["occupancy_limits_met"])
+        self.assertEqual(report["results"]["queue"]["failed_occupancy_metrics"], ["coverage_fraction"])
+        self.assertEqual(report["results"]["fixed"]["failed_occupancy_metrics"], ["error_fraction"])
+        self.assertEqual(replay_status(report, False), 0)
+        self.assertEqual(replay_status(report, True), 3)
+        report["results"]["adaptive"]["crossing_limits_met"] = False
+        self.assertEqual(replay_status(report, False), 3)
+
+    def test_schema_comparison_requires_same_inputs_coverage_and_crossings(self):
+        sample = {key: 0 for key in verify_occupancy.SHARED}
+        sample.update(occupancy={"labelled_us": "1200", "observed_us": "1000"},
+                      manual_boxes={"occupancy": {"error_fraction": 0.1}},
+                      occupancy_limits_met=False, failed_occupancy_metrics=["coverage_fraction"])
+        baseline = {"bundle_schema": 7, "results": {mode: copy.deepcopy(sample)
+                                                    for mode in ("fixed", "adaptive", "queue")}}
+        candidate = copy.deepcopy(baseline) | {"bundle_schema": 8}
+        candidate["results"]["queue"]["occupancy"]["error_fraction"] = 0.02
+        result = verify_occupancy.compare(baseline, candidate)
+        self.assertEqual(result["queue"]["v8"]["occupancy"]["error_fraction"], 0.02)
+        for field in ("recording_sha256", "crossings", "confirmation_delay_us", "observed_us"):
+            modified = copy.deepcopy(candidate)
+            target = modified["results"]["queue"]
+            if field == "observed_us":
+                target = target["occupancy"]
+            target[field] = "changed"
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                verify_occupancy.compare(baseline, modified)
+
+    def test_occupancy_check_rejects_missing_or_invalid_window_values(self):
+        for mae in (None, 0.10001, -0.01, float("nan"), "0.01", False):
+            result = {"crossing_limits_met": True, "occupancy": {
+                "coverage_fraction": 1, "error_fraction": 0, "window_mae": mae,
+            }}
+            report = {"results": {"adaptive": result}}
+            apply_occupancy_limits(report)
+            self.assertEqual(result["failed_occupancy_metrics"], ["window_mae"])
+            self.assertEqual(replay_status(report, False), 3)
+        report = {"results": {"adaptive": {"crossing_limits_met": True, "occupancy": {}}}}
+        apply_occupancy_limits(report)
+        self.assertEqual(report["results"]["adaptive"]["failed_occupancy_metrics"],
+                         ["coverage_fraction", "error_fraction", "window_mae"])
 
     def test_misspelled_zones_cannot_silently_filter_the_entire_region(self):
         motion = {"min_displacement": 0.03, "hold_ms": 2000}

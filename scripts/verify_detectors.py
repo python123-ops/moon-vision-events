@@ -235,7 +235,7 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reuse-recordings", type=Path, help="replay full frame-rate detector output")
-    parser.add_argument("--bundle-schema", type=int, choices=(6, 7), default=DEFAULT_SCHEMA)
+    parser.add_argument("--bundle-schema", type=int, choices=(6, 7, 8), default=DEFAULT_SCHEMA)
     parser.add_argument("--scenes", nargs="+", choices=ARCHIVES, default=list(ARCHIVES))
     parser.add_argument("--detectors", nargs="+", choices=DETECTORS, default=DETECTORS)
     parser.add_argument("--workers", type=int, default=4)

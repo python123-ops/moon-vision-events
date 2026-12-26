@@ -19,6 +19,12 @@ from rtsp_sampling import FixedSampler
 
 
 MODES = ("fixed", "adaptive")
+BUNDLE_SCHEMAS = (3, 4, 5, 6, 7, 8)
+OCCUPANCY_LIMITS = {
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.10,
+    "maximum_window_mae": 0.10,
+}
 IMAGE_SHA256 = "dd82f2f564c36cca37523a26ab643c779612c9e25a05cb89fbfdc8470ba83b50"
 
 
@@ -238,7 +244,9 @@ def read_motion_rule(path):
 def urban_bundle(model_sha256, motion=None, *, schema=None):
     if schema is None:
         schema = 4 if motion is not None else 3
-    if schema not in (3, 4, 5, 6, 7) or (schema == 3 and motion is not None):
+    if schema not in BUNDLE_SCHEMAS:
+        raise ValueError("unsupported Urban1 bundle schema")
+    if schema == 3 and motion is not None:
         raise ValueError("motion requires bundle schema 4 or later")
     bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": schema}
     if motion is not None:
@@ -324,6 +332,32 @@ def evaluate_streams(args, workspace, bundle):
     }
 
 
+def apply_occupancy_limits(report):
+    """Check each sampling mode independently, including incomplete observations."""
+    report["occupancy_limits"] = OCCUPANCY_LIMITS.copy()
+    for result in report["results"].values():
+        occupancy = result["occupancy"]
+        failed = []
+        for limit, threshold in OCCUPANCY_LIMITS.items():
+            direction, metric = limit.split("_", 1)
+            value = occupancy.get(metric)
+            if (type(value) not in (float, int) or not 0 <= value <= 1
+                    or (direction == "minimum" and value < threshold)
+                    or (direction == "maximum" and value > threshold)):
+                failed.append(metric)
+        result["occupancy_limits_met"] = not failed
+        result["failed_occupancy_metrics"] = failed
+
+
+def replay_status(report, queue_aware):
+    selected = "queue" if queue_aware else "adaptive"
+    result = report["results"][selected]
+    passed = result["crossing_limits_met"]
+    if "occupancy_limits" in report:
+        passed = passed and result["occupancy_limits_met"]
+    return 0 if passed else 3
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", required=True, type=Path)
@@ -332,12 +366,14 @@ def main():
     source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
     parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
     parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5, 6, 7),
+    parser.add_argument("--bundle-schema", type=int, choices=BUNDLE_SCHEMAS,
                         help="defaults to 3 without motion, 4 with motion")
     parser.add_argument("--motion-rule", type=Path, help="JSON motion rule for the Urban1 region")
     parser.add_argument("--fps", default=12.5, type=float)
     parser.add_argument("--queue-aware", action="store_true",
-                        help="also run a third, queue-aware stream and use its crossing result for the exit code")
+                        help="also run a queue-aware stream and use its selected checks for the exit code")
+    parser.add_argument("--check-occupancy", action="store_true",
+                        help="also require coverage >= 0.99, duration error and window MAE <= 0.10")
     parser.add_argument("--threads", default=1, type=int)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", required=True, type=Path)
@@ -361,14 +397,15 @@ def main():
                 prepare_video(args.images, video)
                 capture_streams(args, workspace, video, bundle)
         report = evaluate_streams(args, workspace, bundle)
+        if args.check_occupancy:
+            apply_occupancy_limits(report)
         gram.write_json(workspace / "results.json", report)
         for path in workspace.iterdir():
             if path.suffix in (".ndjson", ".json") and path.name != "results.json":
                 path.replace(args.output / path.name)
         (workspace / "results.json").replace(args.output / "results.json")
     print(json.dumps(report, indent=2))
-    selected = "queue" if args.queue_aware else "adaptive"
-    return 0 if report["results"][selected]["crossing_limits_met"] else 3
+    return replay_status(report, args.queue_aware)
 
 
 if __name__ == "__main__":

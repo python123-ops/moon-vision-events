@@ -109,6 +109,7 @@ class NightChecks(unittest.TestCase):
             row = {"scope": "full", "stride": 1, "upgrade_passed": detector,
                    "rule_upgrades": {"yolox-tiny": {"passed": tiny}, "yolox-s": {"passed": large}}}
             gates = suite.gate_summary([row], 7)
+            self.assertEqual(suite.gate_summary([row], 8), gates | {"baseline_bundle_schema": 7})
             self.assertEqual(gates["passed"], detector and tiny and large)
             self.assertEqual(gates["rule_upgrade_passed"], tiny and large)
             self.assertEqual(gates["rule_upgrades_by_model"]["yolox-s"]["failed_cases"],

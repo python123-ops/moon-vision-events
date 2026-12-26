@@ -16,7 +16,67 @@ priv struct LabelTrack {
   mut last_end : Int64
   mut window_start : Int64
   mut window_observed : Int64
-  mut window_error : Int64
+  mut window_fp : Int64
+  mut window_fn : Int64
+}
+
+///|
+#derive(ToJson)
+priv struct OccupancyErrorWindow {
+  camera_id : String
+  session_id : String
+  region_id : Int32
+  window_start_us : Int64
+  window_us : Int64
+  observed_us : Int64
+  false_positive_us : Int64
+  false_negative_us : Int64
+}
+
+///|
+priv struct OccupancyErrors {
+  positive : Array[OccupancyErrorWindow]
+  negative : Array[OccupancyErrorWindow]
+}
+
+///|
+/// Rank by lost media time. Resolve ties by time and then by stream.
+fn keep_largest(
+  windows : Array[OccupancyErrorWindow],
+  window : OccupancyErrorWindow,
+  duration : (OccupancyErrorWindow) -> Int64,
+) -> Unit {
+  guard duration(window) > 0L else { return }
+  fn rank(w : OccupancyErrorWindow) {
+    (-duration(w), w.window_start_us, w.camera_id, w.session_id, w.region_id)
+  }
+  windows.push(window)
+  windows.sort_by((a, b) => rank(a).compare(rank(b)))
+  if windows.length() > 5 {
+    ignore(windows.pop())
+  }
+}
+
+///|
+fn OccupancyErrors::record(
+  self : OccupancyErrors,
+  track : LabelTrack,
+  window_us : Int64,
+) -> Unit {
+  guard track.window_fp > 0L || track.window_fn > 0L else { return }
+  let label = track.labels[0]
+  let window : OccupancyErrorWindow = {
+    camera_id: label.camera_id,
+    session_id: label.session_id,
+    region_id: label.region_id,
+    window_start_us: track.window_start,
+    window_us,
+    observed_us: track.window_observed,
+    false_positive_us: track.window_fp,
+    false_negative_us: track.window_fn,
+  }
+  keep_largest(self.positive, window, w => w.false_positive_us)
+  keep_largest(self.negative, window, w => w.false_negative_us)
 }
 
 ///|
@@ -28,6 +88,7 @@ pub struct OccupancyEvaluator {
   priv mut observed_us : Int64
   priv mut false_positive_us : Int64
   priv mut false_negative_us : Int64
+  priv errors : OccupancyErrors
   priv mut completed_windows : Int32
   priv mut window_error_sum : Double
 }
@@ -118,7 +179,8 @@ pub fn OccupancyEvaluator::parse(
           last_end: 0L,
           window_start: 0L,
           window_observed: 0L,
-          window_error: 0L,
+          window_fp: 0L,
+          window_fn: 0L,
         }
     }
   }
@@ -129,6 +191,7 @@ pub fn OccupancyEvaluator::parse(
     observed_us: 0L,
     false_positive_us: 0L,
     false_negative_us: 0L,
+    errors: { positive: [], negative: [], },
     completed_windows: 0,
     window_error_sum: 0.0,
   }
@@ -136,7 +199,8 @@ pub fn OccupancyEvaluator::parse(
 
 ///|
 fn LabelTrack::absolute_error(self : LabelTrack) -> Double {
-  self.window_error.abs().to_double() / self.window_observed.to_double()
+  (self.window_fp - self.window_fn).abs().to_double() /
+  self.window_observed.to_double()
 }
 
 ///|
@@ -162,12 +226,14 @@ pub fn OccupancyEvaluator::observe(
   track.last_end = end
   if track.window_start != slice.window_start_us {
     if track.window_observed > 0L {
+      self.errors.record(track, self.window_us)
       self.completed_windows += 1
       self.window_error_sum += track.absolute_error()
     }
     track.window_start = slice.window_start_us
     track.window_observed = 0L
-    track.window_error = 0L
+    track.window_fp = 0L
+    track.window_fn = 0L
   }
   while track.index < track.labels.length() {
     let label = track.labels[track.index]
@@ -180,10 +246,10 @@ pub fn OccupancyEvaluator::observe(
       self.observed_us += overlap
       if label.occupied && slice.occupied_us == 0L {
         self.false_negative_us += overlap
-        track.window_error -= overlap
+        track.window_fn += overlap
       } else if !label.occupied && slice.occupied_us > 0L {
         self.false_positive_us += overlap
-        track.window_error += overlap
+        track.window_fp += overlap
       }
     }
     if label.end_us > end {
@@ -225,4 +291,23 @@ pub fn OccupancyEvaluator::score(self : OccupancyEvaluator) -> OccupancyScore {
       Some(error_sum / windows.to_double())
     },
   }
+}
+
+///|
+/// Include the five longest errors of each kind, even when they cancel in MAE.
+/// A snapshot leaves partially observed windows open for subsequent frames.
+pub fn OccupancyEvaluator::report(self : OccupancyEvaluator) -> Json {
+  let errors : OccupancyErrors = {
+    positive: self.errors.positive.copy(),
+    negative: self.errors.negative.copy(),
+  }
+  for track in self.tracks.values() {
+    errors.record(track, self.window_us)
+  }
+  let result = self.score().to_json()
+  if result is Object(fields) {
+    fields["worst_false_positive_windows"] = ToJson::to_json(errors.positive)
+    fields["worst_false_negative_windows"] = ToJson::to_json(errors.negative)
+  }
+  result
 }

@@ -227,6 +227,7 @@ pub fn Engine::apply(
     None => []
   }
   session.counts = session.region_counts(
+    self.bundle,
     state.config.regions,
     frame,
     tracks,

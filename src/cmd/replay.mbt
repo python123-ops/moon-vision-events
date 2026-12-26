@@ -220,7 +220,7 @@ async fn score(
   let run = replay(bundle, path, false, occupancy?)
   let crossings = @evaluation.evaluate(truth, run.events)
   let occupancy_score : Json = match occupancy {
-    Some(evaluator) => evaluator.score().to_json()
+    Some(evaluator) => evaluator.report()
     None => Json::null()
   }
   let passed = meets_crossing_limits(crossings.score)

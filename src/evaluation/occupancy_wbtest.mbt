@@ -108,3 +108,85 @@ test "reject ambiguous labels and unknown regions" {
     }
   }
 }
+
+///|
+test "report retains opposite errors even when the window ratio is exact" {
+  let labels =
+    #|[
+    #|  {"camera_id":"gate","session_id":"clip","region_id":1,"start_us":0,"end_us":500000,"occupied":false},
+    #|  {"camera_id":"gate","session_id":"clip","region_id":1,"start_us":500000,"end_us":1000000,"occupied":true}
+    #|]
+  let evaluator = OccupancyEvaluator::parse(labels, labelled_bundle())
+  assert_true(
+    evaluator.report()
+    is {
+      "worst_false_positive_windows": [],
+      "worst_false_negative_windows": [],
+      ..
+    },
+  )
+  evaluator.observe(slice(0L, 100_000L, true), 100_000L)
+  let earlier = evaluator.report()
+  evaluator.observe(slice(0L, 100_000L, false), 900_000L)
+  assert_true(
+    earlier
+    is {
+      "worst_false_positive_windows": [{ "observed_us": "100000", .. }],
+      "worst_false_negative_windows": [],
+      ..
+    },
+  )
+  assert_true(
+    evaluator.report()
+    is {
+      "worst_false_positive_windows": [
+        {
+          "camera_id": "gate",
+          "session_id": "clip",
+          "region_id": 1,
+          "window_start_us": "0",
+          "window_us": "1000000",
+          "observed_us": "200000",
+          "false_positive_us": "100000",
+          "false_negative_us": "100000",
+          ..
+        },
+      ],
+      "worst_false_negative_windows": [{ "false_negative_us": "100000", .. }],
+      ..
+    },
+  )
+  assert_eq(evaluator.score().window_mae, Some(0.0))
+}
+
+///|
+test "diagnostics are bounded and rank completed and open windows by duration then time" {
+  let labels =
+    #|[{"camera_id":"gate","session_id":"clip","region_id":1,"start_us":0,"end_us":8000000,"occupied":false}]
+  let evaluator = OccupancyEvaluator::parse(labels, labelled_bundle())
+  for i, duration in [1L, 2L, 3L, 4L, 5L, 3L, 6L, 3L] {
+    let start = i.to_int64() * 1_000_000L
+    evaluator.observe(
+      slice(start, duration * 100_000L, true),
+      start + 1_000_000L,
+    )
+    ignore(evaluator.report())
+  }
+  assert_true(
+    evaluator.report()
+    is {
+      "worst_false_positive_windows": [
+        { "window_start_us": "6000000", .. },
+        { "window_start_us": "4000000", .. },
+        { "window_start_us": "3000000", .. },
+        { "window_start_us": "2000000", .. },
+        { "window_start_us": "5000000", .. },
+      ],
+      "worst_false_negative_windows": [],
+      ..
+    },
+  )
+  assert_eq(evaluator.score().observed_windows, 8)
+  assert_eq(evaluator.score().false_positive_us, 2_700_000L)
+  assert_eq(evaluator.report().stringify(), evaluator.report().stringify())
+}
