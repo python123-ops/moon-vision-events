@@ -1,4 +1,4 @@
-"""Evaluate every stable night sequence in the UA-DETRAC test split with schema 6."""
+"""Evaluate every stable night sequence in the UA-DETRAC test split with fixed models or rules."""
 
 import argparse
 import hashlib
@@ -218,15 +218,15 @@ def resample(stream, name, groups, model, stride, ignored):
     return removed
 
 
-def bundle(model):
+def bundle(model, schema=6):
     config = gram.bundle_for(model, 0.1)
     cameras = [config["cameras"][0] | {"id": name.lower(), "regions": []} for name in LABELS]
-    return config | {"schema_version": 6, "cameras": cameras}
+    return config | {"schema_version": schema, "cameras": cameras}
 
 
-def score_control(exe, scratch, path, timeline, model, dest):
+def score_control(exe, scratch, path, timeline, model, dest, schema):
     config = scratch / "control.json"
-    gram.write_json(config, bundle(model))
+    gram.write_json(config, bundle(model, schema))
     run = subprocess.run([exe, "score", config, path, scratch / "truth.json"], capture_output=True, text=True)
     if run.returncode not in (0, 3):
         raise ValueError(f"manual box replay failed: {run.stderr}")
@@ -247,7 +247,50 @@ def compact(report):
     return {"score": report["score"], "cameras_meeting_absolute_limits": sorted(passed), "cameras": rows}
 
 
+def compare_rules(args, dest, scratch, tag, path, model, truth, detector_report, side):
+    """Replay identical boxes and verify that both comparisons produced identical v7 events."""
+    before, after = bundle(model, 6), bundle(model, 7)
+    report = crossings.run_comparison(args.exe, scratch, tag, before, after, path, path, truth,
+                                      detector_report["frames"])
+    if (report["candidate_bundle_id"] != detector_report[f"{side}_bundle_id"]
+            or report["data_fingerprint"] != detector_report["data_fingerprint"]
+            or report["candidate_gap_count"] or report["candidate"] != detector_report[side]):
+        raise ValueError(f"inconsistent target events in {tag}")
+    gram.write_json(dest / f"{tag}-compare.json", report)
+    changes = report["reference_changes"]
+    regressions = {f"{row['camera_id']}/{row['session_id']}": row["metrics"] for row in report["baseline"]["scenes"]
+                   if f"{row['camera_id']}/{row['session_id']}" in report["regressed_scenes"]}
+    return {"baseline_bundle_id": report["baseline_bundle_id"], "candidate_bundle_id": report["candidate_bundle_id"],
+            "baseline_score": report["baseline"]["score"], "recovered": len(changes["recovered"]),
+            "lost": len(changes["lost"]), "missed_by_both": changes["missed_by_both"],
+            "baseline_for_regressions": regressions,
+            "absolute_limits_met": report["absolute_limits_met"], "overall_regression": report["overall_regression"],
+            "regressed_scenes": report["regressed_scenes"], "passed": report["passed"]}
+
+
+def gate_summary(results, schema):
+    if not results:
+        raise ValueError("empty night evaluation")
+    detector_passed = all(row["upgrade_passed"] for row in results)
+    if schema == 6:
+        return {"passed": detector_passed}
+    by_model = {}
+    for model in MODELS:
+        failed = [f"{row['scope']}-stride{row['stride']}" for row in results
+                  if not row["rule_upgrades"][model]["passed"]]
+        by_model[model] = {"passed_cases": len(results) - len(failed), "total_cases": len(results),
+                           "failed_cases": failed}
+    rules_passed = all(not stats["failed_cases"] for stats in by_model.values())
+    return {"passed": detector_passed and rules_passed, "detector_upgrade_passed": detector_passed,
+            "passed_detector_cases": sum(row["upgrade_passed"] for row in results),
+            "total_detector_cases": len(results), "rule_upgrade_passed": rules_passed,
+            "baseline_bundle_schema": 6, "rule_upgrades_by_model": by_model,
+            "passed_rule_cases": sum(stats["passed_cases"] for stats in by_model.values()),
+            "total_rule_cases": len(results) * len(MODELS)}
+
+
 def evaluate(args, dest, scratch, recordings, metadata, models):
+    schema = args.bundle_schema
     truth, scenes, files = [], {}, {}
     archive = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
     with ZipFile(archive) as labels:
@@ -279,23 +322,31 @@ def evaluate(args, dest, scratch, recordings, metadata, models):
                     removed[model] += resample(stream, name, groups, digest, stride, excluded)
         frames = sum(len(range(0, len(manual), stride)) for manual, _ in scenes.values())
         tiny, large = MODELS
-        report = crossings.run_comparison(args.exe, scratch, tag, bundle(models[tiny]), bundle(models[large]),
-                                          paths[tiny], paths[large], truth, frames)
+        report = crossings.run_comparison(args.exe, scratch, tag, bundle(models[tiny], schema),
+                                          bundle(models[large], schema), paths[tiny], paths[large], truth, frames)
         if scope == "masked" and report["data_fingerprint"] != results[-1]["timeline_sha256"]:
             raise ValueError("ignore regions changed the timeline")
         if report["candidate_gap_count"]:
             raise ValueError("unexpected gaps in the night replay")
         gram.write_json(dest / f"{tag}-compare.json", report)
         control = score_control(args.exe, scratch, paths["manual"], report["data_fingerprint"],
-                                control_id, dest / f"{tag}-manual.json")
+                                control_id, dest / f"{tag}-manual.json", schema)
         row = {"scope": scope, "fps": FPS / stride, "stride": stride, "sampled_frames": frames, "references": len(truth),
                "timeline_sha256": report["data_fingerprint"], "upgrade_passed": report["passed"],
                "removed_boxes": removed, "absolute_limits_met": report["absolute_limits_met"],
                "overall_regression": report["overall_regression"], "regressed_scenes": report["regressed_scenes"],
                tiny: compact(report["baseline"]), large: compact(report["candidate"]),
                "manual_diagnostic_only": compact(control)}
+        if schema == 7:
+            row["rule_upgrades"] = {
+                name: compare_rules(args, dest, scratch, f"{tag}-{name}-v6-v7", paths[name], models[name],
+                                    truth, report, side)
+                for name, side in ((tiny, "baseline"), (large, "candidate"))
+            }
         results.append(row)
         print(tag, row[tiny]["score"], row[large]["score"], flush=True)
+    gates = gate_summary(results, schema)
+    option = " --bundle-schema 7" if schema == 7 else ""
     return {"schema_version": 1, "dataset": "https://www.kaggle.com/datasets/bratjay/ua-detrac-orig",
             "selection": "All stable night sequences in the test split. Only annotated frames are evaluated.",
             "test_sequences": 40, "annotated_frames": sum(item["annotated_frames"] for item in files.values()),
@@ -303,18 +354,18 @@ def evaluate(args, dest, scratch, recordings, metadata, models):
             "reference": "Interpolate bottom centres of the same annotated ID at most two source frames apart.",
             "ignore_policy": "Masked runs exclude observed box centres in XML ignore regions before tracking, including the manual control. Reference events are unchanged.",
             "source_fps": FPS, "minimum_score": 0.1, "stable_frames": 2, "line": gram.LINE,
-            "limits": crossings.LIMITS, "bundle_schema": 6,
+            "limits": crossings.LIMITS, "bundle_schema": schema,
             "reproduction": {
                 "inference": "CPU, one ONNX thread per model. Deterministic frame selection.",
                 "model_input_sides": INPUT_SIDES,
                 "models": [f"python scripts/fetch-demo.py --model-only --detector {model}" for model in MODELS],
                 "evaluate": "python scripts/verify_night.py --archive _build/data/ua-detrac-orig.zip "
-                            "--workers 8 --output _build/acceptance/ua-recordings",
+                            f"--workers 8{option} --output _build/acceptance/ua-recordings",
                 "replay": "python scripts/verify_night.py --archive _build/data/ua-detrac-orig.zip "
-                          "--reuse-recordings _build/acceptance/ua-recordings --output _build/acceptance/night-v6",
+                          f"--reuse-recordings _build/acceptance/ua-recordings{option} --output _build/acceptance/night-v{schema}",
             },
             "baseline": MODELS[0], "candidate": MODELS[1], "model_sha256": models, "sources": files,
-            "passed": all(row["upgrade_passed"] for row in results), "results": results}
+            **gates, "results": results}
 
 
 def main():
@@ -324,6 +375,8 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--workers", type=int, default=4, help="JPEG workers per model, one CPU thread per ONNX call")
     parser.add_argument("--reuse-recordings", type=Path)
+    parser.add_argument("--bundle-schema", type=int, choices=(6, 7), default=6,
+                        help="schema 7 also compares 6 and 7 with each detector held fixed")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not 1 <= args.workers <= 16:
@@ -352,6 +405,9 @@ def main():
                 if file.name != "results.json":
                     file.replace(args.output / file.name)
             (dest / "results.json").replace(args.output / "results.json")
+        if args.bundle_schema == 7:
+            print(f"Rule upgrades: {report['passed_rule_cases']}/{report['total_rule_cases']}. "
+                  f"Detector changes: {report['passed_detector_cases']}/{report['total_detector_cases']}.")
         return 0 if report["passed"] else 3
     except (BadZipFile, KeyError, OSError, TypeError, ValueError, ImportError, ET.ParseError) as error:
         print(f"night evaluation error: {error}", file=sys.stderr)

@@ -1,4 +1,4 @@
-"""Compare GRAM road detections with YOLOX on the same source frames and schema 6 rules."""
+"""Compare GRAM road detections with YOLOX on the same source frames and crossing rules."""
 
 import argparse
 import collections
@@ -22,7 +22,7 @@ ARCHIVES = {
 }
 DETECTORS = ("yolox-tiny", "yolox-s")
 STRIDES = (6, 3, 1)
-SCHEMA = 6
+DEFAULT_SCHEMA = 6
 
 
 def check_digest(path, expected):
@@ -114,7 +114,8 @@ class RoadSource:
                    hashlib.sha256(data).hexdigest(), gram_live.manual_boxes(annotations), mask)
 
 
-def compare_sample(exe, dest, scratch, source, recording, review, *, detector, model, stride, restrict):
+def compare_sample(exe, dest, scratch, source, recording, review, *, detector, model, stride, restrict,
+                   schema=DEFAULT_SCHEMA):
     sampled = source.images[::stride]
     scene, mask = source.scene, source.mask
     camera = scene.lower()
@@ -129,7 +130,7 @@ def compare_sample(exe, dest, scratch, source, recording, review, *, detector, m
         candidate = map(mask.select, candidate)
     gram.write_detection_frames(sampled, baseline, source.digest, before, **settings)
     gram.write_detection_frames(sampled, candidate, model, after, **settings)
-    config = gram.bundle_for(source.digest, 0.1, camera=camera) | {"schema_version": SCHEMA}
+    config = gram.bundle_for(source.digest, 0.1, camera=camera) | {"schema_version": schema}
     report = crossings.run_comparison(exe, scratch, name, config, config | {"model_sha256": model},
                                       before, after, source.truth, len(sampled))
     if report["candidate_gap_count"]:
@@ -173,7 +174,7 @@ def evaluate(args, dest, scratch):
     models = {key: pinned[key]["model_sha256"] for key in args.detectors}
     protocol = {
         "dataset": "https://gram.web.uah.es/data/datasets/rtm/index.html",
-        "labels_sha256": gram.DATASET_SHA256, "bundle_schema": SCHEMA, "model_sha256": models,
+        "labels_sha256": gram.DATASET_SHA256, "bundle_schema": args.bundle_schema, "model_sha256": models,
         "minimum_score": 0.1, "stable_frames": 2, "limits": crossings.LIMITS,
         "line": gram.bundle_for(gram.DATASET_SHA256, 0.1)["cameras"][0]["lines"][0],
         "strides": STRIDES, "scenes": {},
@@ -209,7 +210,8 @@ def evaluate(args, dest, scratch):
                 for stride in STRIDES:
                     for restrict in (False, True):
                         row = compare_sample(args.exe, dest, scratch, source, recording, review, detector=detector,
-                                             model=model, stride=stride, restrict=restrict)
+                                             model=model, stride=stride, restrict=restrict,
+                                             schema=args.bundle_schema)
                         if restrict and row["timeline_sha256"] != results[-1]["timeline_sha256"]:
                             raise ValueError("mask changed the source timeline")
                         results.append(row)
@@ -233,6 +235,7 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--reuse-recordings", type=Path, help="replay full frame-rate detector output")
+    parser.add_argument("--bundle-schema", type=int, choices=(6, 7), default=DEFAULT_SCHEMA)
     parser.add_argument("--scenes", nargs="+", choices=ARCHIVES, default=list(ARCHIVES))
     parser.add_argument("--detectors", nargs="+", choices=DETECTORS, default=DETECTORS)
     parser.add_argument("--workers", type=int, default=4)

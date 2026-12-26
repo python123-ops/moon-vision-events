@@ -104,6 +104,19 @@ class NightChecks(unittest.TestCase):
             with self.assertRaises(ValueError):
                 read(meta | {"detections_sha256": gram_live.sha256(path)})
 
+    def test_rule_and_detector_decisions_are_independent_and_both_required(self):
+        for detector, tiny, large in [(True, True, False), (False, True, True), (True, True, True)]:
+            row = {"scope": "full", "stride": 1, "upgrade_passed": detector,
+                   "rule_upgrades": {"yolox-tiny": {"passed": tiny}, "yolox-s": {"passed": large}}}
+            gates = suite.gate_summary([row], 7)
+            self.assertEqual(gates["passed"], detector and tiny and large)
+            self.assertEqual(gates["rule_upgrade_passed"], tiny and large)
+            self.assertEqual(gates["rule_upgrades_by_model"]["yolox-s"]["failed_cases"],
+                             [] if large else ["full-stride1"])
+            self.assertEqual(suite.gate_summary([row], 6), {"passed": detector})
+        with self.assertRaises(ValueError):
+            suite.gate_summary([], 7)
+
     @unittest.skipUnless(EXE.exists(), "requires a native release build")
     @patch("builtins.print", lambda *args, **kwargs: None)
     @patch.object(suite, "STRIDES", (1,))
@@ -122,13 +135,19 @@ class NightChecks(unittest.TestCase):
                 suite.resample(stream, NAME, groups, digest, 1, [])
             meta[model] = {NAME: {"images_sha256": suite.IMAGE_DIGESTS[NAME],
                                   "detections_sha256": gram_live.sha256(path)}}
-        args = SimpleNamespace(archive=archive, exe=EXE)
+        args = SimpleNamespace(archive=archive, exe=EXE, bundle_schema=7)
         with patch.object(suite, "LABELS", {NAME: hashlib.sha256(raw).hexdigest()}):
             result = suite.evaluate(args, self.directory, self.directory, self.directory, meta, models)
         full, masked = result["results"]
         self.assertTrue(full["upgrade_passed"])
         self.assertFalse(masked["upgrade_passed"])
         self.assertFalse(result["passed"])
+        self.assertFalse(result["detector_upgrade_passed"])
+        self.assertFalse(result["rule_upgrade_passed"])
+        self.assertEqual((result["passed_rule_cases"], result["total_rule_cases"]), (2, 4))
+        for model in suite.MODELS:
+            self.assertTrue(full["rule_upgrades"][model]["passed"])
+            self.assertEqual(masked["rule_upgrades"][model]["missed_by_both"], 1)
         self.assertEqual(full["timeline_sha256"], masked["timeline_sha256"])
         self.assertEqual(masked["references"], 1)
         self.assertEqual(masked["removed_boxes"]["manual"], len(groups))

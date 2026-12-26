@@ -74,7 +74,8 @@ class DetectorComparison(unittest.TestCase):
             source.supplied = {i + 1: boxes for i, boxes in enumerate(groups)}
             source.mask = suite.DetectionMask(800, 480, bytes([1]) + bytes(800 * 480 - 1), "smaller")
             blocked = suite.compare_sample(EXE, root, root, source, recording, writer, detector="trial",
-                                           model="b" * 64, stride=6, restrict=True)
+                                           model="b" * 64, stride=6, restrict=True, schema=7)
+            self.assertEqual(json.loads((root / "candidate.json").read_text())["schema_version"], 7)
             self.assertEqual((blocked["supplied"]["tp"], blocked["candidate"]["tp"]), (0, 0))
             self.assertFalse(blocked["passed"])
             self.assertEqual(blocked["timeline_sha256"], result["timeline_sha256"])

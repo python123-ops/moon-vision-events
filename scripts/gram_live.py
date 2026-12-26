@@ -238,7 +238,7 @@ def read_motion_rule(path):
 def urban_bundle(model_sha256, motion=None, *, schema=None):
     if schema is None:
         schema = 4 if motion is not None else 3
-    if schema not in (3, 4, 5, 6) or (schema == 3 and motion is not None):
+    if schema not in (3, 4, 5, 6, 7) or (schema == 3 and motion is not None):
         raise ValueError("motion requires bundle schema 4 or later")
     bundle = gram.bundle_for(model_sha256, 0.1) | {"schema_version": schema}
     if motion is not None:
@@ -332,7 +332,7 @@ def main():
     source.add_argument("--reuse-recordings", type=Path, help="directory with a completed replay pair")
     parser.add_argument("--detector", choices=gram.DETECTOR_NAMES, required=True)
     parser.add_argument("--model", required=True, type=Path)
-    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5, 6),
+    parser.add_argument("--bundle-schema", type=int, choices=(3, 4, 5, 6, 7),
                         help="defaults to 3 without motion, 4 with motion")
     parser.add_argument("--motion-rule", type=Path, help="JSON motion rule for the Urban1 region")
     parser.add_argument("--fps", default=12.5, type=float)

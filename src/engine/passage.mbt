@@ -18,6 +18,7 @@ priv struct PassageSample {
 priv struct Passage {
   id : Int32
   verify_motion : Bool
+  turn_until_us : Int64?
   previous : PassageSample?
   latest : PassageSample
   lines : Array[PassageLine]
@@ -28,6 +29,8 @@ priv struct PassageLine {
   path : FiniteLineState
   origin : (Bool, PassageSample)?
   pending : Crossing?
+  lateral : PassageSample?
+  turn : PassageSample?
   samples : Int32
 }
 
@@ -215,7 +218,7 @@ fn LineRule::advance_passage(
   sample : PassageSample,
   stable : Int32,
   deadline_us : Int64,
-  tentative : Bool,
+  version : Int32,
 ) -> (PassageLine, Crossing?) {
   let point = self.anchor(frame, sample.box)
   let prior = last.map(track => track.lines[index])
@@ -235,6 +238,8 @@ fn LineRule::advance_passage(
       None
     },
     pending: None,
+    lateral: None,
+    turn: None,
     samples: 0,
   }
   guard last is Some(track) &&
@@ -246,20 +251,35 @@ fn LineRule::advance_passage(
     return ({ ..state, path, samples: 0, }, None)
   }
   if left == from_left {
-    return ({ ..fresh, origin: state.origin, }, None)
+    // An unverified crop that returned across the line cannot establish
+    // displacement for the next approach.
+    if state.lateral is Some(_) {
+      return (fresh, None)
+    }
+    let turn = if state.samples > 0 || state.path.latest.on_line() {
+      None
+    } else if clear &&
+      track.turn_until_us is Some(until) &&
+      frame.pts_us <= until {
+      self.supported_turn(state, start, track.latest, sample, left)
+    } else {
+      state.turn
+    }
+    return ({ ..fresh, origin: state.origin, turn, }, None)
   }
-  // Two truncated boxes cannot establish a reliable point of contact.
-  let pending = if hit is Some(_) && !(sample.clipped && track.latest.clipped) {
-    hit
-  } else {
-    state.pending
+  let (pending, lateral) = match hit {
+    Some(_) if !(sample.clipped && track.latest.clipped) => (hit, None)
+    Some(crossing) if version >= 7 &&
+      self.lateral_contact(frame, track.latest, sample, crossing) =>
+      (hit, Some(track.latest))
+    _ => (state.pending, state.lateral)
   }
   // Include time spent exactly on the line, even on the first exit sample.
   if pending is Some(old) && frame.pts_us - old.pts_us > deadline_us {
     return (fresh, None)
   }
   let samples = state.samples + 1
-  let waiting = { ..state, path, pending, samples, }
+  let waiting = { ..state, path, pending, lateral, samples, }
   if !clear {
     return (waiting, None)
   }
@@ -283,9 +303,20 @@ fn LineRule::advance_passage(
   let progress = if from_left { -normal } else { normal }
   // Weak evidence before the line requires substantial motion across it.
   // Travel parallel to the line is insufficient even on a long track.
-  if tentative &&
+  if version >= 6 &&
     start.score < 0.25 &&
     (progress < 0.6 * mean_span || alignment <= 0.0) {
+    return (waiting, None)
+  }
+  // An inferred sideways shift of a cropped box cannot confirm a pass.
+  if lateral is Some(before) &&
+    (
+      samples < 2 ||
+      progress < 0.6 * mean_span ||
+      track.latest.score < 0.25 ||
+      !track.latest.visible_height(frame) ||
+      !before.coherent_exit(sample, frame)
+    ) {
     return (waiting, None)
   }
   let traveled = u * u + v * v >= 1.0 && progress >= 0.1 * mean_span
@@ -293,7 +324,22 @@ fn LineRule::advance_passage(
     alignment > 0.0 &&
     track.latest.score >= 0.25
   if !traveled && !short {
-    return (waiting, None)
+    guard lateral is None &&
+      state.turn is Some(turn) &&
+      samples >= 2 &&
+      !sample.clipped &&
+      !track.latest.clipped &&
+      alignment > 0.0 &&
+      track.latest.score >= 0.25 &&
+      sample.seq - turn.seq >= 2 &&
+      sample.pts_us - turn.pts_us <= deadline_us else {
+      return (waiting, None)
+    }
+    let offset = dx * (sample.cy - turn.cy) - dy * (sample.cx - turn.cx)
+    let across = if from_left { -offset } else { offset }
+    if across < 0.3 * (span + dx.abs() * turn.h + dy.abs() * turn.w) {
+      return (waiting, None)
+    }
   }
   (fresh, Some(crossing))
 }
@@ -319,7 +365,7 @@ fn Engine::passage_events(
   let next = []
   let deadline_us = (self.bundle.max_gap_us *
   self.bundle.stable_frames.to_int64()).max(1_000_000L)
-  let tentative = self.bundle.schema_version == 6
+  let tentative = self.bundle.schema_version >= 6
   for
     pair in associate_passages(
       session.passages,
@@ -345,7 +391,7 @@ fn Engine::passage_events(
         sample,
         self.bundle.stable_frames,
         deadline_us,
-        tentative,
+        self.bundle.schema_version,
       )
       states.push(state)
       if crossing is Some(hit) {
@@ -360,6 +406,14 @@ fn Engine::passage_events(
       last is Some(p) &&
       p.previous is None &&
       (p.latest.score < 0.25 || p.latest.distance2(sample) > 1.0),
+      // Only a track present when a segment opens can have a truncated
+      // approach due to the cut. Do not accumulate extremes on later tracks.
+      turn_until_us: match last {
+        Some(p) => p.turn_until_us
+        None if self.bundle.schema_version >= 7 &&
+          frame.seq == session.first_seq => Some(frame.pts_us + deadline_us)
+        _ => None
+      },
       previous: last.map(p => p.latest),
       latest: sample,
       lines: states,
