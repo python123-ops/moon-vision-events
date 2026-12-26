@@ -20,6 +20,7 @@ STRIDE = 5
 URBAN1_FRAMES = 23435
 WIDTH, HEIGHT = 600, 360
 FRAME_US = 1_000_000 // FPS
+SOURCE_FPS = {"Urban1": FPS, "M-30": 30, "M-30-HD": 30}
 WINDOW_US = 10_000_000
 LINE = (0.03, 0.63, 0.80)
 REGION = (0.03, 0.63, 0.76, 0.90)
@@ -55,7 +56,14 @@ def scene_dimensions(scene):
             "M-30": (800, 480, 7520), "M-30-HD": (1200, 720, 9390)}[scene]
 
 
-def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", collect_boxes=True):
+def frame_time_us(index, fps):
+    """Convert a zero-based source index (possibly interpolated) without accumulating roundoff."""
+    return round(index * (1_000_000 / fps))
+
+
+def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", collect_boxes=True, fps=None):
+    if fps is None:
+        fps = SOURCE_FPS[scene]
     width, height, frame_count = scene_dimensions(scene)
     camera = scene.lower()
     prefix = f"GRAM-RTMv4/Annotations/{scene}/xml/"
@@ -64,7 +72,7 @@ def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", coll
              if name.startswith(prefix) and name.endswith(".xml")}
     if set(index) != set(range(1, frame_count + 1)):
         raise ValueError(f"incomplete {scene} manual annotation sequence")
-    last_sample = (len(index) - 1) // stride * stride * FRAME_US
+    last_sample = frame_time_us((len(index) - 1) // stride * stride, fps)
     references = []
     previous = {}
     images, annotations = [], []
@@ -74,7 +82,7 @@ def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", coll
         if root.find("size") is not None and (
                 int(root.findtext("size/width")), int(root.findtext("size/height"))) != (width, height):
             raise ValueError(f"unexpected {scene} dimensions at frame {frame_id}")
-        timestamp = (frame_id - 1) * FRAME_US
+        timestamp = frame_time_us(frame_id - 1, fps)
         sampled = (frame_id - 1) % stride == 0
         if sampled:
             images.append({"id": frame_id, "width": width, "height": height})
@@ -104,18 +112,19 @@ def ground_truth(archive, stride, *, occupancy_labels=None, scene="Urban1", coll
             if LINE[0] <= crossing_x <= LINE[2]:
                 references.append({"camera_id": camera, "session_id": camera,
                                    "rule_id": 1, "direction": "left_to_right" if old[2] > LINE[1] else "right_to_left",
-                                   "pts_us": round((old[0] - 1 + fraction * (frame_id - old[0])) * FRAME_US)})
+                                   "pts_us": frame_time_us(old[0] - 1 + fraction * (frame_id - old[0]), fps)})
         if timestamp < last_sample:
+            end = frame_time_us(frame_id, fps)
             window = region_truth[timestamp // WINDOW_US * WINDOW_US]
-            window[0] += FRAME_US
-            window[1] += FRAME_US if occupied else 0
+            window[0] += end - timestamp
+            window[1] += end - timestamp if occupied else 0
             if occupancy_labels is not None:
                 if occupancy_labels and occupancy_labels[-1]["occupied"] == occupied:
-                    occupancy_labels[-1]["end_us"] = timestamp + FRAME_US
+                    occupancy_labels[-1]["end_us"] = end
                 else:
                     occupancy_labels.append({
                         "camera_id": camera, "session_id": camera, "region_id": 1,
-                        "start_us": timestamp, "end_us": timestamp + FRAME_US, "occupied": occupied,
+                        "start_us": timestamp, "end_us": end, "occupied": occupied,
                     })
     return references, images, annotations, region_truth
 
@@ -158,7 +167,9 @@ def detections_for(data, images, model, output):
     return coco
 
 
-def write_detection_frames(images, groups, model, output, *, camera="urban1", collect_predictions=True):
+def write_detection_frames(images, groups, model, output, *, camera="urban1", collect_predictions=True, fps=None):
+    if fps is None:
+        fps = SOURCE_FPS.get(camera.upper(), FPS)
     predictions = []
     temporary = None
     try:
@@ -168,7 +179,7 @@ def write_detection_frames(images, groups, model, output, *, camera="urban1", co
             for sequence, (image, detections) in enumerate(zip(images, groups, strict=True), 1):
                 frame_id = image["id"]
                 record = {"kind": "frame", "schema_version": 1, "camera_id": camera,
-                          "session_id": camera, "seq": sequence, "pts_us": (frame_id - 1) * FRAME_US,
+                          "session_id": camera, "seq": sequence, "pts_us": frame_time_us(frame_id - 1, fps),
                           "width": image.get("width", WIDTH), "height": image.get("height", HEIGHT),
                           "model_sha256": model, "detections": detections}
                 stream.write(json.dumps(record, separators=(",", ":"), allow_nan=False) + "\n")
@@ -182,33 +193,39 @@ def write_detection_frames(images, groups, model, output, *, camera="urban1", co
     return predictions
 
 
-def cached_detections(path, images, model):
+def cached_detections(path, images, model, *, scene="Urban1"):
+    width, height, frame_count = scene_dimensions(scene)
+    fps = SOURCE_FPS[scene]
     wanted = iter(image["id"] for image in images)
     target = next(wanted, None)
     previous = -1
-    expected = {"kind": "frame", "schema_version": 1, "camera_id": "urban1",
-                "session_id": "urban1", "width": WIDTH, "height": HEIGHT, "model_sha256": model}
+    expected = {"kind": "frame", "schema_version": 1, "camera_id": scene.lower(),
+                "session_id": scene.lower(), "width": width, "height": height, "model_sha256": model}
     with path.open(encoding="utf-8") as stream:
         for sequence, raw in enumerate(stream, 1):
             row = json.loads(raw)
             if not isinstance(row, dict):
-                raise ValueError(f"invalid cached Urban1 frame on line {sequence}")
+                raise ValueError(f"invalid cached {scene} frame on line {sequence}")
             pts = row.get("pts_us")
             detections = row.get("detections")
-            if ({key: row.get(key) for key in expected} != expected or row.get("seq") != sequence
-                    or type(pts) is not int or not previous < pts < URBAN1_FRAMES * FRAME_US
-                    or pts % FRAME_US or not isinstance(detections, list) or len(detections) > 128):
-                raise ValueError(f"invalid cached Urban1 frame on line {sequence}")
+            if ({key: row.get(key) for key in expected} != expected or type(row.get("seq")) is not int
+                    or row["seq"] != sequence
+                    or type(pts) is not int or not previous < pts < frame_time_us(frame_count, fps)
+                    or not isinstance(detections, list) or len(detections) > 128):
+                raise ValueError(f"invalid cached {scene} frame on line {sequence}")
             previous = pts
-            frame_id = pts // FRAME_US + 1
+            index = round(pts * fps / 1_000_000)
+            if pts != frame_time_us(index, fps):
+                raise ValueError(f"invalid cached {scene} timestamp on line {sequence}")
+            frame_id = index + 1
             if target is None or frame_id < target:
                 continue
             if frame_id != target:
-                raise ValueError(f"cache lacks sampled Urban1 frame {target}")
+                raise ValueError(f"cache lacks sampled {scene} frame {target}")
             yield detections
             target = next(wanted, None)
     if target is not None:
-        raise ValueError(f"cache ends before sampled Urban1 frame {target}")
+        raise ValueError(f"cache ends before sampled {scene} frame {target}")
 
 
 def ordered_inference(infer, encoded, workers):
@@ -221,31 +238,37 @@ def ordered_inference(infer, encoded, workers):
             yield from pool.map(infer, batch)
 
 
-def infer_images(path, model, images, output, detector_name, workers, threads):
+def infer_images(path, model, images, output, detector_name, workers, threads, *,
+                 scene="Urban1", collect_predictions=True):
     import av
     from video import load_detector
 
+    width, height, _ = scene_dimensions(scene)
     detector = load_detector(detector_name, str(model), threads=threads, width=640)
     with ZipFile(path) as archive:
+        if len(archive.namelist()) != len(set(archive.namelist())):
+            raise ValueError(f"duplicate entries in {scene} image archive")
+
         def encoded_frames():
             for image in images:
-                name = f"Urban1/image{image['id']:06d}.jpg"
+                name = f"{scene}/image{image['id']:06d}.jpg"
                 try:
                     data = archive.read(name)
                 except (BadZipFile, KeyError, zlib.error) as error:
-                    raise ValueError(f"cannot read Urban1 frame {name}") from error
+                    raise ValueError(f"cannot read {scene} frame {name}") from error
                 yield name, data
 
         def infer(encoded):
             name, data = encoded
             with av.open(io.BytesIO(data), format="mjpeg") as source:
                 frame = next(source.decode(video=0))
-            if (frame.width, frame.height) != (WIDTH, HEIGHT):
+            if (frame.width, frame.height) != (width, height):
                 raise ValueError(f"unexpected image dimensions in {name}")
             return detector.detect(frame)
 
         groups = ordered_inference(infer, encoded_frames(), workers)
-        predictions = write_detection_frames(images, groups, detector.digest, output)
+        predictions = write_detection_frames(images, groups, detector.digest, output, camera=scene.lower(),
+                                             fps=SOURCE_FPS[scene], collect_predictions=collect_predictions)
     return detector.digest, predictions
 
 

@@ -19,6 +19,7 @@ import av
 import numpy as np
 import onnxruntime as ort
 
+from roi import DetectionMask
 from rtsp_sampling import AdaptiveSampler, FixedSampler
 
 
@@ -279,11 +280,14 @@ def publish(endpoint, data, token):
     return False
 
 
-def run(args, detector, record_file):
+def run(args, detector, record_file, *, roi=None):
     live = is_rtsp(args.source)
     if live and args.session_id:
         raise ValueError("RTSP sessions receive fresh IDs after each connection")
     fixed_session = args.session_id or (None if live else f"file-{file_hash(args.source)[:16]}")
+    excluded = 0
+    if roi is not None and not live and not args.session_id:
+        fixed_session += f"-roi-{roi.digest[:16]}"
     latencies = collections.deque(maxlen=4096)
     captured = acknowledged = dropped = connections = skipped_samples = 0
     startup_drops = longest_interval_us = 0
@@ -321,6 +325,13 @@ def run(args, detector, record_file):
                 previous_timestamp = timestamp
                 captured += 1
                 processing_started = time.monotonic_ns()
+                if roi is not None:
+                    roi.check_size(frame.width, frame.height)
+                detections = detector.detect(frame)
+                if roi is not None:
+                    selected = roi.select(detections)
+                    excluded += len(detections) - len(selected)
+                    detections = selected
                 accepted = emit({
                     "kind": "frame",
                     "schema_version": 1,
@@ -331,7 +342,7 @@ def run(args, detector, record_file):
                     "width": frame.width,
                     "height": frame.height,
                     "model_sha256": detector.digest,
-                    "detections": detector.detect(frame),
+                    "detections": detections,
                 })
                 finished_at = time.monotonic_ns()
                 if adaptive is not None:
@@ -381,6 +392,8 @@ def run(args, detector, record_file):
         "latency_samples": len(latencies) if args.endpoint else 0,
         "decode_to_ack_p95_ms": float(np.percentile(latencies, 95)) if args.endpoint and latencies else None,
     }
+    if roi is not None:
+        result.update(roi_mask_sha256=roi.digest, roi_excluded_boxes=excluded)
     if adaptive is not None:
         result.update(
             adaptive_floor_fps=adaptive.floor_fps,
@@ -400,6 +413,7 @@ def main():
     parser.add_argument("--model", required=True)
     parser.add_argument("--detector", choices=DETECTORS, default="ssd")
     parser.add_argument("--camera", required=True)
+    parser.add_argument("--roi-mask", type=Path, help="same-size JPEG or PNG, black excludes box centres")
     parser.add_argument("--session-id")
     parser.add_argument("--endpoint", help="gateway /v1/frames endpoint")
     parser.add_argument("--fps", type=sampling_rate, default=5,
@@ -427,12 +441,13 @@ def main():
     if (args.adaptive_fps or args.queue_aware) and (
             not (is_rtsp(args.source) or args.live_replay) or args.fps == "source"):
         parser.error("live sampling policies require RTSP or --live-replay and a numeric --fps")
+    roi = DetectionMask.decode(args.roi_mask.read_bytes()) if args.roi_mask else None
     detector = load_detector(args.detector, args.model, args.threads, args.width)
     if args.record:
         with args.record.open("w", encoding="utf-8", newline="\n") as stream:
-            result = run(args, detector, stream)
+            result = run(args, detector, stream, roi=roi)
     else:
-        result = run(args, detector, None)
+        result = run(args, detector, None, roi=roi)
     if args.summary:
         args.summary.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(result), file=sys.stderr)

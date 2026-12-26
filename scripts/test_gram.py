@@ -45,3 +45,24 @@ class DetectionCacheTest(unittest.TestCase):
         self.write_source([1, 2])
         with self.assertRaisesRegex(ValueError, "invalid cached Urban1 frame on line 1"):
             list(cached_detections(self.source, [{"id": 1}], "b" * 64))
+
+    def test_road_timestamps_round_the_original_frame_number(self):
+        images = [{"id": i, "width": 800, "height": 480} for i in (1, 2, 3, 4, 31, 7519)]
+        groups = [[] for _ in images]
+        write_detection_frames(images, groups, self.model, self.source, camera="m-30")
+        rows = [json.loads(raw) for raw in self.source.read_text().splitlines()]
+        self.assertEqual([item["pts_us"] for item in rows], [0, 33333, 66667, 100000, 1000000, 250600000])
+        replayed = list(cached_detections(self.source, images, self.model, scene="M-30"))
+        self.assertEqual(replayed, groups)
+        rows[2]["pts_us"] = 66666
+        self.source.write_text("".join(json.dumps(row) + "\n" for row in rows))
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            list(cached_detections(self.source, images, self.model, scene="M-30"))
+
+    def test_an_old_25_fps_cache_cannot_silently_become_a_30_fps_road_run(self):
+        images = [{"id": i, "width": 1200, "height": 720} for i in (1, 2)]
+        write_detection_frames(images, [[], []], self.model, self.source, camera="m-30-hd", fps=25)
+        with self.assertRaisesRegex(ValueError, "timestamp"):
+            list(cached_detections(self.source, images, self.model, scene="M-30-HD"))
+        with self.assertRaisesRegex(ValueError, "invalid cached M-30 frame"):
+            list(cached_detections(self.source, images, self.model, scene="M-30"))

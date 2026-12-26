@@ -38,11 +38,17 @@ class CrossingChecks(unittest.TestCase):
                                  "<object><class>car</class><ID>7</ID><bndbox><xmin>600</xmin><ymin>215</ymin>"
                                  f"<xmax>640</xmax><ymax>{bottom}</ymax></bndbox></object></annotation>")
         with ZipFile(data) as archive, patch.object(gram, "scene_dimensions", return_value=(800, 480, 2)):
-            truth, images, boxes, _ = gram.ground_truth(archive, 1, scene="M-30", collect_boxes=False)
+            intervals = []
+            truth, images, boxes, windows = gram.ground_truth(archive, 1, scene="M-30", collect_boxes=False,
+                                                              occupancy_labels=intervals)
+            legacy = gram.ground_truth(archive, 1, scene="M-30", fps=25)[0]
+        self.assertEqual(legacy[0]["pts_us"], 12_000)
+        self.assertEqual(windows[0][0], 33_333)
+        self.assertEqual(intervals[-1]["end_us"], 33_333)
         self.assertEqual(boxes, [])
         self.assertEqual(images[-1], {"id": 2, "width": 800, "height": 480})
         self.assertEqual(truth, [{"camera_id": "m-30", "session_id": "m-30", "rule_id": 1,
-                                  "direction": "right_to_left", "pts_us": 12_000}])
+                                  "direction": "right_to_left", "pts_us": 10_000}])
 
     def test_road_scores_preserve_low_confidence_and_clip_only_at_one(self):
         data = b"1 600 100 700 300 2.3\n2 608 101 710 302 0.09\n"
@@ -124,6 +130,17 @@ class CrossingChecks(unittest.TestCase):
         self.assertTrue(row["passed"])
         self.assertEqual((row["v5"]["tp"], row["v6"]["tp"]), (0, 1))
         self.assertNotEqual(row["v5_bundle_id"], row["v6_bundle_id"])
+        report = suite.read_json(self.directory / "fast-compare.json")
+        changes = report["reference_changes"]
+        self.assertEqual((changes["matched_by_both"], changes["missed_by_both"]), (0, 0))
+        self.assertEqual(changes["lost"], [])
+        restored, = changes["recovered"]
+        self.assertEqual(int(restored["reference"]["pts_us"]), 178_378)
+        self.assertEqual(restored["evidence"]["evidence_from_seq"], 1)
+        self.assertEqual(restored["evidence"]["evidence_to_seq"], 3)
+        changes["recovered"].append(restored)
+        with self.assertRaisesRegex(ValueError, "reference changes"):
+            suite.check_reference_changes(report)
 
 
 if __name__ == "__main__":

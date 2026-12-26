@@ -84,18 +84,43 @@ def score_summary(report, side):
         "confirmation_p95_us": None if delay is None else int(delay)}
 
 
-def compare(args, scratch, name, bundle, recording, truth, frames, *, diagnostic=False):
-    before, after = f"v{args.baseline_schema}", f"v{args.candidate_schema}"
+def check_reference_changes(report):
+    def key(item):
+        event = item["reference"]
+        return (event["camera_id"], event["session_id"], event["rule_id"], event["direction"], int(event["pts_us"]))
+
+    before, after = (collections.Counter(map(key, report[side]["matched"])) for side in ("baseline", "candidate"))
+    changes = report["reference_changes"]
+    for side in ("baseline", "candidate"):
+        observed = [row["observed"] for row in changes[f"{side}_unmatched"]]
+        if observed != report[side]["added"]:
+            raise ValueError("unmatched evidence disagrees with the predictions")
+    if (collections.Counter(map(key, changes["lost"])) != before - after
+            or collections.Counter(map(key, changes["recovered"])) != after - before
+            or changes["matched_by_both"] != sum((before & after).values())
+            or changes["missed_by_both"] + len(changes["recovered"]) != report["baseline"]["score"]["fn_count"]):
+        raise ValueError("reference changes disagree with the two independent match lists")
+
+
+def run_comparison(exe, scratch, name, baseline_config, candidate_config, before, after, truth, frames):
     baseline, candidate, labels = (scratch / path for path in ("baseline.json", "candidate.json", "truth.json"))
-    gram.write_json(baseline, bundle | {"schema_version": args.baseline_schema})
-    gram.write_json(candidate, bundle | {"schema_version": args.candidate_schema})
+    gram.write_json(baseline, baseline_config)
+    gram.write_json(candidate, candidate_config)
     gram.write_json(labels, truth)
-    command = [args.exe, "compare", baseline, candidate, recording, recording, labels]
+    command = [exe, "compare", baseline, candidate, before, after, labels]
     run = subprocess.run(command, check=False, capture_output=True, text=True)
     if run.returncode not in (0, 3):
         raise ValueError(f"{name} failed with code {run.returncode}: {run.stderr}")
     report = json.loads(run.stdout)
     check_comparison(report, run.returncode, frames, len(truth))
+    check_reference_changes(report)
+    return report
+
+
+def compare(args, scratch, name, bundle, recording, truth, frames, *, diagnostic=False):
+    before, after = f"v{args.baseline_schema}", f"v{args.candidate_schema}"
+    report = run_comparison(args.exe, scratch, name, bundle | {"schema_version": args.baseline_schema},
+                            bundle | {"schema_version": args.candidate_schema}, recording, recording, truth, frames)
     if diagnostic:
         report["diagnostic_only"] = True
     gram.write_json(args.output / f"{name}-compare.json", report)
@@ -162,7 +187,8 @@ def live_replays(args, scratch, truth, models):
 
 
 def road_replays(args, scratch, scene, archive, protocol):
-    truth, images, annotations, _ = gram.ground_truth(archive, 1, scene=scene)
+    fps = gram.FPS if args.legacy_road_clock else gram.SOURCE_FPS[scene]
+    truth, images, annotations, _ = gram.ground_truth(archive, 1, scene=scene, fps=fps)
     data = archive.read(f"GRAM-RTMv4/Results/Detection/{scene}/detection_results.txt")
     digest = hashlib.sha256(data).hexdigest()
     protocol["supplied_detections_sha256"][scene] = digest
@@ -173,12 +199,12 @@ def road_replays(args, scratch, scene, archive, protocol):
 
     def replay(boxes, source, model, sampled, stride, diagnostic):
         gram.write_detection_frames(sampled, (boxes[row["id"]] for row in sampled), model,
-                                    recording, camera=camera, collect_predictions=False)
+                                    recording, camera=camera, collect_predictions=False, fps=fps)
         return compare(args, scratch, f"{camera}-{source}-stride{stride}",
                        gram.bundle_for(model, 0.1, camera=camera), recording,
                        truth, len(sampled), diagnostic=diagnostic)
 
-    for stride in args.strides:
+    for stride in args.strides or ([5, 2, 1] if args.legacy_road_clock else [6, 3, 1]):
         sampled = images[::stride]
         result = replay(supplied, "supplied", digest, sampled, stride, False)
         control = replay(manual, "manual", gram.DATASET_SHA256, sampled, stride, True)
@@ -207,7 +233,7 @@ def evaluate(args, scratch):
                 if not source:
                     continue
                 digest = models[model]
-                for stride in args.strides:
+                for stride in args.strides or [5, 2, 1]:
                     sampled = images[::stride]
                     groups = gram.cached_detections(source, sampled, digest)
                     gram.write_detection_frames(sampled, groups, digest, recording, collect_predictions=False)
@@ -216,6 +242,9 @@ def evaluate(args, scratch):
                                            recording, truth, len(sampled)))
             results.extend(live_replays(args, scratch, truth, models))
         if args.roads:
+            if not args.legacy_road_clock:
+                protocol.pop("gram_frame_interval_us")
+                protocol["source_fps"] = gram.SOURCE_FPS
             protocol["supplied_detections_sha256"] = {}
             for scene in ("M-30", "M-30-HD"):
                 for result, control in road_replays(args, scratch, scene, archive, protocol):
@@ -241,7 +270,10 @@ def main():
     parser.add_argument("--queue-aware", action="store_true", help="include queue-aware recordings in --live")
     parser.add_argument("--urban1-tiny", type=Path, help="Urban1 YOLOX-Tiny detection NDJSON")
     parser.add_argument("--urban1-s", type=Path, help="Urban1 YOLOX-S detection NDJSON")
-    parser.add_argument("--strides", type=int, nargs="+", choices=(1, 2, 5), default=[5, 2, 1])
+    parser.add_argument("--strides", type=int, nargs="+", choices=(1, 2, 3, 5, 6),
+                        help="default: Urban1 5/2/1, roads 6/3/1 at 30 fps")
+    parser.add_argument("--legacy-road-clock", action="store_true",
+                        help="reproduce the old 25 fps road benchmark with default strides 5/2/1")
     parser.add_argument("--roads", action="store_true", help="evaluate both M-30 sites with supplied detections")
     parser.add_argument("--live", type=Path, default=[], action="append",
                         help="directory with fixed and adaptive Urban1 recordings for both YOLOX models")
@@ -256,7 +288,9 @@ def main():
         parser.error("--queue-aware requires --live")
     if not (args.urban1_tiny or args.urban1_s or args.roads or args.live):
         parser.error("select at least one labelled source")
-    if len(args.strides) != len(set(args.strides)):
+    if args.legacy_road_clock and not args.roads:
+        parser.error("--legacy-road-clock requires --roads")
+    if args.strides and len(args.strides) != len(set(args.strides)):
         parser.error("duplicate sampling strides")
     try:
         args.output.mkdir(parents=True, exist_ok=True)
