@@ -1,0 +1,18 @@
+{
+  "streams": 4,
+  "source_fps": 10,
+  "boxes_per_frame": 24,
+  "simulated_seconds": 180.0,
+  "paced": false,
+  "committed_frames": 7200,
+  "elapsed_seconds": 20.549,
+  "request_to_ack_p95_ms_upper_bin": 17,
+  "p95_histogram_cap_ms": 1000,
+  "gateway_peak_rss_kib_sampled": 6172,
+  "database_bytes": 946176,
+  "database_wal_bytes": 1104192,
+  "metrics": "vision_frames_committed_total 7200\nvision_frames_duplicate_total 0\nvision_requests_rejected_total 0\nvision_events_retained 1028\nvision_gaps_retained 0\nvision_outbox_pending 0\nvision_outbox_deliveries_total 0\nvision_outbox_failures_total 0\nvision_sqlite_pages 232\nvision_sqlite_free_pages 0\nvision_source_online{camera=\"load-0\"} 1\nvision_source_online{camera=\"load-1\"} 1\nvision_source_online{camera=\"load-2\"} 1\nvision_source_online{camera=\"load-3\"} 1\n",
+  "platform": "Linux x86_64",
+  "bundle_schema": 7,
+  "logical_cpus_available": 4
+}

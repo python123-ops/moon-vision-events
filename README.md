@@ -4,7 +4,7 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-`v0.1.0` 是参赛预览版。[配置 6](#越线配置版本-6) 支持低帧率越线关联。在[两个公路机位的检测器验收](#公路机位的检测器验收)中，限定标注区域后 12 组离线对照全部通过。全画面有 6 组未通过，均来自 M-30-HD。[夜间独立标注复测](#夜间独立标注复测)覆盖 8 段录像，三档帧率下均未通过模型升级判定。通用演示继续使用配置 1。
+`v0.1.0` 是参赛预览版。可选的[配置 7](#越线配置版本-7)改进了水平线贴边越线和断流后的短距离折返。8 段夜间录像中，固定 YOLOX-Tiny 的规则升级通过 6/6 组，固定 YOLOX-S 通过 4/6 组。[公路检测器对照](#公路机位的检测器验收)限定标注区域后通过 12/12 组，全画面通过 6/12 组。通用演示继续使用配置 1。
 
 ## 运行演示
 
@@ -266,6 +266,57 @@ PY
 - `hold_ms` 为 1 至 3,600,000 的整数。网关按媒体时间在每帧判断是否到期，沿用上一帧的计数到当前帧时间。只有仍可见且被跟踪器判定在区域内的车辆才计入。目标丢失或视频中断会清除运动证据。过滤影响占用时长、累计车时和峰值，观测时长保持不变。
 
 旧版 JSON 无需修改。配置 1 至 3 拒绝启用运动过滤，配置 4 使用独立的 `bundle_id`。直接在 MoonBit 中构造 `RegionRule` 时，原有代码需补上 `motion: None`。
+
+## 越线配置版本 7
+
+配置 7 适用于车辆从画面两侧经过水平计数线，或视频恢复时车辆已经靠近计数线的场景。复制现有机位配置，将顶层 `schema_version` 设为 `7`，保留模型哈希、机位、规则和区域配置。配置 1 至 6 仍可加载。输入帧、事件格式和区域占用规则均未改变。
+
+- **侧边裁切。** 当越线前后的两个框都贴住同一侧边时，只对水平线放行。两帧必须直接穿越有限线段，分数均达到 0.25，上下边界均可见。离开线后至少观察两帧，框的上下边界从穿越前到确认时须同向移动，位移分别达到平均框高的 1/8。框中心沿法线还须走过起点与确认框平均高度的 60%。回到原侧会取消待确认事件并重建起点。
+- **观测段开头的折返。** 只对首帧已经出现的轨迹保留第二个起点。需要连续两个强观测框支持车辆先远离线，取其中距离较近的位置。转向后的有效位移仍须达到法线方向平均框跨度的 60%。起点采集和折返确认分别受原有时间窗口限制。缺帧、断流或会话切换会清除旧轨迹。越线时刻仍由实测位置插值。
+
+### 固定模型比较越线规则
+
+[夜间复测](verification/night-v7.json)复用[配置 6 的检测记录和参考轨迹](#夜间独立标注复测)，同一模型的两版规则逐帧读取相同的输入。8 段录像共 147 次参考越线。下表列全画面结果。按忽略区域过滤后，逐片段指标与全画面一致。
+
+| 模型 | 采样率 | 漏计 6 → 7 | 误计 6 → 7 | 配置 7 F1 | 计数 WAPE 6 → 7 | 规则升级 |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Tiny | 5 fps | 18 → 12 | 7 → 7 | 0.9343 | 11.56% → 8.84% | 通过 |
+| Tiny | 12.5 fps | 20 → 13 | 8 → 8 | 0.9273 | 13.61% → 8.84% | 通过 |
+| Tiny | 25 fps | 20 → 13 | 7 → 7 | 0.9306 | 11.56% → 6.80% | 通过 |
+| S | 5 fps | 17 → 12 | 5 → 5 | 0.9408 | 10.88% → 7.48% | 通过 |
+| S | 12.5 fps | 17 → 11 | 3 → 3 | 0.9510 | 10.88% → 8.16% | 通过 |
+| S | 25 fps | 18 → 11 | 5 → 5 | 0.9444 | 10.20% → 8.16% | 未通过 |
+
+固定模型升级规则通过 10/12 组。两组未通过均来自 S 在 25 fps 下的 MVI_40775。该片段原有 2 次漏计和 2 次误计，数量恰好抵消。新规则补回 2 次漏计后仍有 2 次误计，24 次参考越线对应的计数 WAPE 从 0 增至 8.33%，超过逐片段允许的退化幅度。固定配置 7 再把 Tiny 换成 S，6 组均有片段退化，模型升级未通过。两类结论分别保存在 `rule_upgrades_by_model` 和 `detector_upgrade_passed`。
+
+[日间规则对照](verification/crossings-v7.json)共通过 10/18 组，Urban1 离线通过 5/6 组，已有实时采样记录通过 2/6 组，公路原检测器通过 3/6 组。8 组均因绝对指标未达标而失败。另将配置 7 用于[公路检测器对照](verification/detectors-v7.json)，限定标注范围通过 12/12 组，全画面通过 6/12 组。M-30-HD 全画面有 4 组的未匹配预测数增加。两版对照均使用已有录像，夜间样本也参与了规则开发，还需用新机位数据验证。
+
+### 升级与恢复
+
+[升级回滚测试](verification/switch-v7.json)依次加载配置 1 至 7，再回到配置 1。侧边裁切和断流后折返两个用例在配置 7 下各产生一次事件。回滚后 9 条事件的编号、内容及原配置均可查询。[四路故障恢复](verification/recovery-v7.json)复核了 24 条唯一回执，积压归零。[加速负载测试](verification/load-unpaced-v7.json)用 20.549 秒提交 7,200 帧合成检测框，HTTP 请求到确认的 P95 区间上界为 17 ms，不含视频解码和模型推理。
+
+~~~sh
+python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/acceptance/compat-v7/switch
+python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/acceptance/compat-v7/recovery-7
+python3 scripts/verify.py --suite load --bundle-schema 7 --load-seconds 180 --unpaced --output _build/acceptance/compat-v7/load
+~~~
+
+### 复现配置 7 的录像对照
+
+按[夜间评测](#复现夜间评测)和[公路评测](#复现公路评测)准备检测记录。Urban1 使用[原帧率推理](#源帧率接入与复验)生成两个模型的全帧记录，按下列路径保存。[实时采样命令](verification/gateway-v6.json)见 `capture_commands`，重新采集时采样时刻会随机器负载变化。没有实时记录时可去掉 `--live` 和 `--queue-aware`，只复测 12 组离线记录。
+
+~~~sh
+python scripts/verify_night.py --bundle-schema 7 --archive _build/data/ua-detrac-orig.zip \
+  --reuse-recordings _build/acceptance/ua-recordings --output _build/acceptance/night-v7
+python scripts/verify_crossings.py --candidate-schema 7 --roads \
+  --urban1-tiny _build/validation/high-rate/tiny-stride1/detections.ndjson \
+  --urban1-s _build/validation/high-rate/s-stride1/detections.ndjson \
+  --live _build/acceptance/queue --queue-aware --output _build/acceptance/crossings-v7
+python scripts/verify_detectors.py --bundle-schema 7 --reuse-recordings _build/acceptance/roads \
+  --output _build/acceptance/detectors-v7
+~~~
+
+三条命令分别写出 `results.json` 和逐组对照。当前都有未通过项，退出码为 3。夜间报告中带 `-v6-v7-compare.json` 后缀的文件保存同一模型下找回、丢失的越线和对应证据帧，人工框对照只用于诊断。
 
 ## 夜间独立标注复测
 

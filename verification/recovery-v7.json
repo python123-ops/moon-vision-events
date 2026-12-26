@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "cameras": 4,
+  "sessions": 8,
+  "committed_frames": 196,
+  "pending_at_crash": 8,
+  "pending_before_receiver": 24,
+  "preexisting_receipts": 1,
+  "unique_receipts": 24,
+  "pending_after_recovery": 0,
+  "gap_records": 16,
+  "observed_us": 35200000,
+  "occupied_us": 31200000,
+  "events_sha256": "397d9b9294420c2cd4f210a73d91d253f4df4a0fa66be8ddba1778850101e548",
+  "platform": "Linux x86_64",
+  "bundle_schema": 7,
+  "logical_cpus_available": 4
+}

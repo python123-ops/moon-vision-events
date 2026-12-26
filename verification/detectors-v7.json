@@ -1,0 +1,1054 @@
+{
+  "schema_version": 1,
+  "protocol": {
+    "dataset": "https://gram.web.uah.es/data/datasets/rtm/index.html",
+    "labels_sha256": "acf7d560f0eb27e45325c35feea3e64d0ad1ba324db62ca0656c8ecf56bffb00",
+    "bundle_schema": 7,
+    "model_sha256": {
+      "yolox-tiny": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+      "yolox-s": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063"
+    },
+    "minimum_score": 0.1,
+    "stable_frames": 2,
+    "limits": {
+      "minimum_f1": 0.9,
+      "maximum_count_wape": 0.1,
+      "event_tolerance_us": 500000,
+      "max_metric_regression": 0.02
+    },
+    "line": {
+      "id": 1,
+      "start": [
+        0.03,
+        0.63
+      ],
+      "end": [
+        0.8,
+        0.63
+      ]
+    },
+    "strides": [
+      6,
+      3,
+      1
+    ],
+    "scenes": {
+      "M-30": {
+        "source_fps": 30,
+        "source_frames": 7520,
+        "roi_sha256": "24d14703980fa32a750cddd0328a9e0adc44ad975b2e3abc657262e0849f01ec",
+        "expected_image_zip_sha256": "58b0c0a817b002138a6a22608f78e3701e0228c307a8f6bcc957e59290df3fb0",
+        "supplied_file_sha256": "954dabcf87a436c5dd764e0e4358e4ff9df561212e89a57f1f80fcf6b4c048a4"
+      },
+      "M-30-HD": {
+        "source_fps": 30,
+        "source_frames": 9390,
+        "roi_sha256": "c954c94141c4fb88e528c47b088746f24c79f0ea754af3e4b8be058ac30e9561",
+        "expected_image_zip_sha256": "7819e26b5342c43fdf7a5ced1e01b099b859d5bd0cc01f204e4ab16528dbe547",
+        "supplied_file_sha256": "97d1f7b734f9a761e5279083fdd3aed54e02431242e7fff23fc5d83ef4225a30"
+      }
+    },
+    "roi": "Before tracking, keep only boxes centred on nonblack pixels in the supplied scene map."
+  },
+  "mode": "replay",
+  "review_sha256": "a5f990570aa13f4ff25c82e6b992d1fb40fbaa3f3778fd1ce298b2392b4acc52",
+  "passed": false,
+  "by_scope": {
+    "full": {
+      "passed_cases": 6,
+      "total_cases": 12
+    },
+    "roi": {
+      "passed_cases": 12,
+      "total_cases": 12
+    }
+  },
+  "passed_cases": 18,
+  "total_cases": 24,
+  "results": [
+    {
+      "case": "m-30-yolox-tiny-full-stride6",
+      "scope": "full",
+      "frames": 1254,
+      "fps": 5,
+      "references": 253,
+      "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "beb9ad8078b098b6e8bd0243499e170f3b1673539d1eae5162fa9e8d60983c35",
+      "candidate_sha256": "416fb4b3364f56b6b735827def849da035220b3b197f3fe4ee9cba5e70e003b3",
+      "supplied": {
+        "tp": 211,
+        "fp": 0,
+        "fn_count": 42,
+        "f1": 0.9094827586206896,
+        "count_wape": 0.16600790513833993,
+        "confirmation_p95_us": 328728
+      },
+      "candidate": {
+        "tp": 250,
+        "fp": 7,
+        "fn_count": 3,
+        "f1": 0.9803921568627451,
+        "count_wape": 0.015810276679841896,
+        "confirmation_p95_us": 238671
+      },
+      "recovered": 42,
+      "lost": 3,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 7,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-tiny-roi-stride6",
+      "scope": "roi",
+      "frames": 1254,
+      "fps": 5,
+      "references": 253,
+      "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "beb9ad8078b098b6e8bd0243499e170f3b1673539d1eae5162fa9e8d60983c35",
+      "candidate_sha256": "ec5abd7fac37e5db7a88a437786023298ce9c361b990aca0490d7d3c002ea6fe",
+      "supplied": {
+        "tp": 211,
+        "fp": 0,
+        "fn_count": 42,
+        "f1": 0.9094827586206896,
+        "count_wape": 0.16600790513833993,
+        "confirmation_p95_us": 328728
+      },
+      "candidate": {
+        "tp": 250,
+        "fp": 7,
+        "fn_count": 3,
+        "f1": 0.9803921568627451,
+        "count_wape": 0.015810276679841896,
+        "confirmation_p95_us": 238671
+      },
+      "recovered": 42,
+      "lost": 3,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 7,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-tiny-full-stride3",
+      "scope": "full",
+      "frames": 2507,
+      "fps": 10,
+      "references": 253,
+      "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "cebd984d8f22100b06b1683a56d9b330bc4849591420ee435f30c1b16912528e",
+      "candidate_sha256": "52755a7ae48b50092bb24d135f3d8ff24131ebe7b1c6d4cfe58221c92a66db85",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 6,
+        "fn_count": 0,
+        "f1": 0.98828125,
+        "count_wape": 0.023715415019762844,
+        "confirmation_p95_us": 187637
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 6,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-tiny-roi-stride3",
+      "scope": "roi",
+      "frames": 2507,
+      "fps": 10,
+      "references": 253,
+      "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "cebd984d8f22100b06b1683a56d9b330bc4849591420ee435f30c1b16912528e",
+      "candidate_sha256": "4616fe153a11453f391e9eaefdc12a6cc42a3fd20e5c02618bcf7202b7a459fa",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 6,
+        "fn_count": 0,
+        "f1": 0.98828125,
+        "count_wape": 0.023715415019762844,
+        "confirmation_p95_us": 187637
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 6,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-tiny-full-stride1",
+      "scope": "full",
+      "frames": 7520,
+      "fps": 30,
+      "references": 253,
+      "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "827480699274e72f28708068f3b7f67258a8b4413341e4892cb462ac1a3b2654",
+      "candidate_sha256": "d46caa791385aaa7f22d8ab482af69b91fa0d94e40c8e44430c073a235551c67",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 9,
+        "fn_count": 0,
+        "f1": 0.9825242718446602,
+        "count_wape": 0.03557312252964427,
+        "confirmation_p95_us": 70796
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 9,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-tiny-roi-stride1",
+      "scope": "roi",
+      "frames": 7520,
+      "fps": 30,
+      "references": 253,
+      "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "396f5e9f16bfd8aa6b0b5f2d727f346ff74b94019171d3152aa1fee77da3c69f",
+      "supplied_sha256": "827480699274e72f28708068f3b7f67258a8b4413341e4892cb462ac1a3b2654",
+      "candidate_sha256": "3a0db0de3bff7bbf319279ea2fa25a03182344c6fbc6ba009e6b4f3b12d74a26",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 9,
+        "fn_count": 0,
+        "f1": 0.9825242718446602,
+        "count_wape": 0.03557312252964427,
+        "confirmation_p95_us": 70796
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 9,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-full-stride6",
+      "scope": "full",
+      "frames": 1254,
+      "fps": 5,
+      "references": 253,
+      "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "beb9ad8078b098b6e8bd0243499e170f3b1673539d1eae5162fa9e8d60983c35",
+      "candidate_sha256": "d8567740047bcc605a62c77b51cf1692882e9fd5a41e11316ba11ce8934de040",
+      "supplied": {
+        "tp": 211,
+        "fp": 0,
+        "fn_count": 42,
+        "f1": 0.9094827586206896,
+        "count_wape": 0.16600790513833993,
+        "confirmation_p95_us": 328728
+      },
+      "candidate": {
+        "tp": 249,
+        "fp": 1,
+        "fn_count": 4,
+        "f1": 0.9900596421471173,
+        "count_wape": 0.011857707509881422,
+        "confirmation_p95_us": 221297
+      },
+      "recovered": 41,
+      "lost": 3,
+      "matched_by_both": 208,
+      "missed_by_both": 1,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 1,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-roi-stride6",
+      "scope": "roi",
+      "frames": 1254,
+      "fps": 5,
+      "references": 253,
+      "timeline_sha256": "4819a0ab65fac69c944cb4b541e4d412a92c2e951b88f4a28261f9bb4ddae2dd",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "beb9ad8078b098b6e8bd0243499e170f3b1673539d1eae5162fa9e8d60983c35",
+      "candidate_sha256": "c0e14f57d5676e5dac4c17062656720d5ed7be394be19aa3f5bb19eda2c4ceaa",
+      "supplied": {
+        "tp": 211,
+        "fp": 0,
+        "fn_count": 42,
+        "f1": 0.9094827586206896,
+        "count_wape": 0.16600790513833993,
+        "confirmation_p95_us": 328728
+      },
+      "candidate": {
+        "tp": 249,
+        "fp": 1,
+        "fn_count": 4,
+        "f1": 0.9900596421471173,
+        "count_wape": 0.011857707509881422,
+        "confirmation_p95_us": 221297
+      },
+      "recovered": 41,
+      "lost": 3,
+      "matched_by_both": 208,
+      "missed_by_both": 1,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 1,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-full-stride3",
+      "scope": "full",
+      "frames": 2507,
+      "fps": 10,
+      "references": 253,
+      "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "cebd984d8f22100b06b1683a56d9b330bc4849591420ee435f30c1b16912528e",
+      "candidate_sha256": "ccb508b02ef8027c7c2d595afdc533aede9fd3c18d3b4ec36feb6cff3d4dae2c",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 4,
+        "fn_count": 0,
+        "f1": 0.9921568627450981,
+        "count_wape": 0.015810276679841896,
+        "confirmation_p95_us": 190449
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 1,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-roi-stride3",
+      "scope": "roi",
+      "frames": 2507,
+      "fps": 10,
+      "references": 253,
+      "timeline_sha256": "bbfd48719051e905e94494412294756f6d49d9ab9d4acedd123db07aa2e451f2",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "cebd984d8f22100b06b1683a56d9b330bc4849591420ee435f30c1b16912528e",
+      "candidate_sha256": "32ff601b3aaf9f13d608b17335d4d03288d980a8b0b20634e0f6373df58fc809",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 194667
+      },
+      "candidate": {
+        "tp": 253,
+        "fp": 4,
+        "fn_count": 0,
+        "f1": 0.9921568627450981,
+        "count_wape": 0.015810276679841896,
+        "confirmation_p95_us": 190449
+      },
+      "recovered": 45,
+      "lost": 0,
+      "matched_by_both": 208,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 1,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-full-stride1",
+      "scope": "full",
+      "frames": 7520,
+      "fps": 30,
+      "references": 253,
+      "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "827480699274e72f28708068f3b7f67258a8b4413341e4892cb462ac1a3b2654",
+      "candidate_sha256": "e65a035962ff806599c54e99824da8df90a7ddf31d8759403cadea986455979d",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "candidate": {
+        "tp": 252,
+        "fp": 3,
+        "fn_count": 1,
+        "f1": 0.9921259842519685,
+        "count_wape": 0.007905138339920948,
+        "confirmation_p95_us": 66427
+      },
+      "recovered": 45,
+      "lost": 1,
+      "matched_by_both": 207,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-yolox-s-roi-stride1",
+      "scope": "roi",
+      "frames": 7520,
+      "fps": 30,
+      "references": 253,
+      "timeline_sha256": "3a318c516cd7a25812705c939678e403a8f92ba26cb4a349a858809ddb3c2ca3",
+      "baseline_bundle_id": "9757e4262279977e81f7416fe06d46b748795b64353e605ec6408c56b9ff1cd1",
+      "candidate_bundle_id": "1a35ba35f6f59792ea937d9c9c0061543302012d12c993f29bf8732eaaa1365c",
+      "supplied_sha256": "827480699274e72f28708068f3b7f67258a8b4413341e4892cb462ac1a3b2654",
+      "candidate_sha256": "6e115dd5ff8c91af601ab11748043794f749359f20658e005b15eb878455a264",
+      "supplied": {
+        "tp": 208,
+        "fp": 0,
+        "fn_count": 45,
+        "f1": 0.9023861171366594,
+        "count_wape": 0.17786561264822134,
+        "confirmation_p95_us": 75833
+      },
+      "candidate": {
+        "tp": 252,
+        "fp": 3,
+        "fn_count": 1,
+        "f1": 0.9921259842519685,
+        "count_wape": 0.007905138339920948,
+        "confirmation_p95_us": 66427
+      },
+      "recovered": 45,
+      "lost": 1,
+      "matched_by_both": 207,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-full-stride6",
+      "scope": "full",
+      "frames": 1565,
+      "fps": 5,
+      "references": 233,
+      "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "98c48b448687aea0c5e965c4ac096035a10e8932a739eb5293364c02ebd4dd4b",
+      "candidate_sha256": "27bf5d3efd2701642d5386e54df649b5b49c3f12996b59b9aefac4964d6ebb93",
+      "supplied": {
+        "tp": 216,
+        "fp": 0,
+        "fn_count": 17,
+        "f1": 0.9621380846325167,
+        "count_wape": 0.07296137339055794,
+        "confirmation_p95_us": 283158
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 71,
+        "fn_count": 0,
+        "f1": 0.8677839851024208,
+        "count_wape": 0.30472103004291845,
+        "confirmation_p95_us": 312730
+      },
+      "recovered": 17,
+      "lost": 0,
+      "matched_by_both": 216,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 69,
+        "ambiguous": 0,
+        "outside_roi": 66
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-roi-stride6",
+      "scope": "roi",
+      "frames": 1565,
+      "fps": 5,
+      "references": 233,
+      "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "98c48b448687aea0c5e965c4ac096035a10e8932a739eb5293364c02ebd4dd4b",
+      "candidate_sha256": "013002f55082081312c177316605e7bc52a0100f155f5a9e439c8cdb1312d043",
+      "supplied": {
+        "tp": 216,
+        "fp": 0,
+        "fn_count": 17,
+        "f1": 0.9621380846325167,
+        "count_wape": 0.07296137339055794,
+        "confirmation_p95_us": 283158
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 3,
+        "fn_count": 0,
+        "f1": 0.9936034115138592,
+        "count_wape": 0.012875536480686695,
+        "confirmation_p95_us": 228933
+      },
+      "recovered": 17,
+      "lost": 0,
+      "matched_by_both": 216,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-full-stride3",
+      "scope": "full",
+      "frames": 3130,
+      "fps": 10,
+      "references": 233,
+      "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "37db256921be4d0f999b0a6aaf277e246583c7161b21faeff4a1e586eabd0a1e",
+      "candidate_sha256": "da6e72e342a4e3c32752fab238b559749b94198e3ca1aefd700de4f16e51f4f0",
+      "supplied": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "candidate": {
+        "tp": 232,
+        "fp": 86,
+        "fn_count": 1,
+        "f1": 0.8421052631578947,
+        "count_wape": 0.3648068669527897,
+        "confirmation_p95_us": 192297
+      },
+      "recovered": 20,
+      "lost": 1,
+      "matched_by_both": 212,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 84,
+        "ambiguous": 0,
+        "outside_roi": 81
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-roi-stride3",
+      "scope": "roi",
+      "frames": 3130,
+      "fps": 10,
+      "references": 233,
+      "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "37db256921be4d0f999b0a6aaf277e246583c7161b21faeff4a1e586eabd0a1e",
+      "candidate_sha256": "60c25a10c6220fe637a33ebca24d204857de61dbb2fee6b7c5fd85e8c8dd380a",
+      "supplied": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "candidate": {
+        "tp": 232,
+        "fp": 3,
+        "fn_count": 1,
+        "f1": 0.9914529914529915,
+        "count_wape": 0.008583690987124463,
+        "confirmation_p95_us": 192362
+      },
+      "recovered": 20,
+      "lost": 1,
+      "matched_by_both": 212,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 3,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-full-stride1",
+      "scope": "full",
+      "frames": 9390,
+      "fps": 30,
+      "references": 233,
+      "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "48033bcfdcb13489fda5e7a607f4f6a1af62cdc2a5dd7d316a7f2caee3a901c4",
+      "candidate_sha256": "1e1f2fc4ffc7697201c0f360710848549cd80f7326670d68688c4a2e17e7597c",
+      "supplied": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 87,
+        "fn_count": 0,
+        "f1": 0.8426763110307414,
+        "count_wape": 0.37339055793991416,
+        "confirmation_p95_us": 79053
+      },
+      "recovered": 18,
+      "lost": 0,
+      "matched_by_both": 215,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 85,
+        "ambiguous": 0,
+        "outside_roi": 81
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-tiny-roi-stride1",
+      "scope": "roi",
+      "frames": 9390,
+      "fps": 30,
+      "references": 233,
+      "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "b3dd529b8f96dc2298b0f1e208d74d1893c1ae69f34001a3ed72217a81514539",
+      "supplied_sha256": "48033bcfdcb13489fda5e7a607f4f6a1af62cdc2a5dd7d316a7f2caee3a901c4",
+      "candidate_sha256": "dc04577242a2d450ca57a5bb08be4ec35e055bd7efa186a3a734e7d9fcaac1e2",
+      "supplied": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 4,
+        "fn_count": 0,
+        "f1": 0.9914893617021276,
+        "count_wape": 0.017167381974248927,
+        "confirmation_p95_us": 76729
+      },
+      "recovered": 18,
+      "lost": 0,
+      "matched_by_both": 215,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 4,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-s-full-stride6",
+      "scope": "full",
+      "frames": 1565,
+      "fps": 5,
+      "references": 233,
+      "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "98c48b448687aea0c5e965c4ac096035a10e8932a739eb5293364c02ebd4dd4b",
+      "candidate_sha256": "22ed006cbd42dfca73580ffffd2d30497bf317917faca12ccf7bcc6c925606f3",
+      "supplied": {
+        "tp": 216,
+        "fp": 0,
+        "fn_count": 17,
+        "f1": 0.9621380846325167,
+        "count_wape": 0.07296137339055794,
+        "confirmation_p95_us": 283158
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 67,
+        "fn_count": 0,
+        "f1": 0.874296435272045,
+        "count_wape": 0.2875536480686695,
+        "confirmation_p95_us": 307099
+      },
+      "recovered": 17,
+      "lost": 0,
+      "matched_by_both": 216,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 65,
+        "ambiguous": 0,
+        "outside_roi": 64
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-s-roi-stride6",
+      "scope": "roi",
+      "frames": 1565,
+      "fps": 5,
+      "references": 233,
+      "timeline_sha256": "6828ca5aea03cc32686f8409a01ee5d4a520f84886429a110d6a3dddab485ed3",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "98c48b448687aea0c5e965c4ac096035a10e8932a739eb5293364c02ebd4dd4b",
+      "candidate_sha256": "e583011e07071756c5131133fd3f07bef7919a40d133ef47feeb92e0316e194c",
+      "supplied": {
+        "tp": 216,
+        "fp": 0,
+        "fn_count": 17,
+        "f1": 0.9621380846325167,
+        "count_wape": 0.07296137339055794,
+        "confirmation_p95_us": 283158
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.9978586723768736,
+        "count_wape": 0.004291845493562232,
+        "confirmation_p95_us": 226445
+      },
+      "recovered": 17,
+      "lost": 0,
+      "matched_by_both": 216,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 1,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-s-full-stride3",
+      "scope": "full",
+      "frames": 3130,
+      "fps": 10,
+      "references": 233,
+      "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "37db256921be4d0f999b0a6aaf277e246583c7161b21faeff4a1e586eabd0a1e",
+      "candidate_sha256": "172f4dfa731a2d0cebb454bd792ffe83bab18b5bb3ea800fd7beec3cda99c999",
+      "supplied": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 84,
+        "fn_count": 0,
+        "f1": 0.8472727272727273,
+        "count_wape": 0.3605150214592275,
+        "confirmation_p95_us": 192835
+      },
+      "recovered": 20,
+      "lost": 0,
+      "matched_by_both": 213,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 82,
+        "ambiguous": 0,
+        "outside_roi": 81
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-s-roi-stride3",
+      "scope": "roi",
+      "frames": 3130,
+      "fps": 10,
+      "references": 233,
+      "timeline_sha256": "c7469e4dca01a484d4c8b892685af885d98f1af75444f0504f34a10fbd6a0a2d",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "37db256921be4d0f999b0a6aaf277e246583c7161b21faeff4a1e586eabd0a1e",
+      "candidate_sha256": "485dd8aabc6d330f8c1d2929edff08f774a467b2098679d2162f7b5109aacc19",
+      "supplied": {
+        "tp": 213,
+        "fp": 0,
+        "fn_count": 20,
+        "f1": 0.9551569506726457,
+        "count_wape": 0.08583690987124463,
+        "confirmation_p95_us": 195758
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.9978586723768736,
+        "count_wape": 0.004291845493562232,
+        "confirmation_p95_us": 193090
+      },
+      "recovered": 20,
+      "lost": 0,
+      "matched_by_both": 213,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 1,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    },
+    {
+      "case": "m-30-hd-yolox-s-full-stride1",
+      "scope": "full",
+      "frames": 9390,
+      "fps": 30,
+      "references": 233,
+      "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "48033bcfdcb13489fda5e7a607f4f6a1af62cdc2a5dd7d316a7f2caee3a901c4",
+      "candidate_sha256": "4820ebef977cef1b53e040d6745be204e69e20f1b13ba4f6430383f6b0d1024e",
+      "supplied": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 85,
+        "fn_count": 0,
+        "f1": 0.8457350272232305,
+        "count_wape": 0.3648068669527897,
+        "confirmation_p95_us": 78674
+      },
+      "recovered": 18,
+      "lost": 0,
+      "matched_by_both": 215,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 2,
+        "iou_below_half": 83,
+        "ambiguous": 0,
+        "outside_roi": 81
+      },
+      "absolute_limits_met": false,
+      "regression": true,
+      "passed": false
+    },
+    {
+      "case": "m-30-hd-yolox-s-roi-stride1",
+      "scope": "roi",
+      "frames": 9390,
+      "fps": 30,
+      "references": 233,
+      "timeline_sha256": "d307a0c5b4c2a6d69b9a9adf381f8f61b92e37349cf782b37437310bee178783",
+      "baseline_bundle_id": "37ae4b7096e65e5eb19b009a4423ef97e75cecada4c7392428ad410dabac2619",
+      "candidate_bundle_id": "95b9cbc7abadd5286c987118b4ce86671d1ea1ce38b78fc50909376a9eee2eea",
+      "supplied_sha256": "48033bcfdcb13489fda5e7a607f4f6a1af62cdc2a5dd7d316a7f2caee3a901c4",
+      "candidate_sha256": "8a71acc361ac1a7a5f044c4c5f65ccedda888e28a6fead29a8e1414f192e957f",
+      "supplied": {
+        "tp": 215,
+        "fp": 0,
+        "fn_count": 18,
+        "f1": 0.9598214285714286,
+        "count_wape": 0.07725321888412018,
+        "confirmation_p95_us": 100953
+      },
+      "candidate": {
+        "tp": 233,
+        "fp": 2,
+        "fn_count": 0,
+        "f1": 0.9957264957264957,
+        "count_wape": 0.008583690987124463,
+        "confirmation_p95_us": 79050
+      },
+      "recovered": 18,
+      "lost": 0,
+      "matched_by_both": 215,
+      "missed_by_both": 0,
+      "unmatched_confirmation_boxes": {
+        "iou_at_least_half": 0,
+        "iou_below_half": 2,
+        "ambiguous": 0,
+        "outside_roi": 0
+      },
+      "absolute_limits_met": true,
+      "regression": false,
+      "passed": true
+    }
+  ]
+}
