@@ -1,0 +1,1188 @@
+{
+  "dataset": "UA-DETRAC test",
+  "source": "https://www.kaggle.com/datasets/bratjay/ua-detrac-orig",
+  "selection": "The sole sunny and shortest cloudy stable test sequences with consecutive labels.",
+  "protocol_sha256": "659ad8d8ae81baf69f1532c4825c05956c05a092e2143087a9580998083ac98b",
+  "source_fps": 25,
+  "stride": 2,
+  "sampled_fps": 12.5,
+  "width": 960,
+  "height": 540,
+  "workers": 8,
+  "threads_per_inference": 1,
+  "detector": "yolox-tiny",
+  "input_width": 416,
+  "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+  "line": [
+    0.03,
+    0.63,
+    0.8
+  ],
+  "region": [
+    0.03,
+    0.63,
+    0.76,
+    0.9
+  ],
+  "motion": {
+    "min_displacement": 0.03,
+    "hold_ms": 2000,
+    "zones_xyxy": [
+      [
+        0.03,
+        0.63,
+        0.17,
+        0.7
+      ],
+      [
+        0.58,
+        0.63,
+        0.76,
+        0.9
+      ]
+    ]
+  },
+  "minimum_score": 0.1,
+  "stable_frames": 2,
+  "max_gap_us": 800000,
+  "window_us": 10000000,
+  "crossing_limits": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1,
+    "event_tolerance_us": 500000
+  },
+  "occupancy_limits": {
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1
+  },
+  "gate": "Both full-frame v8 runs must pass crossing and occupancy limits.",
+  "controls": "Remove detections centered in XML ignore rectangles, or use manual boxes without track IDs.",
+  "passed": false,
+  "scenes": {
+    "MVI_39371": {
+      "weather": "sunny",
+      "frames": 1390,
+      "crossings": 27,
+      "xml_sha256": "bd435287f69bb1eca0b9365df088122c41e1bcdb9add7099a667fc227417f49e",
+      "images_sha256": "2dea797c55ead1680b648df6e18bba38868022f61c25a282960d6243200871b2",
+      "sampled_frames": 695,
+      "labelled_intervals": 1389,
+      "occupied_intervals": 1127,
+      "ignored_rectangles": 2,
+      "removed_detections": 1678,
+      "passed": false,
+      "full_frame": {
+        "recording_sha256": "95263291bc11bae75b05d36340a8a1cd38b1e769b88c2c44c6763e8a45d2fa45",
+        "v7": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 20,
+            "fp": 2,
+            "fn_count": 7,
+            "precision": 0.9090909090909091,
+            "recall": 0.7407407407407407,
+            "f1": 0.8163265306122449,
+            "count_wape": 0.18518518518518517
+          },
+          "confirmation_delay_us": {
+            "samples": 22,
+            "p50": "220961",
+            "p95": "445531",
+            "max": "461983"
+          },
+          "crossing_limits_met": false,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "10360000",
+            "false_negative_us": "0",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.18659942363112392,
+            "observed_windows": 6,
+            "window_mae": 0.19647342995169081,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "2880000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "2440000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "1760000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "50000000",
+                "window_us": "10000000",
+                "observed_us": "5520000",
+                "false_positive_us": "1760000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "920000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": []
+          },
+          "bundle_id": "0597b46c2c4c0b6f765904ac37dba6d0173295083209a29a6f7cd5f4d8022748",
+          "occupancy_limits_met": false,
+          "failed_occupancy_metrics": [
+            "error_fraction",
+            "window_mae"
+          ]
+        },
+        "v8": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 20,
+            "fp": 2,
+            "fn_count": 7,
+            "precision": 0.9090909090909091,
+            "recall": 0.7407407407407407,
+            "f1": 0.8163265306122449,
+            "count_wape": 0.18518518518518517
+          },
+          "confirmation_delay_us": {
+            "samples": 22,
+            "p50": "220961",
+            "p95": "445531",
+            "max": "461983"
+          },
+          "crossing_limits_met": false,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "10360000",
+            "false_negative_us": "0",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.18659942363112392,
+            "observed_windows": 6,
+            "window_mae": 0.19647342995169081,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "2880000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "2440000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "1760000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "50000000",
+                "window_us": "10000000",
+                "observed_us": "5520000",
+                "false_positive_us": "1760000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "920000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": []
+          },
+          "bundle_id": "544ca41fb16c75542e4f98c6db5572d7004a6adcf7ba52b19a4b34e11fc8eff6",
+          "occupancy_limits_met": false,
+          "failed_occupancy_metrics": [
+            "error_fraction",
+            "window_mae"
+          ]
+        }
+      },
+      "without_ignored_centers": {
+        "recording_sha256": "b15fde3c776c0ad5e586febff7604e7ad1ebdf822db223c4cb81489ae8cf8811",
+        "v7": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 20,
+            "fp": 2,
+            "fn_count": 7,
+            "precision": 0.9090909090909091,
+            "recall": 0.7407407407407407,
+            "f1": 0.8163265306122449,
+            "count_wape": 0.18518518518518517
+          },
+          "confirmation_delay_us": {
+            "samples": 22,
+            "p50": "220961",
+            "p95": "445531",
+            "max": "461983"
+          },
+          "crossing_limits_met": false,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "1280000",
+            "false_negative_us": "920000",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.03962536023054755,
+            "observed_windows": 6,
+            "window_mae": 0.029748792270531402,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "600000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "400000",
+                "false_negative_us": "40000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "400000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "50000000",
+                "window_us": "10000000",
+                "observed_us": "5520000",
+                "false_positive_us": "80000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "360000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "400000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "360000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "400000",
+                "false_negative_us": "40000"
+              }
+            ]
+          },
+          "bundle_id": "0597b46c2c4c0b6f765904ac37dba6d0173295083209a29a6f7cd5f4d8022748",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        },
+        "v8": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 20,
+            "fp": 2,
+            "fn_count": 7,
+            "precision": 0.9090909090909091,
+            "recall": 0.7407407407407407,
+            "f1": 0.8163265306122449,
+            "count_wape": 0.18518518518518517
+          },
+          "confirmation_delay_us": {
+            "samples": 22,
+            "p50": "220961",
+            "p95": "445531",
+            "max": "461983"
+          },
+          "crossing_limits_met": false,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "1200000",
+            "false_negative_us": "1800000",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.05403458213256484,
+            "observed_windows": 6,
+            "window_mae": 0.045748792270531406,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "600000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "400000",
+                "false_negative_us": "40000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "50000000",
+                "window_us": "10000000",
+                "observed_us": "5520000",
+                "false_positive_us": "80000",
+                "false_negative_us": "0"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "600000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "1040000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "1040000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "600000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "40000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "400000",
+                "false_negative_us": "40000"
+              }
+            ]
+          },
+          "bundle_id": "544ca41fb16c75542e4f98c6db5572d7004a6adcf7ba52b19a4b34e11fc8eff6",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        }
+      },
+      "manual_boxes": {
+        "recording_sha256": "9666d071b90d54311a42ca8722760534bfa696c83e99436f686adb172165a319",
+        "v7": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 27,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 27,
+            "p50": "213334",
+            "p95": "440000",
+            "max": "440000"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "720000",
+            "false_negative_us": "680000",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.02521613832853026,
+            "observed_windows": 6,
+            "window_mae": 0.005748792270531401,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "160000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "160000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "a101204afd2705fa8203da8f2127c66925fd053126f1cb34159a3b4028dfd286",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        },
+        "v8": {
+          "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+          "frames": 695,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 27,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 27,
+            "p50": "213334",
+            "p95": "440000",
+            "max": "440000"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "55560000",
+            "observed_us": "55520000",
+            "false_positive_us": "720000",
+            "false_negative_us": "680000",
+            "coverage_fraction": 0.9992800575953924,
+            "error_fraction": 0.02521613832853026,
+            "observed_windows": 6,
+            "window_mae": 0.005748792270531401,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "160000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "20000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "160000",
+                "false_negative_us": "200000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "30000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "120000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39371",
+                "session_id": "mvi_39371",
+                "region_id": 1,
+                "window_start_us": "40000000",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "c186c2af8b222db1cff58bbaeda344211c014ecc4fb89c3f5f6a41899e5a73ec",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        }
+      }
+    },
+    "MVI_39511": {
+      "weather": "cloudy",
+      "frames": 380,
+      "crossings": 10,
+      "xml_sha256": "e82b1e8d02b1aa12a5fcf2937c68506d3148987200a6e2238baa3a71ebe40dd0",
+      "images_sha256": "011246b17b5f193362558d41cf991b57cc9054b45165b98a9554466d4d1e3eab",
+      "sampled_frames": 190,
+      "labelled_intervals": 379,
+      "occupied_intervals": 359,
+      "ignored_rectangles": 8,
+      "removed_detections": 1444,
+      "passed": true,
+      "full_frame": {
+        "recording_sha256": "39bb169632a87b9a883c602a2acf847ee5daee3825d60478b8908edf917473aa",
+        "v7": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.9090909090909091,
+            "recall": 1,
+            "f1": 0.9523809523809523,
+            "count_wape": 0.1
+          },
+          "confirmation_delay_us": {
+            "samples": 11,
+            "p50": "194308",
+            "p95": "630879",
+            "max": "630879"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "80000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.013227513227513227,
+            "observed_windows": 2,
+            "window_mae": 0.01571875,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "b4c7a72d48091c74cbaa09eb0477da291af181ad5fb4e4c78c2da6eb2b7395a5",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        },
+        "v8": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 1,
+            "fn_count": 0,
+            "precision": 0.9090909090909091,
+            "recall": 1,
+            "f1": 0.9523809523809523,
+            "count_wape": 0.1
+          },
+          "confirmation_delay_us": {
+            "samples": 11,
+            "p50": "194308",
+            "p95": "630879",
+            "max": "630879"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "80000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.013227513227513227,
+            "observed_windows": 2,
+            "window_mae": 0.01571875,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "b59fe2b1cde1038a8e5a266a976c042a09a3b3a023936fed0a61ad4ff2b13c18",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        }
+      },
+      "without_ignored_centers": {
+        "recording_sha256": "07de18e809553b98e1287baff1bccbfe80d8f0d92b8ef35f39da1d2929236d7e",
+        "v7": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 10,
+            "p50": "209945",
+            "p95": "630879",
+            "max": "630879"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "80000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.013227513227513227,
+            "observed_windows": 2,
+            "window_mae": 0.01571875,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "b4c7a72d48091c74cbaa09eb0477da291af181ad5fb4e4c78c2da6eb2b7395a5",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        },
+        "v8": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 10,
+            "p50": "209945",
+            "p95": "630879",
+            "max": "630879"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "80000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.013227513227513227,
+            "observed_windows": 2,
+            "window_mae": 0.01571875,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "0"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "b59fe2b1cde1038a8e5a266a976c042a09a3b3a023936fed0a61ad4ff2b13c18",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        }
+      },
+      "manual_boxes": {
+        "recording_sha256": "8cb4ecca8caee2d8cffeb8ac87bba788af25cc41cbbfc24b69af88b0df9ac593",
+        "v7": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 10,
+            "p50": "186608",
+            "p95": "1195074",
+            "max": "1195074"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "160000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.018518518518518517,
+            "observed_windows": 2,
+            "window_mae": 0.00790625,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "25488a282c762cab89c5f6ec3e114157bff57425f79089db241e76129d0c3bd1",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        },
+        "v8": {
+          "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+          "frames": 190,
+          "gap_count": 0,
+          "crossings": {
+            "tp": 10,
+            "fp": 0,
+            "fn_count": 0,
+            "precision": 1,
+            "recall": 1,
+            "f1": 1,
+            "count_wape": 0
+          },
+          "confirmation_delay_us": {
+            "samples": 10,
+            "p50": "186608",
+            "p95": "1195074",
+            "max": "1195074"
+          },
+          "crossing_limits_met": true,
+          "occupancy": {
+            "labelled_us": "15160000",
+            "observed_us": "15120000",
+            "false_positive_us": "120000",
+            "false_negative_us": "160000",
+            "coverage_fraction": 0.9973614775725593,
+            "error_fraction": 0.018518518518518517,
+            "observed_windows": 2,
+            "window_mae": 0.00790625,
+            "worst_false_positive_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ],
+            "worst_false_negative_windows": [
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "0",
+                "window_us": "10000000",
+                "observed_us": "10000000",
+                "false_positive_us": "0",
+                "false_negative_us": "80000"
+              },
+              {
+                "camera_id": "mvi_39511",
+                "session_id": "mvi_39511",
+                "region_id": 1,
+                "window_start_us": "10000000",
+                "window_us": "10000000",
+                "observed_us": "5120000",
+                "false_positive_us": "120000",
+                "false_negative_us": "80000"
+              }
+            ]
+          },
+          "bundle_id": "3603a7d456e8aa1a7ad13a1dfaef18f21e2278b16e0484b5e43322f6bd7a8db3",
+          "occupancy_limits_met": true,
+          "failed_occupancy_metrics": []
+        }
+      }
+    }
+  }
+}
