@@ -151,6 +151,12 @@ fn Store::prepare_schema(self : Store) -> Unit raise {
     "CREATE INDEX IF NOT EXISTS gaps_session_cursor ON gaps(json_extract(payload,'$.camera_id'),json_extract(payload,'$.session_id'),cursor)",
   )
   self.exec(
+    "CREATE INDEX IF NOT EXISTS events_camera_created ON events(camera,created_s)",
+  )
+  self.exec(
+    "CREATE INDEX IF NOT EXISTS gaps_camera_created ON gaps(json_extract(payload,'$.camera_id'),created_s)",
+  )
+  self.exec(
     "CREATE INDEX IF NOT EXISTS occupancy_session ON occupancy(camera,session,bundle,region,segment)",
   )
 }

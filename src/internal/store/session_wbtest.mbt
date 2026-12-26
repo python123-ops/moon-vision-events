@@ -53,6 +53,8 @@ test "reopening an existing schema adds indexes and keeps history and cursors" {
   defer (store.close() catch { _ => () })
   store.exec("DROP INDEX events_session_cursor")
   store.exec("DROP INDEX gaps_session_cursor")
+  store.exec("DROP INDEX events_camera_created")
+  store.exec("DROP INDEX gaps_camera_created")
   store.exec("DROP INDEX occupancy_session")
   store.exec(
     (
@@ -63,9 +65,9 @@ test "reopening an existing schema adds indexes and keeps history and cursors" {
   store.prepare_schema()
   assert_eq(
     store.scalar(
-      "SELECT count(*) FROM sqlite_schema WHERE type='index' AND name IN ('events_session_cursor','gaps_session_cursor','occupancy_session')",
+      "SELECT count(*) FROM sqlite_schema WHERE type='index' AND name IN ('events_session_cursor','gaps_session_cursor','events_camera_created','gaps_camera_created','occupancy_session')",
     ),
-    3L,
+    5L,
   )
   let page = store.gaps(41L, 2, camera="road", session="old")
   assert_true(

@@ -23,7 +23,10 @@ pub fn Store::session_summary(
   let active : String = stmt.column(index=2)
   let online : Int64 = stmt.column(index=3)
   let gaps : Int64 = stmt.column(index=4)
-  let (lines, total, pending) = self.session_lines(camera, session)
+  let (lines, total, pending) = self.line_counts(
+    "e.camera=? AND json_extract(e.payload,'$.session_id')=?",
+    [Text(camera), Text(session)],
+  )
   Some({
     "camera_id": camera,
     "session_id": session,
@@ -40,20 +43,20 @@ pub fn Store::session_summary(
 }
 
 ///|
-fn Store::session_lines(
+fn Store::line_counts(
   self : Store,
-  camera : String,
-  session : String,
+  predicate : String,
+  args : ArrayView[@sqlite3.Value],
 ) -> (Array[Json], Int64, Int64) raise {
   let stmt = self.statement(
     (
-      #|SELECT json_extract(e.payload,'$.bundle_id'), json_extract(e.payload,'$.rule_id'),
-      #| json_extract(e.payload,'$.direction'), count(*), count(o.event_id)
-      #|FROM events e LEFT JOIN outbox o ON o.event_id=e.id
-      #|WHERE e.camera=? AND json_extract(e.payload,'$.session_id')=?
-      #|GROUP BY 1,2,3 ORDER BY 1,2,3
+      $|SELECT json_extract(e.payload,'$.bundle_id'), json_extract(e.payload,'$.rule_id'),
+      $| json_extract(e.payload,'$.direction'), count(*), count(o.event_id)
+      $|FROM events e LEFT JOIN outbox o ON o.event_id=e.id
+      $|WHERE \{predicate}
+      $|GROUP BY 1,2,3 ORDER BY 1,2,3
     ),
-    [Text(camera), Text(session)],
+    args,
   )
   defer stmt.finalize()
   let lines : Array[Json] = []

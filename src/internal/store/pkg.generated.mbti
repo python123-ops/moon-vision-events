@@ -63,6 +63,7 @@ pub fn Store::register_bundle(Self, @engine.Bundle) -> Unit raise
 pub fn Store::retry(Self, Delivery) -> Unit raise
 pub fn Store::save_frame(Self, @engine.DetectionFrame, String, @engine.FrameResult, String?) -> Unit raise
 pub fn Store::session_summary(Self, String, String) -> @json.Json? raise
+pub fn Store::shift(Self, String, Int64, Int64, after? : Int64, until? : Int64, limit? : Int32) -> @json.Json raise
 pub fn Store::sources(Self) -> Array[@json.Json] raise
 
 // Type aliases

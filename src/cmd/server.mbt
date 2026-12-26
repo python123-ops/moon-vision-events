@@ -104,6 +104,20 @@ async fn Gateway::request(
           None => json_response(404, { "error": "unknown camera or session" })
         }
       }
+      (Get, "/v1/shift") => {
+        let filters = read_shift_query(query)
+        json_response(
+          200,
+          self.store.shift(
+            filters.camera,
+            filters.from_s,
+            filters.to_s,
+            after=filters.after,
+            until?=filters.until,
+            limit=filters.limit,
+          ),
+        )
+      }
       (Get, "/v1/events") => {
         let filters = read_query(query)
         json_response(
@@ -296,37 +310,44 @@ priv struct Query {
 }
 
 ///|
-fn read_query(raw : String, summary~ : Bool = false) -> Query raise HttpError {
-  let mut after = 0L
-  let mut camera = None
-  let mut session = None
-  let mut limit = 100
+fn query_parameters(raw : String) -> Map[String, StringView] raise HttpError {
+  let params : Map[String, StringView] = Map([])
   if raw != "" {
-    let seen : Map[String, Unit] = Map([])
     for parameter in raw.split("&") {
       guard parameter.split("=").to_array() is [name, value] else {
         raise ClientError(400, "invalid query parameter")
       }
       let name = name.to_owned()
-      guard !seen.contains(name) else {
+      guard !params.contains(name) else {
         raise ClientError(400, "duplicate query parameter")
       }
-      seen[name] = ()
-      match name {
-        "after" if !summary =>
-          after = @string.parse_int64(value) catch {
-            _ => raise ClientError(400, "invalid cursor")
-          }
-        "limit" if !summary =>
-          limit = @string.parse_int(value) catch {
-            _ => raise ClientError(400, "invalid limit")
-          }
-        "camera" if @engine.identifier(value.to_owned()) =>
-          camera = Some(value.to_owned())
-        "session" if @engine.identifier(value.to_owned()) =>
-          session = Some(value.to_owned())
-        _ => raise ClientError(400, "unknown or invalid query parameter")
-      }
+      params[name] = value
+    }
+  }
+  params
+}
+
+///|
+fn read_query(raw : String, summary~ : Bool = false) -> Query raise HttpError {
+  let mut after = 0L
+  let mut camera = None
+  let mut session = None
+  let mut limit = 100
+  for name, value in query_parameters(raw) {
+    match name {
+      "after" if !summary =>
+        after = @string.parse_int64(value) catch {
+          _ => raise ClientError(400, "invalid cursor")
+        }
+      "limit" if !summary =>
+        limit = @string.parse_int(value) catch {
+          _ => raise ClientError(400, "invalid limit")
+        }
+      "camera" if @engine.identifier(value.to_owned()) =>
+        camera = Some(value.to_owned())
+      "session" if @engine.identifier(value.to_owned()) =>
+        session = Some(value.to_owned())
+      _ => raise ClientError(400, "unknown or invalid query parameter")
     }
   }
   guard after >= 0L && limit >= 1 && limit <= 500 else {
@@ -338,4 +359,59 @@ fn read_query(raw : String, summary~ : Bool = false) -> Query raise HttpError {
     raise ClientError(400, "session filter requires camera")
   }
   { after, camera, session, limit, }
+}
+
+///|
+priv struct ShiftQuery {
+  camera : String
+  from_s : Int64
+  to_s : Int64
+  after : Int64
+  until : Int64?
+  limit : Int32
+}
+
+///|
+fn shift_integer(name : String, value : StringView) -> Int64 raise HttpError {
+  guard value.length() > 0 && value.iter().all(c => '0' <= c && c <= '9') else {
+    raise ClientError(400, "\{name} must be a nonnegative decimal integer")
+  }
+  @string.parse_int64(value, base=10) catch {
+    _ => raise ClientError(400, "\{name} exceeds the 64-bit integer range")
+  }
+}
+
+///|
+fn read_shift_query(raw : String) -> ShiftQuery raise HttpError {
+  let mut camera = None
+  let mut from_s = None
+  let mut to_s = None
+  let mut after = 0L
+  let mut until = None
+  let mut limit = 100L
+  for name, value in query_parameters(raw) {
+    match name {
+      "camera" if @engine.identifier(value.to_owned()) =>
+        camera = Some(value.to_owned())
+      "from_s" => from_s = Some(shift_integer(name, value))
+      "to_s" => to_s = Some(shift_integer(name, value))
+      "after" => after = shift_integer(name, value)
+      "until" => until = Some(shift_integer(name, value))
+      "limit" => limit = shift_integer(name, value)
+      _ => raise ClientError(400, "unknown or invalid query parameter")
+    }
+  }
+  guard camera is Some(camera) && from_s is Some(from_s) && to_s is Some(to_s) else {
+    raise ClientError(400, "camera, from_s and to_s are required")
+  }
+  guard from_s < to_s else {
+    raise ClientError(400, "from_s must be earlier than to_s")
+  }
+  guard limit >= 1L && limit <= 500L else {
+    raise ClientError(400, "limit must be between 1 and 500")
+  }
+  if until is Some(end) && after > end {
+    raise ClientError(400, "after must not exceed until")
+  }
+  { camera, from_s, to_s, after, until, limit: limit.to_int(), }
 }
