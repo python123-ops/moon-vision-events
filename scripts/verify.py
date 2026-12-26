@@ -30,6 +30,8 @@ HISTORICAL_REPLAYS = {
     4: "8b912e9c268fafdfdff650c7f3f65e657c898954b3aee1a183fdddfd52d57872",
     5: "e7b07c24cb0c5136c1f0bba18d42f2415cc3f72a6b398a9ae40d9b913dfd2e9c",
     6: "c0bc8c24e0d41032e2e15473b236ea856e84373e921101af46091b92840373e7",
+    7: "e24008e0f1206006c6d8901a591c172b18f715587b717514544b0a20ad601f55",
+    8: "e44e5a8ef515207b2e4ec74a64d89a56db023465ba3a4540635cab6076cf17f5",
 }
 
 
@@ -124,10 +126,10 @@ def spawn(stack, command, log):
     return process
 
 
-def gateway(stack, executable, workspace, out, port, destination="-"):
+def gateway(stack, executable, workspace, out, port, destination="-", *, host="127.0.0.1", page=REVIEW):
     process = spawn(stack, [
         executable, "serve", workspace / "bundle.json", workspace / "events.sqlite",
-        f"127.0.0.1:{port}", destination, REVIEW,
+        f"{host}:{port}", destination, page,
     ], out / "gateway.log")
     try:
         wait_for(lambda: get(base_url(port), "/healthz").get("status") == "ready", seconds=10)
@@ -426,9 +428,9 @@ def recovery(stack, args, workspace):
 
 
 def lateral_upgrade(base, bundle, bundle_id):
-    """Continue the same stream through the v6 to v7 switch without replaying input."""
+    """Continue one stream through successive upgrades without replaying input."""
     version = bundle["schema_version"]
-    offset = 0 if version == 6 else 5
+    offset = (version - 6) * 5
     for seq, y in enumerate([54, 62, 70, 78, 86], offset + 1):
         row = frame(bundle, "street", "lateral", seq, 15, interval=100_000)
         row["detections"][0]["xyxy"] = [0, y - 30, 30, y]
@@ -439,12 +441,14 @@ def lateral_upgrade(base, bundle, bundle_id):
     if version == 6:
         assert events == []
     else:
-        event, = events
-        assert event["bundle_id"] == bundle_id and event["segment_first_seq"] == 6
+        assert len(events) == version - 6
+        event = events[-1]
+        assert event["bundle_id"] == bundle_id and event["segment_first_seq"] == offset + 1
         assert event["direction"] == "right_to_left"
-        assert abs(int(event["pts_us"]) - 775_000) <= 1 and int(event["confirmed_pts_us"]) == 900_000
-        assert (event["evidence_from_seq"], event["evidence_to_seq"]) == (8, 10)
-    return events
+        assert abs(int(event["pts_us"]) - offset * 100_000 - 275_000) <= 1
+        assert int(event["confirmed_pts_us"]) == (offset + 4) * 100_000
+        assert (event["evidence_from_seq"], event["evidence_to_seq"]) == (offset + 3, offset + 5)
+    return events[-1:]
 
 
 def reversal_upgrade(base, bundle, bundle_id):
@@ -490,7 +494,7 @@ def bundle_switch(stack, args, workspace):
         assert events[:-1] == expected_events and len(events) == len(expected_events) + 1
         assert events[-1]["bundle_id"] == bundle_id
         expected_events = events
-        if args.bundle_schema >= 7 and schema in (6, 7):
+        if args.bundle_schema >= 7 and schema >= 6:
             expected_events.extend(lateral_upgrade(base, bundle, bundle_id))
             expected_events.extend(reversal_upgrade(base, bundle, bundle_id))
         stop(proc)
@@ -510,12 +514,21 @@ def bundle_switch(stack, args, workspace):
         for case, query, seq in (("lateral_crossing", "camera=street&session=lateral", 10),
                                  ("post_gap_reversal", "camera=external&session=turn-v7", 13)):
             summary = get(base, "/v1/session?" + query)
-            event, = session_page(base, "events", query)
-            line, = summary["lines"]
-            assert line["bundle_id"] == event["bundle_id"] == bundle_ids[6] and int(line["count"]) == 1
-            assert int(summary["last_seq"]) == seq and int(summary["retained_events"]) == 1
+            events = session_page(base, "events", query)
+            lateral = case == "lateral_crossing"
+            expected = bundle_ids[6:] if lateral else [bundle_ids[6]]
+            assert [event["bundle_id"] for event in events] == expected
+            assert sorted((line["bundle_id"], int(line["count"])) for line in summary["lines"]) == sorted(
+                (key, 1) for key in expected)
+            assert int(summary["last_seq"]) == seq + 5 * (len(expected) - 1)
+            assert int(summary["retained_events"]) == len(expected)
             report[case] = {"v6_events": 0, "v7_events": 1, "preserved_after_rollback": True,
-                            "event_id": event["event_id"]}
+                            "event_id": events[0]["event_id"]}
+            if args.bundle_schema == 8:
+                if not lateral:
+                    event, = session_page(base, "events", "camera=external&session=turn-v8")
+                    assert event["bundle_id"] == bundle_ids[7]
+                report[case].update(v8_events=1, v8_event_id=events[1]["event_id"] if lateral else event["event_id"])
     return report
 
 
@@ -754,7 +767,7 @@ def main():
     suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
               "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=(1, 2, 3, 4, 5, 6, 7), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=range(1, 9), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)

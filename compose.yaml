@@ -26,6 +26,14 @@ services:
     command: ["/state/received.sqlite", "--host", "0.0.0.0"]
     volumes: ["receiver-state:/state"]
 
+  acceptance:
+    <<: *image
+    profiles: [acceptance]
+    entrypoint: ["python", "-u", "scripts/acceptance.py", "--exe", "/usr/local/bin/moon-vision-events",
+                 "--host", "0.0.0.0", "--output", "/reports", "--clips"]
+    command: []
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8787}:8787"]
+
   demo:
     <<: *image
     profiles: [demo]

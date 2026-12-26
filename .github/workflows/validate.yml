@@ -31,11 +31,37 @@ jobs:
           python3 scripts/verify.py --bundle-schema 5 --output _build/verification/v5
           python3 scripts/verify.py --bundle-schema 6 --output _build/verification/v6
           python3 scripts/verify.py --bundle-schema 7 --output _build/verification/v7
+          python3 scripts/verify.py --bundle-schema 8 --output _build/verification/v8
+          python3 scripts/acceptance.py --check --output _build/verification/demo
+          cmp _build/verification/demo/acceptance.json verification/acceptance-v7.json
           python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
           python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
           python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
+          python3 scripts/verify.py --suite bundle-switch --bundle-schema 8 --output _build/verification/bundle-switch-v8
+          python3 scripts/verify.py --suite recovery --bundle-schema 8 --output _build/verification/recovery-v8
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: integration
           path: _build/verification
+
+  workbench:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the isolated Compose demo
+        run: |
+          docker compose config --quiet
+          docker compose run --build --rm acceptance --check
+      - name: Check browser playback, reconciliation, exports and comparisons
+        run: |
+          python3 -m pip install playwright==1.66.1
+          docker compose run -d --rm --service-ports --name vision-demo acceptance
+          trap 'docker logs vision-demo && docker stop vision-demo' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/healthz
+          for _ in $(seq 1 20); do
+            if docker logs vision-demo | grep -q 'synthetic gate demo'; then break; fi
+            sleep 1
+          done
+          python3 scripts/verify_workbench.py

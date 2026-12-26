@@ -1,0 +1,96 @@
+"""Exercise the acceptance demo in a local browser. Requires Playwright and Chrome."""
+
+import argparse
+import csv
+import io
+import json
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+
+def check(page, args):
+    errors = []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.set_default_timeout(10_000)
+    page.goto(args.url)
+    page.wait_for_selector("#shift-events tr button")
+    assert page.locator("#total").text_content() == "3"
+    assert page.locator("#sessions").text_content() == "3"
+    assert page.locator("#lines tr").count() == 2
+
+    def capture(name):
+        if args.output:
+            page.screenshot(path=args.output / f"{name}.png", animations="disabled")
+
+    capture("shift")
+    for kind in ["json", "csv"]:
+        with page.expect_download() as download:
+            page.click(f"#{kind}")
+        content = download.value.path().read_text(encoding="utf-8-sig")
+        if kind == "json":
+            report = json.loads(content)
+            assert len(report["events"]) == int(report["retained_events"]) == 3
+            ids = [item["event"]["event_id"] for item in report["events"]]
+        else:
+            rows = list(csv.reader(io.StringIO(content)))
+            assert len(rows) == 4 and all(key in row for key, row in zip(ids, rows[1:], strict=True))
+    page.locator("#shift-events button").first.click()
+    page.click("#demo-video")
+    page.wait_for_function("""() => {
+        const video = document.querySelector('#video');
+        return video.readyState >= 2 && !video.seeking && Math.abs(video.currentTime - 0.4) < 0.01;
+    }""")
+    assert page.locator("#overlay").is_visible()
+    capture("review")
+    page.click("#close")
+    page.locator("#shift-events button").last.click()
+    assert page.locator("#detach").is_disabled()
+    page.click("#review-session")
+    page.wait_for_selector("#session-regions tr")
+    assert page.locator("#session-regions tr").count() == 2
+    assert page.locator("#coverage-session").input_value() == "resume"
+    assert page.locator("#gaps tr").count() >= 1
+    capture("coverage")
+    page.click("button[aria-controls=live]")
+    page.wait_for_selector("#events tr")
+    assert page.locator("#events tr").count() == 3
+    capture("events")
+    page.click("button[aria-controls=compare]")
+    page.click("#example")
+    page.wait_for_selector("#scores tr")
+    assert page.locator("#scenes tr").count() == 3
+    capture("compare")
+    page.set_input_files("#comparison", {"name": "broken.json", "mimeType": "application/json", "buffer": b"{}"})
+    page.wait_for_selector("#compare-notice:not(:empty)")
+    assert not page.locator("#report").is_visible()
+    page.set_viewport_size({"width": 390, "height": 844})
+    for view in ("shift", "live", "coverage", "compare"):
+        page.click(f"button[aria-controls={view}]")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
+        if view == "shift":
+            capture("mobile")
+    assert not errors, errors
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--url", default="http://127.0.0.1:8787/")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--browser", default="chrome", choices=["chrome", "msedge"])
+    args = parser.parse_args()
+    if not __debug__:
+        parser.error("verification requires Python assertions")
+    if args.output:
+        args.output.mkdir(exist_ok=True, parents=True)
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(channel=args.browser)
+        try:
+            check(browser.new_page(viewport={"width": 1440, "height": 900}), args)
+        finally:
+            browser.close()
+    print("Workbench checks passed")
+
+
+if __name__ == "__main__":
+    main()

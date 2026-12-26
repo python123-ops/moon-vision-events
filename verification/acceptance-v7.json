@@ -1,0 +1,35 @@
+{
+  "fixture": "synthetic-gate-v1",
+  "bundle_schema": 7,
+  "bundle_id": "87b289f93f6026083ec7f6a476a8feda89623571a8f86b340e6504180a9fd81e",
+  "frames": 24,
+  "sessions": 3,
+  "regions": 2,
+  "duplicate_ignored": true,
+  "directions": {
+    "left_to_right": 2,
+    "right_to_left": 1
+  },
+  "unique_receipts": 3,
+  "outbox_pending": 0,
+  "missing_frame_after_seq": 3,
+  "false_crossings_across_gap": 0,
+  "v6": {
+    "tp": 2,
+    "fp": 0,
+    "fn_count": 1,
+    "precision": 1,
+    "recall": 0.6666666666666666,
+    "f1": 0.8,
+    "count_wape": 0.3333333333333333
+  },
+  "v7": {
+    "tp": 3,
+    "fp": 0,
+    "fn_count": 0,
+    "precision": 1,
+    "recall": 1,
+    "f1": 1,
+    "count_wape": 0
+  }
+}
