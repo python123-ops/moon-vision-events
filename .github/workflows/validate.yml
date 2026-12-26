@@ -59,9 +59,11 @@ jobs:
           python3 -m pip install playwright==1.66.1
           docker compose run -d --rm --service-ports --name vision-demo acceptance
           trap 'docker logs vision-demo && docker stop vision-demo' EXIT
-          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:8787/healthz
-          for _ in $(seq 1 20); do
+          # Docker can accept connections before the gateway or its seeded records are ready.
+          for _ in $(seq 1 30); do
             if docker logs vision-demo | grep -q 'synthetic gate demo'; then break; fi
             sleep 1
           done
+          docker logs vision-demo | grep -q 'synthetic gate demo'
+          curl -fsS --retry 5 --retry-delay 1 --retry-all-errors http://127.0.0.1:8787/healthz
           python3 scripts/verify_workbench.py
