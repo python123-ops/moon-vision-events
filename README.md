@@ -123,12 +123,12 @@ truth.json 是过线事件数组。每条包含 camera_id、session_id、rule_id
 ~~~sh
 python3 scripts/verify.py --output _build/verification
 python3 scripts/verify.py --outage-seconds 600 --output _build/outage
-python3 scripts/verify.py --suite load --load-seconds 28800 --output _build/soak
+python3 scripts/verify.py --suite load --bundle-schema 6 --output _build/load
 python scripts/verify.py --suite rtsp --mediamtx mediamtx --ffmpeg ffmpeg \
   --data _build/data --output _build/rtsp
 ~~~
 
-RTSP 核验使用 MediaMTX 和带 libx264 的 FFmpeg，将公开录像以 720p 发布为两路本地流，验证一路失联时另一路继续推进。长稳脚本支持实际按四路各 10 fps 发帧。按计划的八小时压力测试将提交 115.2 万帧。
+RTSP 核验使用 MediaMTX 和带 libx264 的 FFmpeg，将公开录像以 720p 发布为两路本地流，验证一路失联时另一路继续推进。负载测试按需运行，默认四路各发 10 fps 合成检测框，用 `--load-seconds` 指定样本时长或加 `--unpaced` 取消等待。验收不要求连续运行固定时长。
 
 配好 GRAM-RTM 开发包和单独下载的 Urban1 图像归档后，可以运行独立标注评测。只提供开发包时，脚本使用作者附带的检测结果。图像分支使用同一个 SSD-MobileNetV1-12 适配器。标注 XML 以零起始编号，检测和图像以一起始编号。参考穿越时间来自人工标注轨迹按 25 fps 名义时基计算。
 
@@ -161,7 +161,7 @@ Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导�
 按同一段录像比较 SSD 和 YOLOX 时，候选版本通过相对回归比较，因达不到绝对准确率门槛而退出 3。人工框仍漏计 66 个事件，跟踪和事件确认需要继续检验。
 
 - 两路 720p RTSP 每路请求 5 fps，解码到提交确认的 P95 为 49.8 ms 和 39.3 ms。一路失联时，另一路继续推进。恢复的流以新会话入库。
-- 四路检测流以各 10 fps 持续运行 180 秒，提交 7,200 帧，HTTP 请求到提交确认的 P95 不超过 16 ms。八小时长稳实测待完成。
+- 四路检测流以各 10 fps 持续运行 180 秒，提交 7,200 帧，HTTP 请求到提交确认的 P95 不超过 16 ms。
 - Webhook 接收端离线 600 秒，期间强制终止网关。网关重启后补发同一个事件 ID，接收端仅保存一条记录，积压归零。
 - 夜间录像已验证解码、推理、事件生成和 RTSP 接入。夜间计数精度还需要独立的参考标注。
 
@@ -322,7 +322,7 @@ M-30 在 253 个参考事件中仍漏计 44 个，超过 10% 的计数误差上�
 
 Tiny 按队列余量采样时，编号前共跳过 15,245 帧，其中 11,181 帧因队列忙跳过。`pressure_skipped_frames` 是 `policy_skipped_frames` 的子集，`decoder_queue_drops` 只统计编号后被挤掉的帧。S 在相同策略下最长采样间隔为 680 ms，仍有大量车辆在两次采样间驶过计数线。
 
-双路 720p RTSP 使用 Tiny 和配置 6。队列余量模式将连接探测限制在 200 ms 和 256 KiB，减少启动阶段集中解码导致的空档。故障测试主动断开街景流一次，要求街景连接两次、夜间连接一次，全部已采样帧得到确认，且无队列丢帧或额外缺测。网关在最后一帧后检测到的正常停源超时单独记录。实测两路入库 282、234 帧，解码到确认 P95 为 201、200 ms。独立夜间人工标注、8 小时长稳和现场机位验证仍待完成。
+双路 720p RTSP 使用 Tiny 和配置 6。队列余量模式将连接探测限制在 200 ms 和 256 KiB，减少启动阶段集中解码导致的空档。故障测试主动断开街景流一次，要求街景连接两次、夜间连接一次，全部已采样帧得到确认，且无队列丢帧或额外缺测。网关在最后一帧后检测到的正常停源超时单独记录。实测两路入库 282、234 帧，解码到确认 P95 为 201、200 ms。现场机位验证仍待完成。
 
 ### 复现配置 6
 

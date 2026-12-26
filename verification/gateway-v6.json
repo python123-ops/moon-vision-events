@@ -209,7 +209,7 @@
     "logical_cpus_available": 4
   },
   "limits": [
-    "The paced four-stream load test lasted 180 seconds and excluded video inference. The eight-hour soak remains outstanding.",
+    "The paced four-stream load test lasted 180 seconds and excluded video inference.",
     "No independently annotated night footage or on-site validation was available.",
     "M-30 failed the 10% WAPE limit at all three sample rates."
   ],

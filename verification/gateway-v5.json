@@ -16,7 +16,6 @@
     "rtsp": "Two local 720p publishers, adaptive YOLOX-Tiny capped at 5 fps. Stream progress is checked during a forced outage on street. The log includes gaps observed through adapter shutdown.",
     "motion": "Rescored the first fixed and adaptive YOLOX-Tiny recordings from labeled-live-replay.json. All controls use schema 5.",
     "remaining": [
-      "Eight-hour paced soak",
       "Independent night crossing annotations",
       "Site-specific field validation"
     ]

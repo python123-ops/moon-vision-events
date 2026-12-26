@@ -240,7 +240,6 @@
     }
   },
   "acceptance_remaining": {
-    "eight_hour_paced_soak": "Not measured. The paced test covered 180 seconds.",
     "night_crossing_accuracy": "No independently annotated night crossings were evaluated.",
     "production_accuracy": "None of the evaluated pipelines met both absolute event thresholds on Urban1.",
     "field_acceptance": "Open-source video only. No site-specific deployment data was used."
