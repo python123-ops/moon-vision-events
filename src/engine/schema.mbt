@@ -325,11 +325,7 @@ pub fn decode_int64_fields(
 
 ///|
 pub fn parse_input(text : String) -> Input raise {
-  let value = @json.parse(
-    text,
-    max_nesting_depth=16,
-    reject_duplicate_keys=true,
-  )
+  let value = @wire.parse(text, 16)
   match value {
     { "kind": "frame", .. } => {
       let frame : DetectionFrame = @json.from_json(
@@ -398,11 +394,7 @@ fn analyzer(
 
 ///|
 pub fn parse_bundle(text : String) -> Bundle raise {
-  let value = @json.parse(
-    text,
-    max_nesting_depth=16,
-    reject_duplicate_keys=true,
-  )
+  let value = @wire.parse(text, 16)
   let bundle : Bundle = @json.from_json(
     decode_int64_fields(value, ["window_us", "max_gap_us"]),
   )

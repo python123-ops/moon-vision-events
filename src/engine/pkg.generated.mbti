@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "python123-ops/moon-vision-events/engine"
 
 import {
@@ -32,7 +32,7 @@ pub(all) struct Bundle {
   window_us : Int64
   cameras : Array[Camera]
 }
-pub fn Bundle::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Bundle::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Bundle::id(Self) -> String
 pub fn Bundle::to_json(Self) -> @json.Json
 
@@ -42,7 +42,7 @@ pub(all) struct Camera {
   lines : Array[LineRule]
   regions : Array[RegionRule]
 }
-pub fn Camera::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Camera::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Camera::to_json(Self) -> @json.Json
 
 type CameraState
@@ -63,7 +63,7 @@ pub(all) struct Detection {
   score : Double
   class_id : Int32
 }
-pub fn Detection::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Detection::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Detection::to_json(Self) -> @json.Json
 
 #derive(@json.FromJson, @json.ToJson)
@@ -78,7 +78,7 @@ pub(all) struct DetectionFrame {
   model_sha256 : String
   detections : Array[Detection]
 }
-pub fn DetectionFrame::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn DetectionFrame::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn DetectionFrame::to_json(Self) -> @json.Json
 pub fn DetectionFrame::validate(Self) -> Unit raise VisionError
 
@@ -105,7 +105,7 @@ pub(all) struct Gap {
   session_id : String
   reason : String
 }
-pub fn Gap::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn Gap::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn Gap::to_json(Self) -> @json.Json
 
 pub(all) enum Input {
@@ -119,7 +119,7 @@ pub(all) struct LineRule {
   start : Array[Double]
   end : Array[Double]
 }
-pub fn LineRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn LineRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn LineRule::to_json(Self) -> @json.Json
 
 #derive(@json.ToJson)
@@ -128,7 +128,7 @@ pub(all) struct MotionRule {
   hold_ms : Int32
   zones_xyxy : Array[Array[Double]]?
 }
-pub fn MotionRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn MotionRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn MotionRule::to_json(Self) -> @json.Json
 pub impl @json.FromJson for MotionRule
 
@@ -154,7 +154,7 @@ pub(all) struct RegionRule {
   vertices : Array[Array[Double]]
   motion : MotionRule?
 }
-pub fn RegionRule::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn RegionRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RegionRule::to_json(Self) -> @json.Json
 
 #derive(@json.FromJson, @json.ToJson)
@@ -178,7 +178,7 @@ pub(all) struct VisionEvent {
   frame_height : Int32
   xyxy : Array[Double]
 }
-pub fn VisionEvent::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn VisionEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn VisionEvent::to_json(Self) -> @json.Json
 
 // Type aliases

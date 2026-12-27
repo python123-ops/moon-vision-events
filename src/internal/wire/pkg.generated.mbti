@@ -1,0 +1,20 @@
+// Generated file, DON'T EDIT IT
+package "python123-ops/moon-vision-events/internal/wire"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn parse(String, Int32) -> @json.Json raise
+
+// Errors
+pub(all) suberror InputError {
+  TooDeep
+}
+
+// Types and methods
+
+// Type aliases
+
+// Traits

@@ -66,8 +66,7 @@ pub extend EventReport with ToJson::{to_json}
 
 ///|
 pub fn parse_reference(text : String) -> Array[ReferenceEvent] raise {
-  guard @json.parse(text, max_nesting_depth=8, reject_duplicate_keys=true)
-    is Array(items) else {
+  guard @wire.parse(text, 8) is Array(items) else {
     raise @engine.Invalid("references must be a JSON array")
   }
   let references : Array[ReferenceEvent] = items.map(item => {

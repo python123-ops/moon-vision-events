@@ -17,7 +17,7 @@ source = "src"
 import {
   "python123-ops/mbmot@0.3.1",
   "python123-ops/moondeteval@0.2.2",
-  "moonbit-community/sqlite3@0.2.1",
-  "moonbitlang/async@0.21.3",
+  "moonbit-community/sqlite3@0.2.5",
+  "moonbitlang/async@0.22.7",
   "moonbitlang/x@0.5.7",
 }

@@ -141,12 +141,7 @@ async fn replay_reader(
         }
       }
     } catch {
-      error => {
-        if @async.is_cancellation_error(error) {
-          raise error
-        }
-        raise @engine.Invalid("NDJSON line \{rows}: \{error}")
-      }
+      error => raise @engine.Invalid("NDJSON line \{rows}: \{error}")
     }
   }
   guard frames > 0 else { raise @engine.Invalid("no frames in input") }

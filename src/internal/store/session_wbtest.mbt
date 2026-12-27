@@ -24,7 +24,7 @@ test "retired sessions keep pending event receipts until delivery and pruning" {
         "retained_events": "1",
         "outbox_pending": "1",
         ..
-      }
+      },
     ),
   )
   store.ack("late")
@@ -109,7 +109,7 @@ test "session occupancy weights partial windows and keeps versions distinct" {
           { "bundle_id": "b", "observed_us": "500000", .. },
         ],
         ..
-      }
+      },
     ),
   )
 }

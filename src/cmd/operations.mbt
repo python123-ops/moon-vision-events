@@ -39,12 +39,7 @@ async fn Gateway::deliver(self : Gateway) -> Unit {
             )
             response.code >= 200 && response.code < 300
           }) catch {
-            error => {
-              if @async.is_cancellation_error(error) {
-                raise error
-              }
-              false
-            }
+            _ => false
           }
           if sent {
             self.store.ack(delivery.event_id)
@@ -57,9 +52,6 @@ async fn Gateway::deliver(self : Gateway) -> Unit {
       }
     } catch {
       error => {
-        if @async.is_cancellation_error(error) {
-          raise error
-        }
         @stdio.stderr.write("outbox: \{error}\n")
         @async.sleep(1_000)
       }
@@ -84,12 +76,7 @@ async fn Gateway::maintain(self : Gateway) -> Unit {
         ticks = 0
       }
     } catch {
-      error => {
-        if @async.is_cancellation_error(error) {
-          raise error
-        }
-        @stdio.stderr.write("maintenance: \{error}\n")
-      }
+      error => @stdio.stderr.write("maintenance: \{error}\n")
     }
   }
 }

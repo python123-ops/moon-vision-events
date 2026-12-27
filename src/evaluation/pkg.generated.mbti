@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "python123-ops/moon-vision-events/evaluation"
 
 import {
@@ -36,9 +36,7 @@ pub(all) struct Match {
 }
 pub fn Match::to_json(Self) -> @json.Json
 
-pub struct OccupancyEvaluator {
-  // private fields
-}
+type OccupancyEvaluator
 pub fn OccupancyEvaluator::observe(Self, @engine.Occupancy, Int64) -> Unit raise @engine.VisionError
 pub fn OccupancyEvaluator::parse(String, @engine.Bundle) -> Self raise
 pub fn OccupancyEvaluator::report(Self) -> @json.Json
@@ -65,7 +63,7 @@ pub(all) struct ReferenceEvent {
   direction : String
   pts_us : Int64
 }
-pub fn ReferenceEvent::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
+pub fn ReferenceEvent::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn ReferenceEvent::to_json(Self) -> @json.Json
 
 pub struct RegionAudit {

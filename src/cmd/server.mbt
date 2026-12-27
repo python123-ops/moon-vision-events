@@ -181,9 +181,6 @@ async fn Gateway::request(
       json_response(503, { "error": "event outbox quota is full" })
     }
     error => {
-      if @async.is_cancellation_error(error) {
-        raise error
-      }
       @stdio.stderr.write("request failed: \{error}\n")
       self.rejected += 1L
       json_response(503, { "error": "gateway processing failed" })
@@ -376,7 +373,7 @@ fn shift_integer(name : String, value : StringView) -> Int64 raise HttpError {
   guard value.length() > 0 && value.iter().all(c => '0' <= c && c <= '9') else {
     raise ClientError(400, "\{name} must be a nonnegative decimal integer")
   }
-  @string.parse_int64(value, base=10) catch {
+  @string.parse_int64(value, radix=10) catch {
     _ => raise ClientError(400, "\{name} exceeds the 64-bit integer range")
   }
 }

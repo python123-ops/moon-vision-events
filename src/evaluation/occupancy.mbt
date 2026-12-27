@@ -81,16 +81,16 @@ fn OccupancyErrors::record(
 
 ///|
 /// Accumulate only the portions of engine observations covered by reference labels.
-pub struct OccupancyEvaluator {
-  priv tracks : Map[(String, String, Int32), LabelTrack]
-  priv window_us : Int64
-  priv labelled_us : Int64
-  priv mut observed_us : Int64
-  priv mut false_positive_us : Int64
-  priv mut false_negative_us : Int64
-  priv errors : OccupancyErrors
-  priv mut completed_windows : Int32
-  priv mut window_error_sum : Double
+struct OccupancyEvaluator {
+  tracks : Map[(String, String, Int32), LabelTrack]
+  window_us : Int64
+  labelled_us : Int64
+  mut observed_us : Int64
+  mut false_positive_us : Int64
+  mut false_negative_us : Int64
+  errors : OccupancyErrors
+  mut completed_windows : Int32
+  mut window_error_sum : Double
 }
 
 ///|
@@ -135,9 +135,7 @@ pub fn OccupancyEvaluator::parse(
   guard bundle.window_us > 0L else {
     raise @engine.Invalid("occupancy window must be positive")
   }
-  guard @json.parse(text, max_nesting_depth=8, reject_duplicate_keys=true)
-    is Array(items) &&
-    !items.is_empty() else {
+  guard @wire.parse(text, 8) is Array(items) && !items.is_empty() else {
     raise @engine.Invalid("occupancy labels must be a nonempty JSON array")
   }
   let regions = Map([])
