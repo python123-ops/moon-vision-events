@@ -1,0 +1,187 @@
+{
+  "schema_version": 1,
+  "data_fingerprint": "3721a11115b1e00bc79651260afe90c28847c313666176820f0698faffdebbb9",
+  "frames": 855,
+  "baseline_bundle_id": "b7fc67a9528e3e425df14c24a5e036b7b959343b8a3a991a14f62f30d4709e4b",
+  "candidate_bundle_id": "4ce4311a64d9610c16349896e1e964739c979bb2650cced3dd4d880aa8f354fa",
+  "baseline_gap_count": 0,
+  "candidate_gap_count": 0,
+  "event_tolerance_us": 500000,
+  "minimum_f1": 0.9,
+  "maximum_count_wape": 0.1,
+  "absolute_limits_met": true,
+  "max_metric_regression": 0.02,
+  "passed": true,
+  "overall_regression": false,
+  "regressed_scenes": [],
+  "baseline_confirmation_delay_us": {
+    "samples": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+  },
+  "candidate_confirmation_delay_us": {
+    "samples": 0,
+    "p50": null,
+    "p95": null,
+    "max": null
+  },
+  "baseline": {
+    "score": {
+      "tp": 0,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "scenes": [],
+    "matched": [],
+    "missing": [],
+    "added": []
+  },
+  "candidate": {
+    "score": {
+      "tp": 0,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "scenes": [],
+    "matched": [],
+    "missing": [],
+    "added": []
+  },
+  "changes": {
+    "score": {
+      "tp": 0,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "scenes": [],
+    "matched": [],
+    "missing": [],
+    "added": []
+  },
+  "reference_changes": {
+    "matched_by_both": 0,
+    "missed_by_both": 0,
+    "lost": [],
+    "recovered": [],
+    "baseline_unmatched": [],
+    "candidate_unmatched": []
+  },
+  "kind": "camera.audit",
+  "negative_control": true,
+  "crossings_passed": true,
+  "occupancy": {
+    "camera_id": "mvi_40905",
+    "session_id": "mvi_40905",
+    "start_us": "0",
+    "end_us": "68360000",
+    "recording_fingerprint": "8fc1e0486e6afd0654be7361276e6925a640592f8d4b06c05f015ba0dd518307",
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1,
+    "max_metric_regression": 0.02,
+    "regions": [
+      {
+        "region_id": 1,
+        "baseline": {
+          "labelled_us": "68360000",
+          "observed_us": "68320000",
+          "false_positive_us": "0",
+          "false_negative_us": "60800000",
+          "coverage_fraction": 0.9994148624926857,
+          "error_fraction": 0.8899297423887588,
+          "observed_windows": 7,
+          "window_mae": 0.8925714285714286,
+          "worst_false_positive_windows": [],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "30000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "9680000"
+            },
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "40000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "9280000"
+            },
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "60000000",
+              "window_us": "10000000",
+              "observed_us": "8320000",
+              "false_positive_us": "0",
+              "false_negative_us": "8320000"
+            }
+          ]
+        },
+        "candidate": {
+          "labelled_us": "68360000",
+          "observed_us": "68320000",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "coverage_fraction": 0.9994148624926857,
+          "error_fraction": 0.00117096018735363,
+          "observed_windows": 7,
+          "window_mae": 0.001142857142857143,
+          "worst_false_positive_windows": [],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40905",
+              "session_id": "mvi_40905",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "80000"
+            }
+          ]
+        },
+        "failed_checks": [],
+        "passed": true
+      }
+    ],
+    "passed": true
+  }
+}

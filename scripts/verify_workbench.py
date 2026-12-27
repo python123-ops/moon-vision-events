@@ -79,19 +79,58 @@ def check(page, args):
     assert "F1" not in page.locator("#scores").inner_text()
     assert page.locator("#audit-regions tr").count() == 1
     capture("negative")
+    page.click("#rain-example")
+    assert page.locator("#verdict").text_content() == "候选版本通过"
+    assert "基线误计 1 条，候选误计 0 条" in page.locator("#match-summary").text_content()
+    assert page.locator("#change-rows tr").count() == 1
+    assert "31–34" in page.locator("#change-rows").inner_text()
+    assert "00:02.438" in page.locator("#change-rows").inner_text()
+    capture("rain")
+    page.set_input_files("#comparison", Path("verification/cloudy-v10.json"))
+    page.wait_for_function("() => document.querySelector('#change-page').textContent === '1–10 / 15'")
+    page.click("#change-next")
+    assert page.locator("#change-rows tr").count() == 5
+    assert page.locator("#change-next").is_disabled()
+    page.select_option("#change-kind", "候选找回")
+    assert "202–205" in page.locator("#change-rows").inner_text()
+    assert page.locator("#change-prev").is_disabled()
+    page.select_option("#change-kind", "两版漏计")
+    assert page.locator("#change-rows tr").count() == 10
+    assert page.locator("#change-next").is_disabled()
+    capture("missed")
+    broken = json.loads(Path("verification/cloudy-v10.json").read_bytes())
+    broken["reference_changes"]["recovered"].clear()
+    page.set_input_files("#comparison", {"name": "missing-hit.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(broken).encode()})
+    page.wait_for_selector("#compare-notice:not(:empty)")
+    assert not page.locator("#report").is_visible()
+    for kind, change, passed in (("occupied", "88.99% → 0.12%", True), ("empty", "2.19% → 99.80%", False)):
+        page.set_input_files("#comparison", Path(f"verification/presence-{kind}-v10.json"))
+        page.wait_for_function("text => document.querySelector('#audit-regions').innerText.includes(text)", arg=change)
+        assert page.locator("#report").is_visible()
+        assert (page.locator("#verdict").text_content() == "候选版本通过") == passed
+        assert not page.locator("#crossing-evidence").is_visible()
     page.click("#example")
     assert not page.locator("#audit-panel").is_visible()
     assert page.locator("#scenes").is_visible()
+    assert page.locator("#change-rows tr").count() == 1
+    assert page.locator("#change-kind").input_value() == ""
     page.set_input_files("#comparison", {"name": "broken.json", "mimeType": "application/json", "buffer": b"{}"})
     page.wait_for_selector("#compare-notice:not(:empty)")
     assert not page.locator("#report").is_visible()
-    page.click("#audit-example")
+    page.click("#rain-example")
     page.set_viewport_size({"width": 390, "height": 844})
     for view in ("shift", "live", "coverage", "compare"):
         page.click(f"button[aria-controls={view}]")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
         if view == "shift":
             capture("mobile")
+    capture("mobile-rain")
+    assert page.locator("#change-rows td").last.evaluate("cell => cell.getBoundingClientRect().right <= innerWidth")
+    assert not page.locator("#change-next").is_visible()
+    page.click("#audit-example")
+    assert not page.locator("#crossing-evidence").is_visible()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert not errors, errors
 
 

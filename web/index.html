@@ -109,6 +109,7 @@
     .notice:not(:empty) { padding: 11px 15px; background: #e8efff; color: #2048ac; border-radius: 8px; }
     .notice[data-error=true]:not(:empty) { color: #943b1d; background: #fff0e7; }
     .notice:empty { display: none; }
+    #change-kind { width: auto; min-height: 32px; font-size: 13px; padding-block: 4px; }
     .pager button { font-size: 13px; min-height: 32px; padding: 4px 10px; }
     .meta { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 20px; }
     .meta dd { margin-top: 3px; }
@@ -149,6 +150,18 @@
       td, th { padding-inline: 10px; }
       .wide { min-width: 170px; }
       .action button, .action .pick { flex: 1; }
+      #crossing-evidence table, #change-rows { display: block; white-space: normal; }
+      #crossing-evidence thead { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
+      #change-rows tr { display: grid; grid-template-columns: 1fr 1fr; padding: 12px var(--pad);
+        border-top: 1px solid var(--edge); gap: 9px; }
+      #change-rows td { padding: 0; border: 0; font-size: 13px; min-width: 0; overflow-wrap: anywhere; }
+      #change-rows td::before { display: block; color: var(--muted); font-size: 12px; content: attr(data-title); }
+      #change-rows td:nth-child(2) { grid-column: 1 / -1; grid-row: 1; }
+      #change-rows td:first-child::before, #change-rows td:nth-child(2)::before,
+      #change-rows td:nth-child(4)::before { display: none; }
+      #change-rows td:nth-child(4) { grid-row: 2; grid-column: 2; }
+      #change-rows td:nth-child(7) { grid-row: 3; grid-column: 2; }
+      #change-rows td:last-child { grid-column: 1 / -1; }
     }
     @media (max-width: 500px) {
       .status .summary-text { display: none; }
@@ -339,6 +352,7 @@
         <div class="tools action">
           <button id="example" hidden>载入演示对比</button>
           <button id="audit-example" hidden>双区域验收</button>
+          <button id="rain-example" hidden>雨天误计复测</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -352,6 +366,22 @@
           <div class="row"><h2 id="verdict"></h2><small id="report-source"></small></div>
           <p id="match-summary" class="hint" hidden></p>
           <p id="thresholds" class="muted"></p>
+        </section>
+        <section id="crossing-evidence" class="panel" hidden>
+          <div class="row bar">
+            <h2>越线差异明细</h2>
+            <div class="tools pager">
+              <select id="change-kind" aria-label="差异类型"></select>
+              <small id="change-page" aria-live="polite"></small>
+              <button id="change-prev">上一页</button><button id="change-next">下一页</button>
+            </div>
+          </div>
+          <div class="table">
+            <table aria-label="越线差异明细">
+              <thead><tr><th>类型</th><th>机位 / 会话</th><th>统计线</th><th>方向</th><th>标注时间</th><th>预测时间</th><th>证据来源</th><th>帧号</th></tr></thead>
+              <tbody id="change-rows"></tbody>
+            </table>
+          </div>
         </section>
         <section class="panel" id="audit-panel" hidden>
           <div class="row bar">
@@ -423,6 +453,7 @@
   <script type="application/json" id="example-comparison">null</script>
   <script type="application/json" id="example-clips">null</script>
   <script type="application/json" id="example-audit">null</script>
+  <script type="application/json" id="example-rain">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -1102,6 +1133,97 @@
       panel.hidden = false;
     }
 
+    function showCrossingChanges(report) {
+      const changes = report.reference_changes;
+      const panel = $("crossing-evidence"), filter = $("change-kind"), body = $("change-rows");
+      panel.hidden = true;
+      filter.replaceChildren();
+      body.replaceChildren();
+      filter.onchange = $("change-prev").onclick = $("change-next").onclick = null;
+      if (!changes) return;
+      const {lost, recovered, candidate_unmatched: extra, baseline_unmatched: prior} = changes;
+      const a = report.baseline.score, b = report.candidate.score;
+      if (![lost, recovered, extra, prior].every(Array.isArray) ||
+          extra.length !== b.fp || prior.length !== a.fp ||
+          changes.matched_by_both + recovered.length !== b.tp ||
+          changes.matched_by_both + lost.length !== a.tp ||
+          changes.missed_by_both + lost.length !== b.fn_count ||
+          changes.missed_by_both + recovered.length !== a.fn_count) throw new Error("Inconsistent event totals");
+
+      // Match duplicate labels by count, just as the native evaluator does.
+      const key = e => JSON.stringify([e.camera_id, e.session_id, e.rule_id, e.direction, e.pts_us]);
+      const losses = new Map(), missing = [];
+      for (const {reference} of lost) {
+        const id = key(reference);
+        losses.set(id, (losses.get(id) || 0) + 1);
+      }
+      for (const reference of report.candidate.missing) {
+        const id = key(reference), count = losses.get(id) || 0;
+        if (count) losses.set(id, count - 1);
+        else missing.push({reference});
+      }
+      if (missing.length !== changes.missed_by_both || [...losses.values()].some(Boolean)) {
+        throw new Error("Missing reference mismatch");
+      }
+      const groups = [
+        ["候选找回", "候选", recovered, "positive"], ["新增漏计", "基线", lost, "warning"],
+        ["两版漏计", "–", missing, "warning"], ["候选误计", "候选", extra, "warning"],
+        ["基线误计", "基线", prior, ""]
+      ];
+      const rows = [];
+      for (const [title, side, items, style] of groups) {
+        if (!items.length) continue;
+        filter.add(new Option(title + " " + items.length, title));
+        for (const {reference, observed, evidence} of items) {
+          const event = reference || observed;
+          if (!event || (observed && !Number.isSafeInteger(Number(observed.pts_us))) ||
+              (reference && !Number.isSafeInteger(Number(reference.pts_us))) ||
+              (evidence && (!Number.isInteger(evidence.evidence_from_seq) ||
+                !Number.isInteger(evidence.evidence_to_seq) ||
+                evidence.evidence_to_seq < evidence.evidence_from_seq))) throw new Error("Invalid evidence");
+          rows.push({title, side, style, event, reference, observed, evidence});
+        }
+      }
+      if (!rows.length) return;
+      filter.add(new Option("全部差异 " + rows.length, ""), 0);
+      filter.selectedIndex = 0;
+      rows.sort((a, b) => a.event.pts_us - b.event.pts_us);
+      let page = 0, selected = rows;
+      const size = 10;
+      const headers = Array.from(panel.querySelectorAll("th"), column => column.textContent);
+      function draw() {
+        body.closest(".table").scrollTop = 0;
+        body.replaceChildren();
+        const first = page * size, last = Math.min(first + size, selected.length);
+        for (const item of selected.slice(first, last)) {
+          const {title, side, style, event, reference, observed, evidence} = item;
+          const row = body.insertRow();
+          label(row, title, style);
+          cell(row, event.camera_id + " / " + event.session_id);
+          cell(row, "#" + event.rule_id);
+          direction(row, event.direction);
+          cell(row, reference ? clock(reference.pts_us) : "–");
+          cell(row, observed ? clock(observed.pts_us) : "–");
+          cell(row, side);
+          cell(row, evidence ? evidence.evidence_from_seq + "–" + evidence.evidence_to_seq : "–");
+          for (const column of row.cells) column.dataset.title = headers[column.cellIndex];
+        }
+        text("change-page", (first + 1) + "–" + last + " / " + selected.length);
+        $("change-prev").hidden = $("change-next").hidden = selected.length <= size;
+        $("change-prev").disabled = !page;
+        $("change-next").disabled = last === selected.length;
+      }
+      filter.onchange = () => {
+        selected = filter.value ? rows.filter(row => row.title === filter.value) : rows;
+        page = 0;
+        draw();
+      };
+      $("change-prev").onclick = () => { page--; draw(); };
+      $("change-next").onclick = () => { page++; draw(); };
+      draw();
+      panel.hidden = false;
+    }
+
     function showComparison(report, source) {
       const audit = report.kind === "camera.audit";
       const negative = audit && report.negative_control;
@@ -1121,6 +1243,7 @@
         throw new Error("Invalid compare report");
       }
       showAudit(report);
+      showCrossingChanges(report);
       const problem = [];
       if (!report.absolute_limits_met) problem.push(negative ? "无越线片段出现误计" : "越线指标未达标");
       if (audit && !report.occupancy.passed) problem.push("区域占用未达标");
@@ -1148,7 +1271,7 @@
       if (negative) {
         text("thresholds", "这段录像没有标注越线，要求误计为零。F1、召回率和计数 WAPE 不适用。");
         const unexpected = changes?.candidate_unmatched?.[0];
-        let summary = "候选误计 " + candidate.score.fp + " 条。";
+        let summary = "基线误计 " + baseline.score.fp + " 条，候选误计 " + candidate.score.fp + " 条。";
         if (unexpected) {
           summary += "首条位于 " + clock(unexpected.observed.pts_us);
           const evidence = unexpected.evidence;
@@ -1215,15 +1338,16 @@
     async function loadComparison(file, demo = "example-comparison") {
       $("report").hidden = true;
       $("no-report").hidden = false;
-      $("comparison").disabled = $("example").disabled = $("audit-example").disabled = true;
+      $("comparison").disabled = $("example").disabled = $("audit-example").disabled = $("rain-example").disabled = true;
       try {
         const raw = file ? await file.text() : $(demo).textContent;
-        const title = demo === "example-audit" ? "合成轨迹 · 配置 8 → 9" : "演示对比";
+        const title = demo === "example-audit" ? "合成轨迹 · 配置 8 → 9" :
+          demo === "example-rain" ? "UA-DETRAC 雨天 · 配置 9 → 10" : "演示对比";
         showComparison(JSON.parse(raw), file ? file.name : title);
       } catch {
         notify("compare-notice", "无法读取对比报告。请使用 compare 或 audit 命令生成的完整 JSON。", true);
       } finally {
-        $("comparison").disabled = $("example").disabled = $("audit-example").disabled = false;
+        $("comparison").disabled = $("example").disabled = $("audit-example").disabled = $("rain-example").disabled = false;
       }
     }
     $("comparison").onchange = e => {
@@ -1236,6 +1360,8 @@
     $("example").onclick = () => loadComparison();
     $("audit-example").hidden = $("example-audit").textContent.trim() === "null";
     $("audit-example").onclick = () => loadComparison(null, "example-audit");
+    $("rain-example").hidden = $("example-rain").textContent.trim() === "null";
+    $("rain-example").onclick = () => loadComparison(null, "example-rain");
 
     today();
     void health();

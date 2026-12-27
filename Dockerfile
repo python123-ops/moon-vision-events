@@ -24,6 +24,7 @@ COPY --from=builder /src/_build/native/release/build/cmd/cmd.exe /usr/local/bin/
 COPY scripts scripts/
 COPY examples examples/
 COPY web web/
+COPY verification/negative-v10.json verification/
 USER 10001:10001
 EXPOSE 8787
 ENTRYPOINT ["/usr/local/bin/moon-vision-events"]

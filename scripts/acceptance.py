@@ -127,7 +127,11 @@ def clips():
 
 def demo_page(workspace, comparison, audit, include_clips):
     html = verify.REVIEW.read_text(encoding="utf-8")
+    rain = json.loads(Path("verification/negative-v10.json").read_bytes())
+    assert rain["negative_control"] and rain["baseline"]["score"]["fp"] == 1
+    assert rain["candidate"]["score"]["fp"] == 0 and rain["passed"]
     for tag, value in ((MARKER, comparison), (MARKER.replace("comparison", "audit"), audit),
+                       (MARKER.replace("comparison", "rain"), rain),
                        (MARKER.replace("comparison", "clips"), clips() if include_clips else None)):
         assert html.count(tag) == 1, f"missing demo placeholder {tag}"
         payload = json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")
