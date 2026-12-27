@@ -1,0 +1,1060 @@
+{
+  "detector": "yolox-s",
+  "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+  "stride": 2,
+  "hold_ms": 480,
+  "baseline_schema": 11,
+  "candidate_schema": 12,
+  "crossing_limits": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1,
+    "event_tolerance_us": 500000,
+    "max_metric_regression": 0.02
+  },
+  "occupancy_limits": {
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1
+  },
+  "summary": {
+    "development": {
+      "kind": "camera.summary",
+      "schema_version": 1,
+      "total": 6,
+      "passed": false,
+      "passed_count": 4,
+      "crossings_passed": 4,
+      "occupancy_passed": 4,
+      "negative_controls": 1,
+      "crossing_regressions": 0,
+      "baseline": {
+        "tp": 83,
+        "fp": 5,
+        "fn_count": 13,
+        "f1": 0.9021739130434783,
+        "count_wape": 0.125,
+        "crossings_absolute": 4,
+        "joint_absolute": 4
+      },
+      "candidate": {
+        "tp": 83,
+        "fp": 5,
+        "fn_count": 13,
+        "f1": 0.9021739130434783,
+        "count_wape": 0.125,
+        "crossings_absolute": 4,
+        "joint_absolute": 4
+      },
+      "transitions": {
+        "both_pass": 4,
+        "gained_pass": 0,
+        "lost_pass": 0,
+        "neither_pass": 2,
+        "blocked_by_regression": 0,
+        "recovered": 0,
+        "lost": 0,
+        "early": 0,
+        "late": 0
+      },
+      "false_positive_us": 11080000,
+      "false_negative_us": 2960000,
+      "regressed_scenes": []
+    },
+    "additional": {
+      "kind": "camera.summary",
+      "schema_version": 1,
+      "total": 8,
+      "passed": false,
+      "passed_count": 6,
+      "crossings_passed": 6,
+      "occupancy_passed": 8,
+      "negative_controls": 1,
+      "crossing_regressions": 0,
+      "baseline": {
+        "tp": 89,
+        "fp": 1,
+        "fn_count": 6,
+        "f1": 0.9621621621621622,
+        "count_wape": 0.05263157894736842,
+        "crossings_absolute": 6,
+        "joint_absolute": 6
+      },
+      "candidate": {
+        "tp": 90,
+        "fp": 1,
+        "fn_count": 5,
+        "f1": 0.967741935483871,
+        "count_wape": 0.042105263157894736,
+        "crossings_absolute": 6,
+        "joint_absolute": 6
+      },
+      "transitions": {
+        "both_pass": 6,
+        "gained_pass": 0,
+        "lost_pass": 0,
+        "neither_pass": 2,
+        "blocked_by_regression": 0,
+        "recovered": 1,
+        "lost": 0,
+        "early": 1,
+        "late": 0
+      },
+      "false_positive_us": 8360000,
+      "false_negative_us": 6040000,
+      "regressed_scenes": []
+    },
+    "night": {
+      "kind": "camera.summary",
+      "schema_version": 1,
+      "total": 8,
+      "passed": false,
+      "passed_count": 5,
+      "crossings_passed": 5,
+      "occupancy_passed": 8,
+      "negative_controls": 0,
+      "crossing_regressions": 0,
+      "baseline": {
+        "tp": 136,
+        "fp": 3,
+        "fn_count": 11,
+        "f1": 0.951048951048951,
+        "count_wape": 0.08163265306122448,
+        "crossings_absolute": 5,
+        "joint_absolute": 5
+      },
+      "candidate": {
+        "tp": 137,
+        "fp": 3,
+        "fn_count": 10,
+        "f1": 0.9547038327526133,
+        "count_wape": 0.07482993197278912,
+        "crossings_absolute": 5,
+        "joint_absolute": 5
+      },
+      "transitions": {
+        "both_pass": 5,
+        "gained_pass": 0,
+        "lost_pass": 0,
+        "neither_pass": 3,
+        "blocked_by_regression": 0,
+        "recovered": 1,
+        "lost": 0,
+        "early": 0,
+        "late": 1
+      },
+      "false_positive_us": 4440000,
+      "false_negative_us": 5160000,
+      "regressed_scenes": []
+    }
+  },
+  "scenes": {
+    "MVI_39371": {
+      "group": "development",
+      "recording_sha256": "28cfddedc493cbfa5cff55d753a2f3a3072250ed4008689a7839f72f771e6c34",
+      "mask_count": 2,
+      "frames": 695,
+      "data_fingerprint": "ebbb931060ee5a1ecd3c3b2dd85d49162c67376e80df6bd2faa244f6dbcf5c43",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "75be3458f57763f117afaae9e13f0d3d512c9dc4e6f69d4c48f1cb83d7937263",
+        "tp": 26,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9811320754716981,
+        "count_wape": 0.037037037037037035,
+        "confirmation_p95_us": 336010,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "7778b292926dd5505453ddd9df6d9b70c97c51d6f2301e21c083a7f99809f157",
+        "tp": 26,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9811320754716981,
+        "count_wape": 0.037037037037037035,
+        "confirmation_p95_us": 336010,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 55520000,
+        "false_positive_us": 720000,
+        "false_negative_us": 520000
+      }
+    },
+    "MVI_39511": {
+      "group": "development",
+      "recording_sha256": "d3bce9f6a4f3fcc68cb77f66b96592fac0f9a0099282ede39e4573662eca32b4",
+      "mask_count": 8,
+      "frames": 190,
+      "data_fingerprint": "12db0495d84a1d3cfa83e94e8653a00bd4c0768075d1144d328f11fbccf79644",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "d472f4189b3013fcc0fcc4a4c9f865dcea1d484940d2a2cb59eb13b81f442c03",
+        "tp": 10,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 522863,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "af07ba1e1170b52b5dcb9b90620b11dd9dddd53717db31d9b2bd584b1795e6ad",
+        "tp": 10,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 522863,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 15120000,
+        "false_positive_us": 200000,
+        "false_negative_us": 240000
+      }
+    },
+    "MVI_39501": {
+      "group": "development",
+      "recording_sha256": "d8a513d9615087a13653956b136a4027013d371d56dc04bc0d09807cce18c526",
+      "mask_count": 10,
+      "frames": 270,
+      "data_fingerprint": "ba24b424c3fe26032aa8e4f1a9f6d41c08d9925548af78a7c118e57594fb4086",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "1e854d214c0f27bdda9fe7b75c40bc6ff9a2f88c656b23a99f2c7004fa6d106a",
+        "tp": 19,
+        "fp": 2,
+        "fn_count": 11,
+        "f1": 0.7450980392156863,
+        "count_wape": 0.3,
+        "confirmation_p95_us": 324592,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "65da498a8dcd0072c8d6855de60980ee621b540bfdb226d5481c9c6b648b91ed",
+        "tp": 19,
+        "fp": 2,
+        "fn_count": 11,
+        "f1": 0.7450980392156863,
+        "count_wape": 0.3,
+        "confirmation_p95_us": 324592,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": false,
+        "failed_checks": [
+          "error_fraction"
+        ],
+        "observed_us": 21520000,
+        "false_positive_us": 1840000,
+        "false_negative_us": 320000
+      }
+    },
+    "MVI_40711": {
+      "group": "development",
+      "recording_sha256": "8ea81c224e98044849cad9cf9aa5dff14c0aebab8536aaa4a31553db03c3be96",
+      "mask_count": 3,
+      "frames": 515,
+      "data_fingerprint": "eb6f1b155303710905aee1a6630b54f8f7df413ebaaf5ea94150ddf3da0b847f",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "702b1b8163fa6ce531ca441aba405ecee09096a09e51d634de9f76b7a9808d68",
+        "tp": 14,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 1005429,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "e89dda79f7d888497dcd5f50df4c2b40e62a57fc3bb2a6def98c944fbe4ee2de",
+        "tp": 14,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 1005429,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 41120000,
+        "false_positive_us": 400000,
+        "false_negative_us": 560000
+      }
+    },
+    "MVI_40864": {
+      "group": "development",
+      "recording_sha256": "af571e6f44d643d1feb578c6eb3f89bb0d6265f08d25db5a5ac8455a0446badf",
+      "mask_count": 3,
+      "frames": 758,
+      "data_fingerprint": "82f1de26c8583d6ba54e23258b539d9287e3e02d98129d2c18e284926315fdbe",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "2d5bbca4996cb916664f072fe989e1ccb961402a176bfbcc55664e71d90b72de",
+        "tp": 14,
+        "fp": 3,
+        "fn_count": 1,
+        "f1": 0.875,
+        "count_wape": 0.13333333333333333,
+        "confirmation_p95_us": 1380798,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "6e9ad4e33e4847c3383502bdd1f09623bae7b1497935071368377fd944196db9",
+        "tp": 14,
+        "fp": 3,
+        "fn_count": 1,
+        "f1": 0.875,
+        "count_wape": 0.13333333333333333,
+        "confirmation_p95_us": 1380798,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": false,
+        "failed_checks": [
+          "error_fraction",
+          "window_mae"
+        ],
+        "observed_us": 60560000,
+        "false_positive_us": 7920000,
+        "false_negative_us": 1320000
+      }
+    },
+    "MVI_40902": {
+      "group": "development",
+      "recording_sha256": "aa351edeb6501663fb86ce7567dbf25f876f5868ef052f6055f2b6a98b9f966d",
+      "mask_count": 6,
+      "frames": 503,
+      "data_fingerprint": "0086ec521c743a1166651a999ca999c2bba383c8a8e2853b5c375b8354d86529",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "81f5ae3a23aaea270874324052475d810f0c030bbba4e768d9db24f3c1840d3f",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 0,
+        "count_wape": null,
+        "confirmation_p95_us": null,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "5c5c36bfcbb82535700e848b90c559d18b306c830282a0ed1c0ef6d146d7ef18",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 0,
+        "count_wape": null,
+        "confirmation_p95_us": null,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 40160000,
+        "false_positive_us": 0,
+        "false_negative_us": 0
+      }
+    },
+    "MVI_40855": {
+      "group": "additional",
+      "recording_sha256": "446d82bdb2e307cd331217f3156a1a33b9dd4f8d8bb15f18c789ffe6deb62c93",
+      "mask_count": 3,
+      "frames": 545,
+      "data_fingerprint": "c3e8d65e07913f50ff117d9ce44ba660e2a3428b039fcf4851e6b7786d1ba7bb",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "e5925d676b92f0e2a16ea76963b3d43bc3e8a16115d9327e3f76a4534883553e",
+        "tp": 23,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 449343,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "b715cadd85965042e7986e4d6549bae105a66d5f90d0021dc8db057099a7ecda",
+        "tp": 23,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 449343,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 43520000,
+        "false_positive_us": 680000,
+        "false_negative_us": 520000
+      }
+    },
+    "MVI_40701": {
+      "group": "additional",
+      "recording_sha256": "31198be03e7fc66a7a9f7ba92e4969f1db74b2910558515822f6133ef75f6345",
+      "mask_count": 2,
+      "frames": 565,
+      "data_fingerprint": "deefd53eec395428798af6ca845d330d5a941a3f8498c1e03293eb53e9b30193",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "3c3fccdb068c8024ffeb4d1c6051a9fb4e7da2668e11093ca091869e2582993f",
+        "tp": 25,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 540251,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "31eeb768ef38c1fc8df13a363aca868823e688607946460f9dac2d0960ddf046",
+        "tp": 25,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 474166,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 45120000,
+        "false_positive_us": 2320000,
+        "false_negative_us": 1680000
+      }
+    },
+    "MVI_40904": {
+      "group": "additional",
+      "recording_sha256": "4371297052ff8903b6362dd033108174958e12c748e57badfaf73d08fb943315",
+      "mask_count": 8,
+      "frames": 635,
+      "data_fingerprint": "077289895e6bfcd6bd7b404b81b1a388d1eaf446f3674238e89bed1666914313",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "1cb98f7fba4d4aa19f2f3c96a45d39b95ebe201e3964b6e7908b7abc2efebaac",
+        "tp": 1,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 878351,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "68c8fe28378d83d73ec3847f1672a9150896a88ad249c52b13f65f7a5c59cc2e",
+        "tp": 1,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 878351,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 50720000,
+        "false_positive_us": 0,
+        "false_negative_us": 80000
+      }
+    },
+    "MVI_40901": {
+      "group": "additional",
+      "recording_sha256": "ea52549145bf8f8feace2e5683ca06f4d1a16c9be290dca131159edab88673d0",
+      "mask_count": 5,
+      "frames": 668,
+      "data_fingerprint": "e1d9f3ecd7f209f58441c5e0a662588ef7ec35c92b6badaca466a2915544a61c",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "f6856ab3d15e86fd9217a7ca669cc450b57c0aba6e3507041e651b42d44c2642",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0,
+        "count_wape": 1,
+        "confirmation_p95_us": null,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "ee0e5cf25cd3ddf08eeee6a11e6ab44c5ee78a72d87fc33e3f17964d60493122",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0,
+        "count_wape": 1,
+        "confirmation_p95_us": null,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 53360000,
+        "false_positive_us": 0,
+        "false_negative_us": 80000
+      }
+    },
+    "MVI_40891": {
+      "group": "additional",
+      "recording_sha256": "8d766afb544846252bf2c116b4fcc7505e34008efdad4eb7b2fc27c21d002318",
+      "mask_count": 3,
+      "frames": 773,
+      "data_fingerprint": "312388e54c610c70fe83329d243e3061bd3135683a5b3d51130aa8e61a076a1f",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "32e7426aa9f262fe86acdf4aa9da0c42afa583e3cc0fee14dc3e38bca5213936",
+        "tp": 5,
+        "fp": 1,
+        "fn_count": 4,
+        "f1": 0.6666666666666666,
+        "count_wape": 0.3333333333333333,
+        "confirmation_p95_us": 1480573,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "da8eb507a9855435bdd4b11701487ebcb9cccc8d117e7daab76062dbaf44f947",
+        "tp": 6,
+        "fp": 1,
+        "fn_count": 3,
+        "f1": 0.75,
+        "count_wape": 0.2222222222222222,
+        "confirmation_p95_us": 1480573,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 1,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 61760000,
+        "false_positive_us": 1080000,
+        "false_negative_us": 1880000
+      }
+    },
+    "MVI_40863": {
+      "group": "additional",
+      "recording_sha256": "e02f76ad4b9971b0709400e00750ce1de254da703c470846869e80fc1720d919",
+      "mask_count": 5,
+      "frames": 835,
+      "data_fingerprint": "487429af9133558506bf63e60824d6b54a75568d973a26c18aa2b45e1d43de53",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "da5b62de8546e751803864ef72e93ff5a034417a6916c1e110716c879e4cae6a",
+        "tp": 3,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 604353,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "77595ab9e5a7e55a0813fffc87d7e604a5765ed20bc995f806cb0d3eb6cb69fc",
+        "tp": 3,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 604353,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 66720000,
+        "false_positive_us": 480000,
+        "false_negative_us": 560000
+      }
+    },
+    "MVI_40905": {
+      "group": "additional",
+      "recording_sha256": "91c9dbc5caa9c135d1ae5c5ee65bfb5368f76fe7a6630b8e3d220024cb773157",
+      "mask_count": 7,
+      "frames": 855,
+      "data_fingerprint": "3721a11115b1e00bc79651260afe90c28847c313666176820f0698faffdebbb9",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "d506f3e5ef849459521daab56c5323062db1cf610acff3227ec92af34701915f",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 0,
+        "count_wape": null,
+        "confirmation_p95_us": null,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "b1efa772902d2ff97f0e150a6f4aeda18347a3169960957044906dade0f6f2e7",
+        "tp": 0,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 0,
+        "count_wape": null,
+        "confirmation_p95_us": null,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 68320000,
+        "false_positive_us": 0,
+        "false_negative_us": 80000
+      }
+    },
+    "MVI_40892": {
+      "group": "additional",
+      "recording_sha256": "594fdcc11909f4625efb5ff31e4a87bd266aed87d83e07a9a3934c7d4f6882e1",
+      "mask_count": 3,
+      "frames": 895,
+      "data_fingerprint": "914007cad5912e8ae2a0388c24fd509b82ea6f5b01bc69754cb6bf0c72e8f659",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "fcae05b18ab354aad4bd73e27d2b6d4967cbd93e5adb043b01728fcd56dcdf2a",
+        "tp": 32,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9846153846153847,
+        "count_wape": 0.030303030303030304,
+        "confirmation_p95_us": 544796,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "ef1b4059cffa4dccdbeff3831ed5d2abe81c9e56bb60fac7cb2022c2fb46c822",
+        "tp": 32,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9846153846153847,
+        "count_wape": 0.030303030303030304,
+        "confirmation_p95_us": 544796,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 71520000,
+        "false_positive_us": 3800000,
+        "false_negative_us": 1160000
+      }
+    },
+    "MVI_40742": {
+      "group": "night",
+      "recording_sha256": "53c6ab62715afdc87c4bda7962d0572f555ca5a0911062745f1fc733af526efb",
+      "mask_count": 5,
+      "frames": 828,
+      "data_fingerprint": "5db18acaf4c564eb42014a079e4cfc15ca5570a5f05252f2f51ae64406337f03",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "91414fa500395f5d4611affe96c5532232b805c5590296cd3de8399f0327f193",
+        "tp": 10,
+        "fp": 1,
+        "fn_count": 4,
+        "f1": 0.8,
+        "count_wape": 0.21428571428571427,
+        "confirmation_p95_us": 625164,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "e0155291deccc6a0a7491c0d3decc05a666e17630a1c27a45dce24945daa6ce4",
+        "tp": 11,
+        "fp": 1,
+        "fn_count": 3,
+        "f1": 0.8461538461538461,
+        "count_wape": 0.14285714285714285,
+        "confirmation_p95_us": 678305,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 1,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 66160000,
+        "false_positive_us": 240000,
+        "false_negative_us": 840000
+      }
+    },
+    "MVI_40743": {
+      "group": "night",
+      "recording_sha256": "1a2f6cab6965a10393b291e8e0c736c486487e23214e60bd329fba89a510845a",
+      "mask_count": 6,
+      "frames": 815,
+      "data_fingerprint": "542ab8e097cf9197ad2c9ad8b6b563a7bab5f79419f88834bfe8b84065849750",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "8496383e3b1ea09e4047f44bdc9d9be021ecffe8ca8b8debaee9073bf6f1bf8d",
+        "tp": 23,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 827986,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "bd21434cf721cc7e72fe4ffa69b0a4add40d9195d10927acc02e106b484f6a31",
+        "tp": 23,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 695269,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 65120000,
+        "false_positive_us": 640000,
+        "false_negative_us": 520000
+      }
+    },
+    "MVI_40772": {
+      "group": "night",
+      "recording_sha256": "90e323970f7ddf445d79ee3a932ba938f5b34b083f2b9629ab8cda89321d968e",
+      "mask_count": 2,
+      "frames": 600,
+      "data_fingerprint": "70acb3e2498c8b5a14af7ae5e448bde6b44d721f23596e668ef2593248da8b1f",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "02442743947a469c569ae64019fe716eaedf06692f85de848fd130b95a6eb386",
+        "tp": 28,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9824561403508771,
+        "count_wape": 0.034482758620689655,
+        "confirmation_p95_us": 285181,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "cc623c9d44fc34af5dda8b9ab2ed3be62cd4d8eb2d656ff724bf28ac762abe9b",
+        "tp": 28,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9824561403508771,
+        "count_wape": 0.034482758620689655,
+        "confirmation_p95_us": 285181,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 47920000,
+        "false_positive_us": 200000,
+        "false_negative_us": 1040000
+      }
+    },
+    "MVI_40773": {
+      "group": "night",
+      "recording_sha256": "fd218de941bf6907caa33e713f61cf8d63c73eb44ca1e0facb2e81212b489b54",
+      "mask_count": 5,
+      "frames": 493,
+      "data_fingerprint": "40c816b8580830f14c36bda9fec1a9740014afb1fd391f7323041ada57329ed3",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "ba2ec1c1d526b0de7f0acf43097fdd30573bb9198cd1f531a5e1a2caac9ec427",
+        "tp": 11,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9565217391304348,
+        "count_wape": 0.08333333333333333,
+        "confirmation_p95_us": 402554,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "da3ddeb6b599630a9cbbc391b0e2b6b1f529a4a58bfea75efb4b64d0536186a6",
+        "tp": 11,
+        "fp": 0,
+        "fn_count": 1,
+        "f1": 0.9565217391304348,
+        "count_wape": 0.08333333333333333,
+        "confirmation_p95_us": 402554,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 39360000,
+        "false_positive_us": 1320000,
+        "false_negative_us": 1440000
+      }
+    },
+    "MVI_40774": {
+      "group": "night",
+      "recording_sha256": "bea4d69ddaa233608ae155853845e7da06518c2164f8e6587a20fd5a2cd528bd",
+      "mask_count": 4,
+      "frames": 475,
+      "data_fingerprint": "39d584500bf571bad08cd16989b3cd8794ac94d9419c77575a7511624a7afb7f",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "89a7e024579d203a1b50ebad175f9fc3d43b974777d81c7e19457e740c5f8422",
+        "tp": 4,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.8888888888888888,
+        "count_wape": 0.25,
+        "confirmation_p95_us": 354414,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "f161798e1d637120ca830ab921edcbc80e7885401ef02964b90b754d6068b89e",
+        "tp": 4,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.8888888888888888,
+        "count_wape": 0.25,
+        "confirmation_p95_us": 354414,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 37920000,
+        "false_positive_us": 200000,
+        "false_negative_us": 320000
+      }
+    },
+    "MVI_40775": {
+      "group": "night",
+      "recording_sha256": "fcfaa6998b0bcd14c9089b0134a4b63084cb50e1dbe2cfc58da678297abb76f7",
+      "mask_count": 6,
+      "frames": 488,
+      "data_fingerprint": "a0721e442044c3f62b81bd112b2f62f1a027e7e109faf19601202c12daad0547",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "1e83f167f9d27ff005c770274b993c94f1e7c24660987f41bf41fa6965de2190",
+        "tp": 24,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.9795918367346939,
+        "count_wape": 0.041666666666666664,
+        "confirmation_p95_us": 248782,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "5a610307e327ae6e4391c033f35c1603c4717694cd807c6762ab67fb0b093dae",
+        "tp": 24,
+        "fp": 1,
+        "fn_count": 0,
+        "f1": 0.9795918367346939,
+        "count_wape": 0.041666666666666664,
+        "confirmation_p95_us": 248782,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 38960000,
+        "false_positive_us": 1280000,
+        "false_negative_us": 200000
+      }
+    },
+    "MVI_40792": {
+      "group": "night",
+      "recording_sha256": "69d54e9760322491716c77ddf7f1091564a2f00ecc9815c383b295bc769f3b7d",
+      "mask_count": 4,
+      "frames": 905,
+      "data_fingerprint": "09f315733e0eae2c0ac58a146177efd37d53332a5c0c3ac473e847502a99791f",
+      "overall_regression": false,
+      "crossings_passed": true,
+      "passed": true,
+      "baseline": {
+        "bundle_id": "b6c976440ab913f11c5987a6b6b6cc52165f2965b717edc8cf10cfb3ad283c6e",
+        "tp": 4,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 205059,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "candidate": {
+        "bundle_id": "75db81a9250185f489fb923d8b0408296c641be895f9f5a0fe5b368b65812405",
+        "tp": 4,
+        "fp": 0,
+        "fn_count": 0,
+        "f1": 1,
+        "count_wape": 0,
+        "confirmation_p95_us": 205059,
+        "crossings_absolute": true,
+        "joint_absolute": true
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 72320000,
+        "false_positive_us": 120000,
+        "false_negative_us": 440000
+      }
+    },
+    "MVI_40793": {
+      "group": "night",
+      "recording_sha256": "bc371fc57fab3b1087a26951c6cd7cbfeaf672d3fe4c1dde29c2022dd8c6f3e9",
+      "mask_count": 3,
+      "frames": 980,
+      "data_fingerprint": "4d9eb090cea75a0587ece27bf7a8f1f068c1cb0646355ead50786e33cd80440d",
+      "overall_regression": false,
+      "crossings_passed": false,
+      "passed": false,
+      "baseline": {
+        "bundle_id": "584462ae0a080cbca7c2657db30e0d2314f27e85cb78b899e5f56beb0ca20ef4",
+        "tp": 32,
+        "fp": 0,
+        "fn_count": 5,
+        "f1": 0.927536231884058,
+        "count_wape": 0.13513513513513514,
+        "confirmation_p95_us": 381039,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "candidate": {
+        "bundle_id": "2ffd7a7a44071b9e66f393a1eba536a53b90e0b7b4cd3b4272a6f1e20243344b",
+        "tp": 32,
+        "fp": 0,
+        "fn_count": 5,
+        "f1": 0.927536231884058,
+        "count_wape": 0.13513513513513514,
+        "confirmation_p95_us": 381039,
+        "crossings_absolute": false,
+        "joint_absolute": false
+      },
+      "recovered": 0,
+      "lost": 0,
+      "occupancy": {
+        "passed": true,
+        "failed_checks": [],
+        "observed_us": 78320000,
+        "false_positive_us": 440000,
+        "false_negative_us": 360000
+      }
+    }
+  },
+  "passed": false
+}

@@ -1,0 +1,199 @@
+"""Replay schemas 11 and 12 on the same full-frame detections and queue regions."""
+
+import argparse
+import json
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from zipfile import BadZipFile, ZipFile
+
+import gram
+import gram_live as live
+import verify_crossings as crossings
+import verify_holdout as holdout
+import verify_night as ua
+import verify_queue as queue
+
+
+GROUPS = {"development": holdout.SEQUENCES | holdout.ADDITIONAL,
+          "additional": holdout.VALIDATION, "night": ua.LABELS}
+
+
+def night_input(args, archive, work, name, source):
+    tree = ua.read_labels(archive, name)
+    labels, _, ignored = ua.reference_data(tree, name, args.exe, work, holdout.STRIDE)
+    count = source["annotated_frames"]
+    if (len(labels["occupancy"]) != count - 1 or len(labels["crossings"]) != source["reference_crossings"]
+            or len(ignored) != source["ignored_regions"]):
+        raise ValueError(f"night labels changed for {name}")
+    digest = holdout.MODEL_DIGESTS[args.detector]
+    raw = args.night_recordings / ua.recording_name(name, args.detector)
+    metadata = {"images_sha256": source["images_sha256"],
+                "detections_sha256": source["detections_sha256"][args.detector]}
+    groups = ua.read_recording(raw, name, digest, count, metadata)
+    recording = work / "night.ndjson"
+    with recording.open("w", encoding="utf-8", newline="\n") as output:
+        # Masks apply only to queue occupancy, never to line evidence.
+        ua.resample(output, name, groups, digest, holdout.STRIDE, [])
+    return recording, labels["occupancy"], labels["crossings"], ignored
+
+
+def replay(args, work, name, recording, occupancy, truth, ignored):
+    bundle = gram.bundle_for(holdout.MODEL_DIGESTS[args.detector], 0.1, camera=name.lower())
+    masks = [[l / ua.WIDTH, t / ua.HEIGHT, r / ua.WIDTH, b / ua.HEIGHT] for l, t, r, b in ignored]
+    bundle["cameras"][0]["regions"][0]["queue"] = {"hold_ms": queue.HOLD_MS, "exclude_centers_xyxy": masks}
+    for schema in (11, 12):
+        gram.write_json(work / f"v{schema}.json", bundle | {"schema_version": schema})
+    gram.write_json(work / "occupancy.json", occupancy)
+    gram.write_json(work / "truth.json", truth)
+    report = holdout.run_audit(args.exe, work / "v11.json", work / "v12.json", recording,
+                               work / "truth.json" if truth else "--no-crossings", work / "occupancy.json")
+    area = report["occupancy"]
+    region, = area["regions"]
+    if (report["frames"] != len(occupancy) // holdout.STRIDE + 1
+            or report["baseline_gap_count"] or report["candidate_gap_count"]
+            or report["baseline_bundle_id"] == report["candidate_bundle_id"]
+            or report["negative_control"] != (not truth)
+            or area["camera_id"] != name.lower() or area["session_id"] != name.lower()
+            or region["baseline"] != region["candidate"]
+            or any(report[k] != v for k, v in holdout.LIMITS.items())
+            or any(area[k] != v for k, v in live.OCCUPANCY_LIMITS.items())):
+        raise ValueError(f"timeline, limits or queue results changed for {name}")
+    return report
+
+
+def score(report, side):
+    values = report[side]["score"]
+    absolute = (values["fp"] == 0 if report["negative_control"] else
+                values["f1"] >= report["minimum_f1"] and values["count_wape"] <= report["maximum_count_wape"])
+    p95 = report[f"{side}_confirmation_delay_us"]["p95"]
+    return {"bundle_id": report[f"{side}_bundle_id"],
+            **{k: values.get(k) for k in ("tp", "fp", "fn_count", "f1", "count_wape")},
+            "confirmation_p95_us": int(p95) if p95 is not None else None,
+            "crossings_absolute": absolute, "joint_absolute": absolute and report["occupancy"]["passed"]}
+
+
+def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None):
+    recording, _, _, ignored = inputs
+    digest = live.sha256(recording)
+    if pinned_day:
+        full, frozen = pinned_day
+        if digest != full["recording_sha256"] or digest != frozen["recording_sha256"]:
+            raise ValueError(f"detection digest mismatch for {name}")
+    report = replay(args, work, name, *inputs)
+    if report["baseline"]["score"] != expected or live.sha256(recording) != digest:
+        raise ValueError(f"crossing baseline or recording changed for {name}")
+    region, = report["occupancy"]["regions"]
+    old = region["baseline"]
+    before = score(report, "baseline")
+    if pinned_day:
+        # The older audit measured regression against motion. Compare the absolute metrics here.
+        pinned = frozen["results"]["queue"]
+        if (before["bundle_id"] != pinned["bundle_id"] or len(ignored) != frozen["mask_count"]
+                or any(old[k] != pinned[k] for k in ("false_positive_us", "false_negative_us",
+                                                     "error_fraction", "window_mae"))
+                or before["crossings_absolute"] != frozen["crossings_passed"]
+                or old["observed_us"] != frozen["observed_us"]
+                or report["data_fingerprint"] != full["v10"]["data_fingerprint"]
+                or report["baseline_confirmation_delay_us"] != full["v10"]["confirmation_delay_us"]):
+            raise ValueError(f"queue baseline or timeline changed for {name}")
+    gram.write_json(work / f"{name}.json", report)
+    return {"group": group, "recording_sha256": digest, "mask_count": len(ignored),
+            **{k: report[k] for k in ("frames", "data_fingerprint", "overall_regression", "crossings_passed", "passed")},
+            "baseline": before, "candidate": score(report, "candidate"),
+            **{k: len(report["reference_changes"][k]) for k in ("recovered", "lost")},
+            "occupancy": {"passed": region["passed"], "failed_checks": region["failed_checks"],
+                          **{k: int(old[k]) for k in ("observed_us", "false_positive_us", "false_negative_us")}}}
+
+
+def summarize(exe, work, scenes, names):
+    paths = [work / f"{name}.json" for name in names]
+    proc = subprocess.run([exe, "summarize", *paths], capture_output=True)
+    if proc.returncode not in (0, 3):
+        raise ValueError(proc.stderr.decode(errors="replace"))
+    totals = json.loads(proc.stdout)
+    if totals["passed"] != (proc.returncode == 0) or totals["total"] != len(names):
+        raise ValueError("native summary status mismatch")
+    del totals["cameras"]
+    rows = [scenes[name] for name in names]
+    for side in ("baseline", "candidate"):
+        for key in ("crossings_absolute", "joint_absolute"):
+            if totals[side][key] != sum(row[side][key] for row in rows):
+                raise ValueError(f"native summary disagrees with {side} {key}")
+    for key in ("recovered", "lost"):
+        if totals["transitions"][key] != sum(row[key] for row in rows):
+            raise ValueError(f"native summary disagrees with {key} events")
+    for key in ("false_positive_us", "false_negative_us"):
+        totals[key] = sum(row["occupancy"][key] for row in rows)
+    totals["regressed_scenes"] = [name for name in names if scenes[name]["overall_regression"]]
+    return totals
+
+
+def run(args):
+    suffix = args.detector.split("-")[-1]
+    root = crossings.ROOT / "verification"
+    day = crossings.read_json(root / ("holdout-v10.json" if suffix == "tiny" else "holdout-s-v10.json"))
+    prior = crossings.read_json(root / f"queue-{suffix}-v11.json")
+    night = crossings.read_json(root / "night-v10.json")
+    digest = holdout.MODEL_DIGESTS[args.detector]
+    if (day["model_sha256"] != digest or prior["model_sha256"] != digest
+            or night["model_sha256"][args.detector] != digest or prior["hold_ms"]["queue"] != queue.HOLD_MS
+            or day["protocol_sha256"] != holdout.V10_PROTOCOLS[args.detector]
+            or any(day[k] != list(GROUPS[k]) for k in ("development", "additional"))):
+        raise ValueError("unexpected detector, scene list or queue protocol")
+    selected, = [row for row in night["results"] if row["scope"] == "full" and row["stride"] == holdout.STRIDE]
+    path = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
+    with ZipFile(path) as archive, tempfile.TemporaryDirectory() as temp:
+        work = Path(temp)
+        ua.validate_split(archive)
+        scenes = {}
+        for group, names in GROUPS.items():
+            for name, spec in names.items():
+                if group == "night":
+                    inputs = night_input(args, archive, work, name, night["sources"][name])
+                    expected = selected[args.detector]["cameras"][name.lower()]
+                    scenes[name] = evaluate(args, work, group, name, inputs, expected)
+                else:
+                    full = day["scenes"][name]["full_frame"]
+                    recording = args.review_dir / f"{name}-detections.ndjson"
+                    occupancy, truth, _, ignored, _ = holdout.annotations(archive, name, spec, args.exe, work)
+                    inputs = recording, occupancy, truth, ignored
+                    scenes[name] = evaluate(args, work, group, name, inputs, full["v10"]["crossings"],
+                                            pinned_day=(full, prior["scenes"][name]))
+        summary = {group: summarize(args.exe, work, scenes, names) for group, names in GROUPS.items()}
+        if args.audit_dir:
+            args.audit_dir.mkdir(parents=True, exist_ok=True)
+            for name in scenes:
+                shutil.copyfile(work / f"{name}.json", args.audit_dir / f"{name}.json")
+    return {"detector": args.detector, "model_sha256": digest, "stride": holdout.STRIDE, "hold_ms": queue.HOLD_MS,
+            "baseline_schema": 11, "candidate_schema": 12, "crossing_limits": holdout.LIMITS,
+            "occupancy_limits": live.OCCUPANCY_LIMITS, "summary": summary, "scenes": scenes,
+            "passed": all(row["passed"] for row in summary.values())}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP, test XML ZIP or directory")
+    parser.add_argument("--review-dir", required=True, type=Path, help="schema 10 holdout review export")
+    parser.add_argument("--night-recordings", required=True, type=Path, help="original verify_night recordings")
+    parser.add_argument("--detector", required=True, choices=tuple(holdout.MODEL_DIGESTS))
+    parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
+    parser.add_argument("--audit-dir", type=Path, help="export native audits for the workbench")
+    parser.add_argument("--output", required=True, type=Path)
+    args = parser.parse_args()
+    try:
+        result = run(args)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=args.output.parent) as temp:
+            staged = Path(temp) / "report.json"
+            gram.write_json(staged, result)
+            staged.replace(args.output)
+    except (OSError, RuntimeError, KeyError, TypeError, ValueError, BadZipFile, ua.ET.ParseError) as error:
+        parser.error(str(error))
+    print(json.dumps(result["summary"], indent=2))
+    return 0 if result["passed"] else 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

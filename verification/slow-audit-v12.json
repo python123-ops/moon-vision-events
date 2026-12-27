@@ -1,0 +1,745 @@
+{
+  "schema_version": 1,
+  "data_fingerprint": "312388e54c610c70fe83329d243e3061bd3135683a5b3d51130aa8e61a076a1f",
+  "frames": 773,
+  "baseline_bundle_id": "6a0be6ec136c5fc90c80fb2026a4ac53c21716a0f97a8f4538879f849104f190",
+  "candidate_bundle_id": "e23e7ac78bd5f9f8067b3da6bbc811ca4f00281b04609100bd68e7c36833c018",
+  "baseline_gap_count": 0,
+  "candidate_gap_count": 0,
+  "event_tolerance_us": 500000,
+  "minimum_f1": 0.9,
+  "maximum_count_wape": 0.1,
+  "absolute_limits_met": false,
+  "max_metric_regression": 0.02,
+  "passed": false,
+  "overall_regression": false,
+  "regressed_scenes": [],
+  "baseline_confirmation_delay_us": {
+    "samples": 6,
+    "p50": "478829",
+    "p95": "1126249",
+    "max": "1126249"
+  },
+  "candidate_confirmation_delay_us": {
+    "samples": 7,
+    "p50": "528238",
+    "p95": "1165023",
+    "max": "1165023"
+  },
+  "baseline": {
+    "score": {
+      "tp": 5,
+      "fp": 1,
+      "fn_count": 4,
+      "precision": 0.8333333333333334,
+      "recall": 0.5555555555555556,
+      "f1": 0.6666666666666666,
+      "count_wape": 0.3333333333333333
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "metrics": {
+          "tp": 5,
+          "fp": 1,
+          "fn_count": 4,
+          "precision": 0.8333333333333334,
+          "recall": 0.5555555555555556,
+          "f1": 0.6666666666666666,
+          "count_wape": 0.3333333333333333
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22866562"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22751762"
+        },
+        "offset_us": "-114800"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26850058"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26721171"
+        },
+        "offset_us": "-128887"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51700000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51499726"
+        },
+        "offset_us": "-200274"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56960000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56821422"
+        },
+        "offset_us": "-138578"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "60007249"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "59973811"
+        },
+        "offset_us": "-33438"
+      }
+    ],
+    "missing": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "left_to_right",
+        "pts_us": "17666875"
+      },
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "17560000"
+      },
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "17866562"
+      },
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "46533125"
+      }
+    ],
+    "added": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "45913751"
+      }
+    ]
+  },
+  "candidate": {
+    "score": {
+      "tp": 6,
+      "fp": 1,
+      "fn_count": 3,
+      "precision": 0.8571428571428571,
+      "recall": 0.6666666666666666,
+      "f1": 0.75,
+      "count_wape": 0.2222222222222222
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "metrics": {
+          "tp": 6,
+          "fp": 1,
+          "fn_count": 3,
+          "precision": 0.8571428571428571,
+          "recall": 0.6666666666666666,
+          "f1": 0.75,
+          "count_wape": 0.2222222222222222
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "17560000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "17314977"
+        },
+        "offset_us": "-245023"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22866562"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22751762"
+        },
+        "offset_us": "-114800"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26850058"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26721171"
+        },
+        "offset_us": "-128887"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51700000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51499726"
+        },
+        "offset_us": "-200274"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56960000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56821422"
+        },
+        "offset_us": "-138578"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "60007249"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "59973811"
+        },
+        "offset_us": "-33438"
+      }
+    ],
+    "missing": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "left_to_right",
+        "pts_us": "17666875"
+      },
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "17866562"
+      },
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "46533125"
+      }
+    ],
+    "added": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "45913751"
+      }
+    ]
+  },
+  "changes": {
+    "score": {
+      "tp": 6,
+      "fp": 1,
+      "fn_count": 0,
+      "precision": 0.8571428571428571,
+      "recall": 1,
+      "f1": 0.9230769230769231,
+      "count_wape": 0.16666666666666666
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "metrics": {
+          "tp": 6,
+          "fp": 1,
+          "fn_count": 0,
+          "precision": 0.8571428571428571,
+          "recall": 1,
+          "f1": 0.9230769230769231,
+          "count_wape": 0.16666666666666666
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22751762"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22751762"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26721171"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26721171"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "45913751"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "45913751"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51499726"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "51499726"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56821422"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "56821422"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "59973811"
+        },
+        "candidate": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "59973811"
+        },
+        "offset_us": "0"
+      }
+    ],
+    "missing": [],
+    "added": [
+      {
+        "camera_id": "mvi_40891",
+        "session_id": "mvi_40891",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "17314977"
+      }
+    ]
+  },
+  "reference_changes": {
+    "matched_by_both": 5,
+    "missed_by_both": 3,
+    "lost": [],
+    "recovered": [
+      {
+        "reference": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "17560000"
+        },
+        "observed": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "17314977"
+        },
+        "offset_us": "-245023",
+        "evidence": {
+          "event_id": "bc7a0480fc2e81f55cbc9f310ab27b119533e0deb805e60621751370a0714c7d",
+          "track_id": 4,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 217,
+          "evidence_to_seq": 232,
+          "confirmation_xyxy": [
+            652.7091064453125,
+            245.99465942382812,
+            779.3456420898438,
+            362.1518249511719
+          ]
+        }
+      }
+    ],
+    "baseline_unmatched": [
+      {
+        "observed": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "45913751"
+        },
+        "evidence": {
+          "event_id": "2d20c66eb418cfd7bec296782e28a06ff8db5df6b7e93816043abf987aba9424",
+          "track_id": 1769,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 574,
+          "evidence_to_seq": 589,
+          "confirmation_xyxy": [
+            648.6629638671875,
+            257.03643798828125,
+            742.410400390625,
+            353.0617370605469
+          ]
+        }
+      }
+    ],
+    "candidate_unmatched": [
+      {
+        "observed": {
+          "camera_id": "mvi_40891",
+          "session_id": "mvi_40891",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "45913751"
+        },
+        "evidence": {
+          "event_id": "cd334792e0747b26be51003fe651417527896decc939b5ec061fe060bcb04a63",
+          "track_id": 1769,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 574,
+          "evidence_to_seq": 589,
+          "confirmation_xyxy": [
+            648.6629638671875,
+            257.03643798828125,
+            742.410400390625,
+            353.0617370605469
+          ]
+        }
+      }
+    ]
+  },
+  "timing_review": [
+    {
+      "missing_index": 2,
+      "added_index": 0,
+      "offset_us": "-619374"
+    }
+  ],
+  "kind": "camera.audit",
+  "negative_control": false,
+  "crossings_passed": false,
+  "occupancy": {
+    "camera_id": "mvi_40891",
+    "session_id": "mvi_40891",
+    "start_us": "0",
+    "end_us": "61760000",
+    "recording_fingerprint": "e5f94435d66e044a57a3678b16feca361370fd08453815314f22bb3d6f0c01be",
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1,
+    "max_metric_regression": 0.02,
+    "regions": [
+      {
+        "region_id": 1,
+        "baseline": {
+          "labelled_us": "61760000",
+          "observed_us": "61760000",
+          "false_positive_us": "1240000",
+          "false_negative_us": "2920000",
+          "coverage_fraction": 1,
+          "error_fraction": 0.06735751295336788,
+          "observed_windows": 7,
+          "window_mae": 0.06096103896103896,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "40000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "840000",
+              "false_negative_us": "0"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "50000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "320000",
+              "false_negative_us": "0"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "60000000",
+              "window_us": "10000000",
+              "observed_us": "1760000",
+              "false_positive_us": "80000",
+              "false_negative_us": "40000"
+            }
+          ],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "30000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "2800000"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "80000"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "60000000",
+              "window_us": "10000000",
+              "observed_us": "1760000",
+              "false_positive_us": "80000",
+              "false_negative_us": "40000"
+            }
+          ]
+        },
+        "candidate": {
+          "labelled_us": "61760000",
+          "observed_us": "61760000",
+          "false_positive_us": "1240000",
+          "false_negative_us": "2920000",
+          "coverage_fraction": 1,
+          "error_fraction": 0.06735751295336788,
+          "observed_windows": 7,
+          "window_mae": 0.06096103896103896,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "40000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "840000",
+              "false_negative_us": "0"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "50000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "320000",
+              "false_negative_us": "0"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "60000000",
+              "window_us": "10000000",
+              "observed_us": "1760000",
+              "false_positive_us": "80000",
+              "false_negative_us": "40000"
+            }
+          ],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "30000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "2800000"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "80000"
+            },
+            {
+              "camera_id": "mvi_40891",
+              "session_id": "mvi_40891",
+              "region_id": 1,
+              "window_start_us": "60000000",
+              "window_us": "10000000",
+              "observed_us": "1760000",
+              "false_positive_us": "80000",
+              "false_negative_us": "40000"
+            }
+          ]
+        },
+        "failed_checks": [],
+        "passed": true
+      }
+    ],
+    "passed": true
+  }
+}
