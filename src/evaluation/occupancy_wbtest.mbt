@@ -63,6 +63,7 @@ test "score the intersection of labelled and observed time across windows" {
   let result = evaluator.score()
   assert_eq(result.labelled_us, 1_600_000L)
   assert_eq(result.observed_us, 800_000L)
+  assert_eq(evaluator.observed_states(), (400_000L, 400_000L))
   assert_eq(result.false_positive_us, 200_000L)
   assert_eq(result.false_negative_us, 100_000L)
   assert_eq(result.coverage_fraction, 0.5)

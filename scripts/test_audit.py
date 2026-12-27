@@ -88,6 +88,58 @@ class CameraAuditTest(unittest.TestCase):
         self.assertEqual(report["passed"], expected == 0)
         return report
 
+    def test_camera_summary_rejects_a_duplicate_and_keeps_failed_scenes(self):
+        args = [EXE, "summarize", "verification/negative-v10.json"]
+        self.assertEqual(json.loads(subprocess.check_output(args))["passed_count"], 1)
+        result = subprocess.run([*args, "verification/cloudy-v10.json"], capture_output=True)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        summary = json.loads(result.stdout)
+        self.assertEqual((summary["total"], summary["passed_count"], summary["candidate"]["tp"]), (2, 1, 20))
+        self.assertEqual(summary["negative_controls"], 1)
+        result = subprocess.run([*args, args[-1]], capture_output=True)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn(b"overlapping audits", result.stderr)
+        self.assertFalse(result.stdout)
+
+    def test_calibration_checks_the_frozen_choice_on_a_different_session(self):
+        config = self.candidate | {"schema_version": 10}
+        verify.write_json(self.folder / "base.json", config)
+
+        def recording(session, x, occupied):
+            rows = []
+            for i in range(31):
+                row = verify.frame(config, "gate", session, i + 1, x, interval=100_000)
+                if i < 10:
+                    row["detections"] = []
+                rows.append(row)
+            labels = [label | {"session_id": session, "start_us": 0, "end_us": 1_000_000, "occupied": False}
+                      for label in self.labels]
+            labels += [label | {"start_us": 1_000_000, "end_us": 3_000_000,
+                                "occupied": occupied and label["region_id"] == 1} for label in labels]
+            path = self.folder / (session + ".ndjson")
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+            verify.write_json(path.with_suffix(".json"), labels)
+            return [path, path.with_suffix(".json")]
+
+        train = recording("train", 30, True)
+        args = [EXE, "calibrate", self.folder / "base.json", *train]
+        report = json.loads(subprocess.check_output([*args, *recording("day", 31, True)]))
+        self.assertEqual(report["decision"], "candidate")
+        self.assertEqual(report["selected_regions"], [1])
+        regions = report["candidate"]["cameras"][0]["regions"]
+        self.assertIsNone(regions[0].get("motion"))
+        self.assertEqual(regions[1], config["cameras"][0]["regions"][1])
+        failure = subprocess.run([*args, *recording("rain", 32, False)], capture_output=True)
+        self.assertEqual(failure.returncode, 3, failure.stderr)
+        rejected = json.loads(failure.stdout)
+        self.assertEqual(rejected["selected_regions"], [1])
+        self.assertFalse(rejected["validation"]["passed"])
+        self.assertIsNone(rejected["candidate"])
+        for repeated in (train, recording("renamed", 30, True)):
+            invalid = subprocess.run([*args, *repeated], capture_output=True)
+            self.assertEqual(invalid.returncode, 2)
+            self.assertEqual(invalid.stdout, b"")
+
     def test_binary_version_matches_module(self):
         version = re.search(r'^version = "([^"]+)"', Path("moon.mod").read_text(), re.MULTILINE)[1]
         self.assertEqual(subprocess.check_output([EXE, "--version"], text=True).strip(),

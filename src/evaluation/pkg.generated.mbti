@@ -38,6 +38,7 @@ pub fn Match::to_json(Self) -> @json.Json
 
 type OccupancyEvaluator
 pub fn OccupancyEvaluator::observe(Self, @engine.Occupancy, Int64) -> Unit raise @engine.VisionError
+pub fn OccupancyEvaluator::observed_states(Self) -> (Int64, Int64)
 pub fn OccupancyEvaluator::parse(String, @engine.Bundle) -> Self raise
 pub fn OccupancyEvaluator::report(Self) -> @json.Json
 pub fn OccupancyEvaluator::score(Self) -> OccupancyScore

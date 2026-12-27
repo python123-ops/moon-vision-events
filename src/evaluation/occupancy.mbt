@@ -86,6 +86,7 @@ struct OccupancyEvaluator {
   window_us : Int64
   labelled_us : Int64
   mut observed_us : Int64
+  mut observed_occupied_label_us : Int64
   mut false_positive_us : Int64
   mut false_negative_us : Int64
   errors : OccupancyErrors
@@ -187,6 +188,7 @@ pub fn OccupancyEvaluator::parse(
     window_us: bundle.window_us,
     labelled_us,
     observed_us: 0L,
+    observed_occupied_label_us: 0L,
     false_positive_us: 0L,
     false_negative_us: 0L,
     errors: { positive: [], negative: [], },
@@ -242,6 +244,9 @@ pub fn OccupancyEvaluator::observe(
     if overlap > 0L {
       track.window_observed += overlap
       self.observed_us += overlap
+      if label.occupied {
+        self.observed_occupied_label_us += overlap
+      }
       if label.occupied && slice.occupied_us == 0L {
         self.false_negative_us += overlap
         track.window_fn += overlap
@@ -255,6 +260,18 @@ pub fn OccupancyEvaluator::observe(
     }
     track.index += 1
   }
+}
+
+///|
+/// Return observed reference time (occupied, empty) in microseconds.
+/// Gaps in the detector timeline supply no evidence for either state.
+pub fn OccupancyEvaluator::observed_states(
+  self : OccupancyEvaluator,
+) -> (Int64, Int64) {
+  (
+    self.observed_occupied_label_us,
+    self.observed_us - self.observed_occupied_label_us,
+  )
 }
 
 ///|

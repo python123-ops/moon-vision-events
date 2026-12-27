@@ -5,11 +5,24 @@ priv struct AuditRun {
   labels : @evaluation.RegionAudit
   mut last_pts : Int64?
   mut recording : String
+  mut detections : String?
 }
 
 ///|
-fn AuditRun::new(labels : @evaluation.RegionAudit) -> AuditRun {
-  { labels, last_pts: None, recording: "", }
+fn AuditRun::new(
+  labels : @evaluation.RegionAudit,
+  calibration~ : Bool = false,
+) -> AuditRun {
+  {
+    labels,
+    last_pts: None,
+    recording: "",
+    detections: if calibration {
+      Some("")
+    } else {
+      None
+    },
+  }
 }
 
 ///|
@@ -41,6 +54,13 @@ fn AuditRun::observe(
     raise @engine.Invalid("audit requires increasing media timestamps")
   }
   self.last_pts = Some(frame.pts_us)
+  if self.detections is Some(previous) {
+    // Re-labelling a recording with another session ID cannot make it a second sample.
+    let boxes = ToJson::to_json(frame.detections).stringify()
+    self.detections = Some(
+      @engine.sha256_text("\{previous}/\{frame.width}/\{frame.height}/\{boxes}"),
+    )
+  }
   for slice in slices {
     guard self.labels.regions.get(slice.region_id) is Some(evaluator) else {
       raise @engine.Invalid("unlabelled audit region")
