@@ -4,15 +4,34 @@ priv struct Counts {
   mut fp : Int64
   mut fn_count : Int64
   mut absolute_error : Int64
+  mut crossings_absolute : Int32
+  mut joint_absolute : Int32
 }
 
 ///|
 fn Counts::new() -> Counts {
-  { tp: 0, fp: 0, fn_count: 0, absolute_error: 0, }
+  {
+    tp: 0,
+    fp: 0,
+    fn_count: 0,
+    absolute_error: 0,
+    crossings_absolute: 0,
+    joint_absolute: 0,
+  }
 }
 
 ///|
-fn Counts::add(self : Counts, score : @evaluation.Score) -> Unit {
+fn Counts::add(
+  self : Counts,
+  score : @evaluation.Score,
+  areas_pass : Bool,
+) -> Unit {
+  if absolute_crossings(score) {
+    self.crossings_absolute += 1
+    if areas_pass {
+      self.joint_absolute += 1
+    }
+  }
   self.tp += score.tp.to_int64()
   self.fp += score.fp.to_int64()
   self.fn_count += score.fn_count.to_int64()
@@ -46,6 +65,8 @@ fn Counts::report(self : Counts) -> Json {
     "fn_count": self.fn_count.to_double(),
     "f1": f1,
     "count_wape": wape,
+    "crossings_absolute": self.crossings_absolute,
+    "joint_absolute": self.joint_absolute,
   }
 }
 
@@ -59,6 +80,7 @@ priv struct Totals {
   mut crossing_regressions : Int32
   baseline : Counts
   candidate : Counts
+  transitions : Transitions
 }
 
 ///|
@@ -72,16 +94,12 @@ fn Totals::new() -> Totals {
     crossing_regressions: 0,
     baseline: Counts::new(),
     candidate: Counts::new(),
+    transitions: Transitions::new(),
   }
 }
 
 ///|
-fn Totals::add(
-  self : Totals,
-  row : Audit,
-  before : @evaluation.Score,
-  after : @evaluation.Score,
-) -> Unit {
+fn Totals::add(self : Totals, row : Audit, checked : CheckedAudit) -> Unit {
   self.total += 1
   if row.passed {
     self.passed_count += 1
@@ -98,8 +116,9 @@ fn Totals::add(
   if row.overall_regression {
     self.crossing_regressions += 1
   }
-  self.baseline.add(before)
-  self.candidate.add(after)
+  self.baseline.add(checked.before, checked.baseline_areas)
+  self.candidate.add(checked.after, checked.candidate_areas)
+  self.transitions.add(checked, row.passed)
 }
 
 ///|
@@ -113,6 +132,7 @@ fn Totals::report(self : Totals, fields : Map[String, Json]) -> Json {
   fields["crossing_regressions"] = @json.to_json(self.crossing_regressions)
   fields["baseline"] = self.baseline.report()
   fields["candidate"] = self.candidate.report()
+  fields["transitions"] = @json.to_json(self.transitions)
   Json::object(fields)
 }
 
@@ -229,8 +249,9 @@ pub fn summarize(reports : Array[String]) -> Json raise {
   let cameras : Map[String, Camera] = Map([])
   for index, text in reports {
     try {
-      let audit : Audit = @json.from_json(@wire.parse(text, 20))
-      let (before, after) = audit.validate()
+      let source = @wire.parse(text, 20)
+      let audit : Audit = @json.from_json(source)
+      let checked = audit.validate(source)
       let id = audit.occupancy.camera_id
       if !cameras.contains(id) {
         cameras[id] = {
@@ -243,8 +264,8 @@ pub fn summarize(reports : Array[String]) -> Json raise {
       }
       let camera = cameras[id]
       camera.record(audit)
-      camera.totals.add(audit, before, after)
-      totals.add(audit, before, after)
+      camera.totals.add(audit, checked)
+      totals.add(audit, checked)
     } catch {
       @engine.Invalid(message) =>
         raise @engine.Invalid("audit \{index + 1}: \{message}")

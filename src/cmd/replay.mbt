@@ -327,6 +327,9 @@ async fn write_comparison(
       candidate.evidence,
     ),
   }
+  if next_bundle.schema_version >= 12 && report is Object(fields) {
+    fields["timing_review"] = ToJson::to_json(@evaluation.timing_review(after))
+  }
   if regions is Some((_, result)) && report is Object(fields) {
     fields["kind"] = "camera.audit"
     fields["negative_control"] = ToJson::to_json(negative)

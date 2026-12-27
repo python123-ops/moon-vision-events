@@ -1,8 +1,9 @@
 ///|
-#derive(FromJson)
+#derive(FromJson, ToJson)
 priv struct EventPair {
   reference : @evaluation.ReferenceEvent
   candidate : @evaluation.ReferenceEvent
+  offset_us : Int64
 }
 
 ///|
@@ -144,7 +145,7 @@ fn Duration::checked(
 }
 
 ///|
-fn Scope::validate(scope : Scope) -> Unit raise {
+fn Scope::validate(scope : Scope) -> (Bool, Bool) raise {
   guard @engine.identifier(scope.camera_id) &&
     @engine.identifier(scope.session_id) &&
     digest(scope.recording_fingerprint) &&
@@ -160,6 +161,8 @@ fn Scope::validate(scope : Scope) -> Unit raise {
     raise @engine.Invalid("invalid recording scope or occupancy limits")
   }
   let ids = Map([])
+  let mut baseline_ok = true
+  let mut candidate_ok = true
   for region in scope.regions {
     let a = region.baseline.checked(scope.end_us - scope.start_us)
     let b = region.candidate.checked(scope.end_us - scope.start_us)
@@ -173,11 +176,14 @@ fn Scope::validate(scope : Scope) -> Unit raise {
         "duplicate region or inconsistent occupancy verdict",
       )
     }
+    baseline_ok = baseline_ok && occupancy_failures(a, a).is_empty()
+    candidate_ok = candidate_ok && occupancy_failures(b, b).is_empty()
     ids[region.region_id] = ()
   }
   guard scope.passed == scope.regions.iter().all(r => r.passed) else {
     raise @engine.Invalid("inconsistent region totals")
   }
+  (baseline_ok, candidate_ok)
 }
 
 ///|
@@ -196,7 +202,7 @@ fn Scope::contains_event(scope : Scope, e : @evaluation.ReferenceEvent) -> Bool 
 fn Events::checked(
   self : Events,
   scope : Scope,
-) -> (@evaluation.Score, Array[@evaluation.ReferenceEvent]) raise {
+) -> (@evaluation.EventReport, Array[@evaluation.ReferenceEvent]) raise {
   let truth = self.matched.map(row => row.reference) + self.missing
   let observed = self.matched.map(row => row.candidate) + self.added
   guard truth
@@ -207,16 +213,16 @@ fn Events::checked(
   }
   let actual = @evaluation.evaluate(truth, observed)
   guard actual.score.to_json() == self.score &&
-    actual.matched.length() == self.matched.length() else {
+    @json.to_json(actual.matched) == @json.to_json(self.matched) &&
+    @json.to_json(actual.missing) == @json.to_json(self.missing) &&
+    @json.to_json(actual.added) == @json.to_json(self.added) else {
     raise @engine.Invalid("crossing score disagrees with events")
   }
-  (actual.score, truth)
+  (actual, truth)
 }
 
 ///|
-fn Audit::validate(
-  audit : Audit,
-) -> (@evaluation.Score, @evaluation.Score) raise {
+fn Audit::validate(audit : Audit, source : Json) -> CheckedAudit raise {
   let area = audit.occupancy
   guard audit.kind == "camera.audit" &&
     audit.schema_version == 1 &&
@@ -232,7 +238,7 @@ fn Audit::validate(
       "expected a camera.audit v1 report with standard limits",
     )
   }
-  area.validate()
+  let areas = area.validate()
   let (before, a) = audit.baseline.checked(area)
   let (after, b) = audit.candidate.checked(area)
   let keys = (rows : Array[@evaluation.ReferenceEvent]) => {
@@ -243,16 +249,10 @@ fn Audit::validate(
   guard keys(a) == keys(b) && a.is_empty() == audit.negative_control else {
     raise @engine.Invalid("mismatched crossing references or negative control")
   }
-  let limits = if audit.negative_control {
-    after.fp == 0
-  } else {
-    after.f1 >= MINIMUM_F1 &&
-    after.count_wape is Some(err) &&
-    err <= MAXIMUM_COUNT_WAPE
-  }
+  let limits = absolute_crossings(after.score)
   let regression = @evaluation.regression(
-    before,
-    after,
+    before.score,
+    after.score,
     maximum_loss=MAXIMUM_REGRESSION,
   )
   let expected = if regression {
@@ -267,5 +267,5 @@ fn Audit::validate(
     audit.passed == (audit.crossings_passed && area.passed) else {
     raise @engine.Invalid("inconsistent audit verdict")
   }
-  (before, after)
+  checked_audit(areas, source, before, after)
 }
