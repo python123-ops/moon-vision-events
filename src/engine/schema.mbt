@@ -255,6 +255,7 @@ fn is_sha256(value : String) -> Bool {
 pub fn Bundle::id(self : Bundle) -> String {
   let algorithm = match self.schema_version {
     1 => "moon-vision-events/0.1:mbmot/0.3.1"
+    9 => "moon-vision-events/occupancy-v9:mbmot/0.3.1"
     8 => "moon-vision-events/occupancy-v8:mbmot/0.3.1"
     7 => "moon-vision-events/line-v7:mbmot/0.3.1"
     6 => "moon-vision-events/line-v6:mbmot/0.3.1"
@@ -412,7 +413,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 8 &&
+    self.schema_version <= 9 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&

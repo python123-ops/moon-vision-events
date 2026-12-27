@@ -56,11 +56,21 @@ fn MotionRule::validate(self : MotionRule) -> Unit raise VisionError {
 }
 
 ///|
-fn MotionRule::applies(self : MotionRule, x : Double, y : Double) -> Bool {
+fn MotionRule::applies(
+  self : MotionRule,
+  x : Double,
+  y : Double,
+  margin~ : Double = 0.0,
+) -> Bool {
   guard self.zones_xyxy is Some(zones) else { return true }
   zones
   .iter()
-  .any(zone => zone[0] <= x && x <= zone[2] && zone[1] <= y && y <= zone[3])
+  .any(zone => {
+    zone[0] - margin <= x &&
+    x <= zone[2] + margin &&
+    zone[1] - margin <= y &&
+    y <= zone[3] + margin
+  })
 }
 
 ///|
@@ -71,10 +81,18 @@ fn MotionRule::observe(
   y : Double,
   pts_us : Int64,
   confirm~ : Bool = false,
+  hysteresis~ : Bool = false,
 ) -> MotionAnchor {
   // A brief excursion across a motion-zone edge must not bypass the filter
   // while the spatial analyzer still considers this track inside the region.
-  let outside_frames = if self.applies(x, y) {
+  // Enter at the configured boundary. Only a track already under the
+  // motion filter must clear an extra displacement before beginning exit.
+  let margin = if hysteresis && previous is Some({ outside_frames: 0, .. }) {
+    self.min_displacement
+  } else {
+    0.0
+  }
+  let outside_frames = if self.applies(x, y, margin~) {
     0
   } else {
     previous.map(anchor => anchor.outside_frames).unwrap_or(0) + 1
@@ -110,7 +128,53 @@ fn MotionRule::observe(
 }
 
 ///|
-fn CameraSession::region_counts(
+/// Keep the last visible observation for each independent region and track.
+/// A positive dwell counts frames since the first confirmed in-region sample.
+priv struct MotionSample {
+  anchor : MotionAnchor
+  dwell : Int32
+  eligible : Bool
+}
+
+///|
+/// Reconcile only the interval ending at this observation. MBMOT includes
+/// the candidate frames in dwell, so an exact span excludes interrupted
+/// confirmations and boundary points. No earlier interval is rewritten.
+fn MotionSample::interval_delta(
+  self : MotionSample,
+  current : MotionSample,
+  exit_dwell : Int32?,
+  stable : Int32,
+) -> Int32 {
+  guard stable >= 2 else { return 0 }
+  let was_inside = self.dwell > 0
+  let counted = was_inside && self.eligible
+  if exit_dwell is Some(completed) &&
+    counted &&
+    self.dwell - completed == stable - 1 {
+    return -1
+  }
+  // A newly confirmed motion step is never projected backwards. Both
+  // samples must already qualify, or jointly confirm leaving a motion zone.
+  let eligible = self.eligible ||
+    (
+      self.anchor.outside_frames == stable - 1 &&
+      current.anchor.outside_frames == stable
+    )
+  if !counted &&
+    eligible &&
+    current.eligible &&
+    current.dwell > 0 &&
+    (was_inside || current.dwell == stable) {
+    return 1
+  }
+  0
+}
+
+///|
+/// Consume the prior counts and stage the next observation. Even if a track
+/// disappears, its last confirmed count still covers the preceding interval.
+fn CameraSession::advance_regions(
   self : CameraSession,
   bundle : Bundle,
   regions : Array[RegionRule],
@@ -118,45 +182,77 @@ fn CameraSession::region_counts(
   tracks : Array[@mbmot.Track],
   spatial : @analytics.AnalyticsFrame,
 ) -> Array[(Int32, Int32)] {
+  let interval = self.counts
   let counts = spatial.region_counts()
   guard regions.iter().any(region => region.motion is Some(_)) else {
-    return counts.map(region => (region.region_id(), region.current_occupancy()))
+    self.counts = counts.map(region => {
+      (region.region_id(), region.current_occupancy())
+    })
+    return interval
   }
   let confirm = bundle.schema_version >= 8
+  let reconcile = bundle.schema_version >= 9
   let leave_frames = if confirm { bundle.stable_frames } else { 1 }
   let filtered : Map[Int32, Int32] = Map([])
+  let corrections : Map[Int32, Int32] = Map([])
   let inside = Map([])
   for occupant in spatial.occupants() {
-    inside[(occupant.region_id(), occupant.track_id())] = ()
+    inside[(occupant.region_id(), occupant.track_id())] = occupant.dwell_frames()
+  }
+  let exits = Map([])
+  if reconcile {
+    for event in spatial.events() {
+      if event is RegionExited(region_id~, track_id~, dwell_frames~) {
+        exits[(region_id, track_id)] = dwell_frames
+      }
+    }
   }
   let next = Map([])
-  // Learn motion before entry. Retaining only visible tracks breaks evidence on loss.
   for region in regions {
     guard region.motion is Some(rule) else { continue }
-    filtered[region.id] = 0
+    let mut total = 0
+    let mut delta = 0
     for track in tracks {
       let key = (region.id, track.track_id())
       let (x, y) = frame.bottom_center(track.bbox())
+      let previous = self.motion.get(key)
       let anchor = rule.observe(
-        self.motion.get(key),
+        previous.map(sample => sample.anchor),
         x,
         y,
         frame.pts_us,
         confirm~,
+        hysteresis=reconcile,
       )
-      next[key] = anchor
-      if inside.contains(key) &&
-        (
-          frame.pts_us < anchor.active_until_us ||
-          anchor.outside_frames >= leave_frames
-        ) {
-        filtered[region.id] = filtered[region.id] + 1
+      let sample : MotionSample = {
+        anchor,
+        dwell: inside.get(key).unwrap_or(0),
+        eligible: frame.pts_us < anchor.active_until_us ||
+        anchor.outside_frames >= leave_frames,
       }
+      if sample.dwell > 0 && sample.eligible {
+        total += 1
+      }
+      if reconcile && previous is Some(old) {
+        delta += old.interval_delta(sample, exits.get(key), leave_frames)
+      }
+      next[key] = sample
+    }
+    filtered[region.id] = total
+    if delta != 0 {
+      corrections[region.id] = delta
     }
   }
   self.motion = next
-  counts.map(region => {
+  self.counts = counts.map(region => {
     let id = region.region_id()
     (id, filtered.get(id).unwrap_or(region.current_occupancy()))
   })
+  for index, item in interval {
+    let (id, count) = item
+    if corrections.get(id) is Some(delta) {
+      interval[index] = (id, count + delta)
+    }
+  }
+  interval
 }

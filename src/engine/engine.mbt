@@ -14,7 +14,7 @@ priv struct CameraSession {
   spatial : @analytics.SpatialAnalyzer
   mut frames : Int32
   mut counts : Array[(Int32, Int32)]
-  mut motion : Map[(Int32, Int32), MotionAnchor]
+  mut motion : Map[(Int32, Int32), MotionSample]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
   mut finite_lines : Map[(Int32, Int32), CrossingState]
   mut passages : Array[Passage]
@@ -222,17 +222,18 @@ pub fn Engine::apply(
   } else {
     self.finite_events(session, state.config.lines, frame, tracks)
   }
-  let occupancy = match state.previous {
-    Some(previous) => self.occupancy_slices(session, frame, previous.pts_us)
-    None => []
-  }
-  session.counts = session.region_counts(
+  let interval = session.advance_regions(
     self.bundle,
     state.config.regions,
     frame,
     tracks,
     spatial,
   )
+  let occupancy = match state.previous {
+    Some(previous) =>
+      self.occupancy_slices(session, frame, previous.pts_us, interval)
+    None => []
+  }
   session.frames += 1
   state.cursor = Some((frame.session_id, frame.seq))
   state.previous = Some({
@@ -369,6 +370,7 @@ fn Engine::occupancy_slices(
   session : CameraSession,
   frame : DetectionFrame,
   previous_pts : Int64,
+  interval : Array[(Int32, Int32)],
 ) -> Array[Occupancy] {
   let slices = []
   let size = self.bundle.window_us
@@ -377,7 +379,7 @@ fn Engine::occupancy_slices(
     let window = start / size * size
     let stop = (window + size).min(frame.pts_us)
     let duration = stop - start
-    for pair in session.counts {
+    for pair in interval {
       let (region, count) = pair
       slices.push({
         bundle_id: self.bundle_id,

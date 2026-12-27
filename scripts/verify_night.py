@@ -375,8 +375,8 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--workers", type=int, default=4, help="JPEG workers per model, one CPU thread per ONNX call")
     parser.add_argument("--reuse-recordings", type=Path)
-    parser.add_argument("--bundle-schema", type=int, choices=(6, 7, 8), default=6,
-                        help="schemas 7 and 8 compare against the prior schema for each fixed detector")
+    parser.add_argument("--bundle-schema", type=int, choices=(6, 7, 8, 9), default=6,
+                        help="schemas 7 and later compare against the prior schema for each fixed detector")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     if not 1 <= args.workers <= 16:

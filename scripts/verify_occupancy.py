@@ -13,8 +13,8 @@ SHARED = ("recording_sha256", "data_fingerprint", "frames", "gap_count", "confir
 
 
 def compare(baseline, candidate):
-    if (baseline["bundle_schema"], candidate["bundle_schema"]) != (7, 8):
-        raise ValueError("expected schemas 7 and 8")
+    if (baseline["bundle_schema"], candidate["bundle_schema"]) not in ((7, 8), (8, 9)):
+        raise ValueError("expected schemas 7 and 8 or 8 and 9")
     if {k: v for k, v in baseline.items() if k not in ("results", "bundle_schema")} != {
             k: v for k, v in candidate.items() if k not in ("results", "bundle_schema")}:
         raise ValueError("recording conditions or evaluation limits differ")
@@ -25,7 +25,8 @@ def compare(baseline, candidate):
                 or any(a["occupancy"][key] != b["occupancy"][key] for key in ("labelled_us", "observed_us"))):
             raise ValueError(f"{mode}: input, observed durations, or crossing results changed")
         row = {key: a[key] for key in SHARED}
-        for version, result in (("v7", a), ("v8", b)):
+        for source, result in ((baseline, a), (candidate, b)):
+            version = f"v{source['bundle_schema']}"
             row[version] = {key: result[key] for key in ("occupancy_limits_met", "failed_occupancy_metrics")}
             row[version]["occupancy"] = result["occupancy"]
             row[version]["manual_box_error_fraction"] = result["manual_boxes"]["occupancy"]["error_fraction"]
@@ -41,6 +42,7 @@ def main():
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--motion-rule", type=Path, default=Path("examples/urban1-motion.json"))
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
+    parser.add_argument("--candidate-schema", type=int, choices=(8, 9), default=8)
     parser.add_argument("--output", type=Path, required=True)
     parser.set_defaults(queue_aware=True, fps=12.5, threads=1)
     args = parser.parse_args()
@@ -49,7 +51,8 @@ def main():
     digest = live.sha256(args.model)
     motion = live.read_motion_rule(args.motion_rule)
     reports = []
-    for schema in (7, 8):
+    versions = (args.candidate_schema - 1, args.candidate_schema)
+    for schema in versions:
         bundle = live.urban_bundle(digest, motion, schema=schema)
         with tempfile.TemporaryDirectory() as tmp:
             report = live.evaluate_streams(args, Path(tmp), bundle)
@@ -57,7 +60,7 @@ def main():
         reports.append(report)
     before, after = reports
     result = {k: v for k, v in after.items() if k not in ("results", "bundle_schema")}
-    result.update(model_sha256=digest, baseline_schema=7, candidate_schema=8,
+    result.update(model_sha256=digest, baseline_schema=versions[0], candidate_schema=versions[1],
                   selected_mode="queue", target_fps=args.fps, cpu_threads=args.threads,
                   results=compare(before, after))
     status = live.replay_status(after, True)
@@ -65,8 +68,8 @@ def main():
     args.output.parent.mkdir(parents=True, exist_ok=True)
     gram.write_json(args.output, result)
     for mode, row in result["results"].items():
-        print(mode, "crossings", row["crossing_limits_met"], "occupancy", row["v8"]["occupancy_limits_met"],
-              "error", *(row[key]["occupancy"]["error_fraction"] for key in ("v7", "v8")))
+        print(mode, "crossings", row["crossing_limits_met"], "occupancy", row[f"v{versions[1]}"]["occupancy_limits_met"],
+              "error", *(row[f"v{v}"]["occupancy"]["error_fraction"] for v in versions))
     return status
 
 

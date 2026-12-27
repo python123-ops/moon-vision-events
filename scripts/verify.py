@@ -32,6 +32,7 @@ HISTORICAL_REPLAYS = {
     6: "c0bc8c24e0d41032e2e15473b236ea856e84373e921101af46091b92840373e7",
     7: "e24008e0f1206006c6d8901a591c172b18f715587b717514544b0a20ad601f55",
     8: "e44e5a8ef515207b2e4ec74a64d89a56db023465ba3a4540635cab6076cf17f5",
+    9: "882d2517db69a6c8558376363125226de2f4c8a53018d33eb47090d61b5565cc",
 }
 
 
@@ -524,11 +525,14 @@ def bundle_switch(stack, args, workspace):
             assert int(summary["retained_events"]) == len(expected)
             report[case] = {"v6_events": 0, "v7_events": 1, "preserved_after_rollback": True,
                             "event_id": events[0]["event_id"]}
-            if args.bundle_schema == 8:
-                if not lateral:
-                    event, = session_page(base, "events", "camera=external&session=turn-v8")
-                    assert event["bundle_id"] == bundle_ids[7]
-                report[case].update(v8_events=1, v8_event_id=events[1]["event_id"] if lateral else event["event_id"])
+            for version in range(8, args.bundle_schema + 1):
+                if lateral:
+                    event = events[version - 7]
+                else:
+                    event, = session_page(base, "events", f"camera=external&session=turn-v{version}")
+                assert event["bundle_id"] == bundle_ids[version - 1]
+                report[case][f"v{version}_events"] = 1
+                report[case][f"v{version}_event_id"] = event["event_id"]
     return report
 
 
@@ -767,7 +771,7 @@ def main():
     suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
               "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=range(1, 9), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=range(1, 10), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
