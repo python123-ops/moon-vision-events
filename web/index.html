@@ -353,6 +353,7 @@
           <button id="example" hidden>载入演示对比</button>
           <button id="audit-example" hidden>双区域验收</button>
           <button id="rain-example" hidden>雨天误计复测</button>
+          <button id="queue-example" hidden>排队区漏报复测</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -454,6 +455,7 @@
   <script type="application/json" id="example-clips">null</script>
   <script type="application/json" id="example-audit">null</script>
   <script type="application/json" id="example-rain">null</script>
+  <script type="application/json" id="example-queue">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -1335,19 +1337,24 @@
       $("no-report").hidden = true;
       notify("compare-notice");
     }
-    async function loadComparison(file, demo = "example-comparison") {
+    const demos = [
+      ["example", "example-comparison", "演示对比"],
+      ["audit-example", "example-audit", "合成轨迹 · 配置 8 → 9"],
+      ["rain-example", "example-rain", "UA-DETRAC 雨天 · 配置 9 → 10"],
+      ["queue-example", "example-queue", "UA-DETRAC 排队区 · 配置 10 → 11"]
+    ];
+    const inputs = [$("comparison"), ...demos.map(([button]) => $(button))];
+    async function loadComparison(file, demo, title) {
       $("report").hidden = true;
       $("no-report").hidden = false;
-      $("comparison").disabled = $("example").disabled = $("audit-example").disabled = $("rain-example").disabled = true;
+      for (const input of inputs) input.disabled = true;
       try {
         const raw = file ? await file.text() : $(demo).textContent;
-        const title = demo === "example-audit" ? "合成轨迹 · 配置 8 → 9" :
-          demo === "example-rain" ? "UA-DETRAC 雨天 · 配置 9 → 10" : "演示对比";
         showComparison(JSON.parse(raw), file ? file.name : title);
       } catch {
         notify("compare-notice", "无法读取对比报告。请使用 compare 或 audit 命令生成的完整 JSON。", true);
       } finally {
-        $("comparison").disabled = $("example").disabled = $("audit-example").disabled = $("rain-example").disabled = false;
+        for (const input of inputs) input.disabled = false;
       }
     }
     $("comparison").onchange = e => {
@@ -1355,13 +1362,11 @@
       e.target.value = "";
       if (file) void loadComparison(file);
     };
-    $("example").hidden = $("example-comparison").textContent.trim() === "null";
+    for (const [button, source, title] of demos) {
+      $(button).hidden = $(source).textContent.trim() === "null";
+      $(button).onclick = () => loadComparison(null, source, title);
+    }
     $("demo-note").hidden = $("example").hidden;
-    $("example").onclick = () => loadComparison();
-    $("audit-example").hidden = $("example-audit").textContent.trim() === "null";
-    $("audit-example").onclick = () => loadComparison(null, "example-audit");
-    $("rain-example").hidden = $("example-rain").textContent.trim() === "null";
-    $("rain-example").onclick = () => loadComparison(null, "example-rain");
 
     today();
     void health();
