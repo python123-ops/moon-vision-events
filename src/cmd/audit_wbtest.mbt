@@ -22,16 +22,16 @@ test "a lower total occupancy error cannot hide a missed-time regression" {
     error_fraction: Some(0.02),
     window_mae: Some(0.02),
   }
-  assert_true(occupancy_failures(baseline, close).is_empty())
+  assert_true(@report.occupancy_failures(baseline, close).is_empty())
   let regression = {
     ..close,
     false_negative_us: 21L,
     error_fraction: Some(0.021),
     window_mae: Some(0.021),
   }
-  let failures = occupancy_failures(baseline, regression)
+  let failures = @report.occupancy_failures(baseline, regression)
   assert_eq(failures, ["missed_time_regression"])
-  assert_eq(occupancy_failures(close, baseline), [
+  assert_eq(@report.occupancy_failures(close, baseline), [
     "error_regression", "mae_regression",
   ])
 }
@@ -40,7 +40,10 @@ test "a lower total occupancy error cannot hide a missed-time regression" {
 test "audit rejects no coverage and accepts exact absolute thresholds" {
   let baseline = occupancy_score_fixture()
   assert_true(
-    occupancy_failures(baseline, { ..baseline, coverage_fraction: 0.99, }).is_empty(),
+    @report.occupancy_failures(baseline, {
+      ..baseline,
+      coverage_fraction: 0.99,
+    }).is_empty(),
   )
   let empty = {
     ..baseline,
@@ -51,7 +54,7 @@ test "audit rejects no coverage and accepts exact absolute thresholds" {
     window_mae: None,
     false_positive_us: 0L,
   }
-  assert_eq(occupancy_failures(empty, empty), [
+  assert_eq(@report.occupancy_failures(empty, empty), [
     "coverage_fraction", "error_fraction", "window_mae",
   ])
 }

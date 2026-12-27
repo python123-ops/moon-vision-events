@@ -126,24 +126,20 @@ STRIDE = 2
 CROSSING_LIMITS = {k: LIMITS[k] for k in ("minimum_f1", "maximum_count_wape", "event_tolerance_us")}
 
 
-def near_line_reversals(contacts, tracks):
-    """Flag rapid returns with no clear departure. Keep the full reference for scoring."""
-    pairs = []
-    for track, events in contacts.items():
-        for first, second in zip(events, events[1:]):
-            a, b = first["pts_us"], second["pts_us"]
-            if first["direction"] == second["direction"] or b - a > 1_000_000:
-                continue
-            points = [(i, delta, h) for i, delta, h in tracks[track] if a <= i <= b]
-            if (not points or any(abs(y) > max(0.01, h / 8) for _, y, h in points)
-                    or any(after[0] - before[0] > 1_000_000 // ua.FPS for before, after in zip(points, points[1:]))):
-                continue
-            pairs.append({"track_id": track, "first_us": a, "return_us": b,
-                          "max_distance_px": round(max(abs(y) for _, y, _ in points) * ua.HEIGHT, 3)})
-    return pairs
+def annotate(exe, scratch, camera, frames):
+    """Derive references at the source frame rate before sampling any detections."""
+    path = scratch / "annotations.json"
+    with path.open("w", encoding="utf-8") as output:
+        json.dump({"camera_id": camera, "session_id": camera, "width": ua.WIDTH, "height": ua.HEIGHT,
+                   "fps": ua.FPS, "line": gram.LINE, "region": gram.REGION, "frames": frames}, output,
+                  separators=(",", ":"), allow_nan=False)
+    proc = subprocess.run([exe, "annotate", path], capture_output=True)
+    if proc.returncode:
+        raise ValueError(proc.stderr.decode(errors="replace"))
+    return json.loads(proc.stdout)
 
 
-def annotations(archive, name, spec):
+def annotations(archive, name, spec, exe, scratch):
     member = f"{ua.TEST_XML}/{name}.xml"
     if archive.namelist().count(member) != 1:
         raise ValueError(f"expected one test annotation for {name}")
@@ -157,52 +153,21 @@ def annotations(archive, name, spec):
             or attr.get("sence_weather") != spec.weather or len(frames) != spec.frames):
         raise ValueError(f"unexpected scene or frame count for {name}")
 
-    camera = name.lower()
     ignored = [ua.rectangle(box) for box in root.findall("ignored_region/box")]
-    occupancy, truth, manual, previous = [], [], [], {}
-    contacts, tracks = {}, {}
-    left, top, right, bottom = gram.REGION
-    start, line, end = gram.LINE
+    labels, manual = [], []
     for index, frame in enumerate(frames):
-        if int(frame.attrib["num"]) != index + 1:
-            raise ValueError(f"discontinuous annotations for {name}")
-        seen, boxes, occupied = set(), [], False
-        for target in frame.findall("target_list/target"):
-            identity = int(target.attrib["id"])
-            if identity <= 0 or identity in seen:
-                raise ValueError(f"invalid target in {name} frame {index + 1}")
-            seen.add(identity)
-            box = ua.rectangle(target.find("box"))
-            boxes.append({"xyxy": box, "class_id": 1, "score": 0.99})
-            x, y = gram.anchor(box, ua.WIDTH, ua.HEIGHT)
-            occupied |= left < x < right and top < y < bottom
-            tracks.setdefault(identity, []).append((gram.frame_time_us(index, ua.FPS), y - line,
-                                                    (box[3] - box[1]) / ua.HEIGHT))
-
-            # Use all source labels and the same crossing interpolation as the night suite.
-            if y == line:
-                continue
-            old = previous.get(identity)
-            previous[identity] = index, x, y
-            if old is None or index - old[0] > 2 or (old[2] < line) == (y < line):
-                continue
-            fraction = (line - old[2]) / (y - old[2])
-            if start <= old[1] + fraction * (x - old[1]) <= end:
-                truth.append({"camera_id": camera, "session_id": camera, "rule_id": 1,
-                              "direction": "left_to_right" if old[2] > line else "right_to_left",
-                              "pts_us": gram.frame_time_us(old[0] + fraction * (index - old[0]), ua.FPS)})
-                contacts.setdefault(identity, []).append(truth[-1])
+        targets = [{"track_id": int(target.attrib["id"]), "xyxy": ua.rectangle(target.find("box"))}
+                   for target in frame.findall("target_list/target")]
+        labels.append({"frame_no": int(frame.attrib["num"]), "targets": targets})
         if index % STRIDE == 0:
-            manual.append(boxes)
-        # Never infer a duration beyond the final source label.
-        if index + 1 < spec.frames:
-            occupancy.append({"camera_id": camera, "session_id": camera, "region_id": 1,
-                              "occupied": occupied, "start_us": gram.frame_time_us(index, ua.FPS),
-                              "end_us": gram.frame_time_us(index + 1, ua.FPS)})
+            manual.append([{"xyxy": target["xyxy"], "class_id": 1, "score": 0.99} for target in targets])
+    report = annotate(exe, scratch, name.lower(), labels)
+    occupancy, truth = report["occupancy"], report["crossings"]
     expected_states = {True} if spec.always_occupied else ({False, True} if spec.crossings else {False})
-    if len(truth) != spec.crossings or {row["occupied"] for row in occupancy} != expected_states:
+    if (len(occupancy) != spec.frames - 1 or len(truth) != spec.crossings
+            or {row["occupied"] for row in occupancy} != expected_states):
         raise ValueError(f"unexpected crossing or occupancy labels for {name}")
-    return occupancy, truth, manual, ignored, near_line_reversals(contacts, tracks)
+    return occupancy, truth, manual, ignored, report["near_line_reversals"]
 
 
 def image_packets(archive, name, spec):
@@ -336,7 +301,7 @@ def compare(args, scratch, name, images, groups, digest, motion, *, save=False):
 
 
 def evaluate(args, scratch, labels, detector, motion, name, spec):
-    occupancy, truth, manual, ignored, reversals = annotations(labels, name, spec)
+    occupancy, truth, manual, ignored, reversals = annotations(labels, name, spec, args.exe, scratch)
     gram.write_json(scratch / "occupancy.json", occupancy)
     gram.write_json(scratch / "truth.json", truth)
     images = [{"id": n, "width": ua.WIDTH, "height": ua.HEIGHT} for n in range(1, spec.frames + 1, STRIDE)]

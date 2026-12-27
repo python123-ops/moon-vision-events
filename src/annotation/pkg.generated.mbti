@@ -1,0 +1,17 @@
+// Generated file, DON'T EDIT IT
+package "python123-ops/moon-vision-events/annotation"
+
+import {
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn annotate(String) -> @json.Json raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

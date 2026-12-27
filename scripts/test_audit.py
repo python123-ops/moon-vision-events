@@ -19,25 +19,34 @@ import verify_holdout
 EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
 
 
+@unittest.skipUnless(sys.platform.startswith("linux") and EXE.is_file(), "build the Linux native gateway first")
 class ReferenceReviewTest(unittest.TestCase):
+    @staticmethod
+    def derive(bottoms):
+        with TemporaryDirectory() as scratch:
+            frames = [{"frame_no": i, "targets": [] if y is None else
+                       [{"track_id": 7, "xyxy": [100, y - 54, 120, y]}]}
+                      for i, y in enumerate(bottoms, 1)]
+            return verify_holdout.annotate(EXE, Path(scratch), "gate", frames)
+
     def test_repeated_near_line_contacts_keep_the_original_references(self):
-        references = [{"direction": direction, "pts_us": instant}
-                      for direction, instant in (("left_to_right", 25_000), ("right_to_left", 105_000),
-                                                 ("left_to_right", 185_000))]
-        points = [(40_000, 0.003, 0.1), (80_000, 0.007, 0.1),
-                  (120_000, -0.01, 0.1), (160_000, -0.002, 0.1)]
-        before = json.dumps(references)
-        found = verify_holdout.near_line_reversals({7: references}, {7: points})
+        report = self.derive([339.2, 343.98, 334.8, 342.2])
+        self.assertEqual([r["direction"] for r in report["crossings"]],
+                         ["right_to_left", "left_to_right", "right_to_left"])
+        found = report["near_line_reversals"]
         self.assertEqual([r["track_id"] for r in found], [7, 7])
         self.assertEqual([r["max_distance_px"] for r in found], [3.78, 5.4])
-        self.assertEqual(json.dumps(references), before)
+        self.assertEqual([r["occupied"] for r in report["occupancy"]], [False, True, False])
 
     def test_clear_turns_and_missing_evidence_are_not_flagged(self):
-        pair = [{"direction": "left_to_right", "pts_us": 10_000},
-                {"direction": "right_to_left", "pts_us": 150_000}]
-        points = [(40_000, 0.003, 0.1), (80_000, 0.08, 0.1), (120_000, 0.003, 0.1)]
-        for track in (points, points[::2], []):
-            self.assertEqual(verify_holdout.near_line_reversals({1: pair}, {1: track}), [])
+        for bottoms in ([339, 375, 339], [339, 342, None, 342, 339]):
+            report = self.derive(bottoms)
+            self.assertEqual(len(report["crossings"]), 2)
+            self.assertEqual(report["near_line_reversals"], [])
+
+    def test_invalid_target_is_rejected_by_the_native_cli(self):
+        with self.assertRaisesRegex(ValueError, "invalid target"):
+            self.derive([339, 541])
 
 
 @unittest.skipUnless(sys.platform.startswith("linux") and EXE.is_file(), "build the Linux native gateway first")

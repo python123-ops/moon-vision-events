@@ -9,6 +9,8 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/string",
   "python123-ops/moondeteval",
+  "python123-ops/moon-vision-events/annotation",
+  "python123-ops/moon-vision-events/report",
   "python123-ops/moon-vision-events/engine",
   "python123-ops/moon-vision-events/evaluation",
   "python123-ops/moon-vision-events/internal/store",

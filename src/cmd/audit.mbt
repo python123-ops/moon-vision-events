@@ -111,52 +111,6 @@ fn check_audit_config(
 }
 
 ///|
-const MINIMUM_COVERAGE = 0.99
-
-///|
-const MAXIMUM_OCCUPANCY_ERROR = 0.10
-
-///|
-const MAXIMUM_WINDOW_MAE = 0.10
-
-///|
-const MAXIMUM_REGRESSION = 0.02
-
-///|
-/// An improvement in false positives must not mask a large increase in
-/// missed occupancy. Both rates use the same observed time denominator.
-fn occupancy_failures(
-  before : @evaluation.OccupancyScore,
-  after : @evaluation.OccupancyScore,
-) -> Array[String] {
-  let failed = []
-  if after.coverage_fraction < MINIMUM_COVERAGE {
-    failed.push("coverage_fraction")
-  }
-  if !(after.error_fraction is Some(err) && err <= MAXIMUM_OCCUPANCY_ERROR) {
-    failed.push("error_fraction")
-  }
-  if !(after.window_mae is Some(mae) && mae <= MAXIMUM_WINDOW_MAE) {
-    failed.push("window_mae")
-  }
-  if before.error_fraction is Some(a) &&
-    after.error_fraction is Some(b) &&
-    b > a + MAXIMUM_REGRESSION {
-    failed.push("error_regression")
-  }
-  if before.window_mae is Some(a) &&
-    after.window_mae is Some(b) &&
-    b > a + MAXIMUM_REGRESSION {
-    failed.push("mae_regression")
-  }
-  let increase = after.false_negative_us - before.false_negative_us
-  if increase.to_double() > MAXIMUM_REGRESSION * after.observed_us.to_double() {
-    failed.push("missed_time_regression")
-  }
-  failed
-}
-
-///|
 fn region_verdict(
   base : AuditRun,
   candidate : AuditRun,
@@ -178,7 +132,7 @@ fn region_verdict(
       before.observed_windows == after.observed_windows else {
       raise @engine.Invalid("candidate changed the observation timeline")
     }
-    let failures = occupancy_failures(before, after)
+    let failures = @report.occupancy_failures(before, after)
     if !failures.is_empty() {
       passed = false
     }
@@ -198,10 +152,10 @@ fn region_verdict(
       "start_us": labels.start_us,
       "end_us": labels.end_us,
       "recording_fingerprint": base.recording,
-      "minimum_coverage_fraction": MINIMUM_COVERAGE,
-      "maximum_error_fraction": MAXIMUM_OCCUPANCY_ERROR,
-      "maximum_window_mae": MAXIMUM_WINDOW_MAE,
-      "max_metric_regression": MAXIMUM_REGRESSION,
+      "minimum_coverage_fraction": @report.MINIMUM_COVERAGE,
+      "maximum_error_fraction": @report.MAXIMUM_OCCUPANCY_ERROR,
+      "maximum_window_mae": @report.MAXIMUM_WINDOW_MAE,
+      "max_metric_regression": @report.MAXIMUM_REGRESSION,
       "regions": regions,
       "passed": passed,
     },

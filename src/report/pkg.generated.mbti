@@ -1,0 +1,32 @@
+// Generated file, DON'T EDIT IT
+package "python123-ops/moon-vision-events/report"
+
+import {
+  "moonbitlang/core/json",
+  "python123-ops/moon-vision-events/evaluation",
+}
+
+// Values
+pub const MAXIMUM_COUNT_WAPE : Double = 0.10
+
+pub const MAXIMUM_OCCUPANCY_ERROR : Double = 0.10
+
+pub const MAXIMUM_REGRESSION : Double = 0.02
+
+pub const MAXIMUM_WINDOW_MAE : Double = 0.10
+
+pub const MINIMUM_COVERAGE : Double = 0.99
+
+pub const MINIMUM_F1 : Double = 0.90
+
+pub fn occupancy_failures(@evaluation.OccupancyScore, @evaluation.OccupancyScore) -> Array[String]
+
+pub fn summarize(Array[String]) -> @json.Json raise
+
+// Errors
+
+// Types and methods
+
+// Type aliases
+
+// Traits

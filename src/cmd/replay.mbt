@@ -191,16 +191,10 @@ async fn replay(
 }
 
 ///|
-const MINIMUM_F1 = 0.90
-
-///|
-const MAXIMUM_COUNT_WAPE = 0.10
-
-///|
 fn meets_crossing_limits(score : @evaluation.Score) -> Bool {
-  score.f1 >= MINIMUM_F1 &&
+  score.f1 >= @report.MINIMUM_F1 &&
   score.count_wape is Some(wape) &&
-  wape <= MAXIMUM_COUNT_WAPE
+  wape <= @report.MAXIMUM_COUNT_WAPE
 }
 
 ///|
@@ -235,8 +229,8 @@ async fn score(
     "frames": run.frames,
     "gap_count": run.gap_count,
     "event_tolerance_us": 500_000,
-    "minimum_f1": MINIMUM_F1,
-    "maximum_count_wape": MAXIMUM_COUNT_WAPE,
+    "minimum_f1": @report.MINIMUM_F1,
+    "maximum_count_wape": @report.MAXIMUM_COUNT_WAPE,
     "crossing_limits_met": passed,
     "crossings": crossings,
     "confirmation_delay_us": confirmation_delay_summary(run.confirmation_delays),
@@ -310,10 +304,10 @@ async fn write_comparison(
     "baseline_gap_count": base.gap_count,
     "candidate_gap_count": candidate.gap_count,
     "event_tolerance_us": 500_000,
-    "minimum_f1": MINIMUM_F1,
-    "maximum_count_wape": MAXIMUM_COUNT_WAPE,
+    "minimum_f1": @report.MINIMUM_F1,
+    "maximum_count_wape": @report.MAXIMUM_COUNT_WAPE,
     "absolute_limits_met": limits_met,
-    "max_metric_regression": MAXIMUM_REGRESSION,
+    "max_metric_regression": @report.MAXIMUM_REGRESSION,
     "passed": passed,
     "overall_regression": total_regression,
     "regressed_scenes": failures,

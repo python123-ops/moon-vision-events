@@ -72,6 +72,26 @@ async fn run(args : ArrayView[String]) -> Int32 {
         truth,
         occupancy,
       )
+    ["annotate", source] => {
+      write_line(@annotation.annotate(read_text(source, 33_554_432L)))
+      0
+    }
+    ["summarize", .. paths] if paths.length() > 0 && paths.length() <= 256 => {
+      let reports = []
+      let mut remaining = 134_217_728L
+      for path in paths {
+        let text = read_text(path, remaining)
+        remaining -= @utf8.encode(text).length().to_int64()
+        reports.push(text)
+      }
+      let report = @report.summarize(reports)
+      write_line(report)
+      if report is { "passed": true, .. } {
+        0
+      } else {
+        3
+      }
+    }
     ["bbox", annotations, detections] => {
       let dataset = @moondeteval.parse_coco_dataset(
         read_text(annotations, 134_217_728L),
@@ -95,6 +115,8 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
         #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
         #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON
+        #|  annotate TRACKS_JSON
+        #|  summarize AUDIT_JSON [AUDIT_JSON ...]
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|
       @stdio.stderr.write(usage)
