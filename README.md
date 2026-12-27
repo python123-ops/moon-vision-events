@@ -4,7 +4,9 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**v0.2.0 验收版**提供班次对账、录像复核、区域占用与缺测查询、模型对比四个工作台页面。先运行下方的合成演示，再看[验收报告与复现步骤](ACCEPTANCE.md)。[配置 7](#越线配置版本-7)负责越线改进。[配置 8](ACCEPTANCE.md#区域占用)可选，在指定区域要求连续运动证据。两段新机位录像中，只有一段同时达到越线和占用门槛。
+**主分支 v0.3.0 开发版**新增[逐机位验收](CAMERA-AUDIT.md)，可同时检查越线事件和每个区域的占用时长。可选配置 9 将 Urban1 队列采样的占用漏报从 24.84 秒降至 11.60 秒。新增 4 段录像中，3 段通过占用检查，1 段同时通过越线和占用。试点前仍需在目标机位验证。
+
+已发布的 [v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
 
 ## 一条命令体验工作台
 
@@ -14,7 +16,7 @@ Linux x86-64 上安装 Docker Compose 后，在仓库根目录运行以下命令
 docker compose run --build --rm --service-ports acceptance
 ~~~
 
-打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。在主分支演示中，点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。导入[雨天片段报告](verification/negative-v9.json)可查看一次误计的时刻和证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
 
 只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
@@ -136,6 +138,15 @@ python3 scripts/verify.py --suite load --bundle-schema 6 --load-seconds 180 --un
 [加速负载测试](verification/load-unpaced-v6.json)省略帧间等待，用 19.595 秒提交了 7,200 帧合成检测框。样本覆盖 180 秒媒体时间，不含解码和推理。
 
 ## 版本验收
+
+在同一机位升级规则时，用 [`audit` 同时核对越线和各区域占用](CAMERA-AUDIT.md)。任一区域不达标，该机位即未通过。完成原生构建后，以下命令可生成并复跑一组双区域样例。
+
+~~~sh
+python3 scripts/acceptance.py --check
+p=_build/acceptance-demo/pilot
+_build/native/release/build/cmd/cmd.exe audit "$p/v8.json" "$p/v9.json" "$p/pilot.ndjson" \
+  "$p/truth.json" "$p/occupancy.json"
+~~~
 
 使用同一片源，冻结机位、会话、帧号和视频时间。如果只改规则，重复传入同一份检测流。替换模型时，分别对同一片源推理并传入对应的版本配置。
 
