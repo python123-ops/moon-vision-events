@@ -20,6 +20,7 @@ import verify_crossings as crossings
 
 
 WIDTH, HEIGHT, FPS = 960, 540, 25
+ANNOTATIONS_FILE = "annotations.json"
 STRIDES = (5, 2, 1)
 INPUT_SIDES = {"yolox-tiny": 416, "yolox-s": 640}
 MODELS = tuple(INPUT_SIDES)
@@ -139,7 +140,7 @@ def included(box, ignored):
 
 def annotate(exe, scratch, camera, frames):
     """Derive references at the source frame rate before sampling any detections."""
-    path = scratch / "annotations.json"
+    path = scratch / ANNOTATIONS_FILE
     with path.open("w", encoding="utf-8") as output:
         json.dump({"camera_id": camera, "session_id": camera, "width": WIDTH, "height": HEIGHT,
                    "fps": FPS, "line": gram.LINE, "region": gram.REGION, "frames": frames}, output,

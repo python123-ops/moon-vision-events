@@ -30,6 +30,7 @@ line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 e
 | --- | --- | --- |
 | 从检测框生成越线、占用和缺测记录 | [engine](src/engine) | [输入约定](#接入约定) |
 | 按人工轨迹生成标注，定位遮挡疑点 | [annotation](src/annotation) | [标注示例](CROSSING-AUDIT.md#从人工轨迹生成参考事件) |
+| 对照人工框定位检测中断和空闲区域内的检测 | [diagnose](src/annotation/diagnostics.mbt) | [逐帧复核](CROSSING-AUDIT.md#逐帧复核检测中断) |
 | 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](CROSSING-AUDIT.md#汇总多个机位) |
 | 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](CROSSING-AUDIT.md#用第二段录像验证区域设置) |
 | 管理 SQLite 事务、HTTP 服务和事件投递 | [store](src/internal/store) 和 [cmd](src/cmd) | [班次对账和恢复](#会话对账与故障恢复) |

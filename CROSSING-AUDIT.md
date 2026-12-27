@@ -109,7 +109,25 @@ _build/native/release/build/cmd/cmd.exe annotate examples/annotation.json
 
 [样例](examples/annotation.json)含 4 帧、3 个轨迹 ID。输入给出图像尺寸、整数帧率、从 1 开始连续编号的帧、像素坐标框、归一化水平线 `[x1,y,x2]` 和矩形区域 `[x1,y1,x2,y2]`。轨迹 3 在 50,000 微秒越线。轨迹 1 的标注中断两帧，恢复时已经在线的另一侧，列入 `occlusion_review` 复核，不另加事件。
 
-同一轨迹中断 1 帧到 1 秒后再次出现时，报告提供中断前后的框、帧号、时间和重叠比例。另一目标覆盖至少 25% 且框底更低时标记 `possible_foreground`，这只能提示可能遮挡。已按原规则计入的单帧缺标插值标为 `already_counted`。14 段日间录像的 809 条人工轨迹没有中途断标，遮挡提示的正例来自合成轨迹。
+同一轨迹中断 1 帧到 1 秒后再次出现时，报告提供中断前后的框、帧号、时间和重叠比例。另一目标覆盖至少 25% 且框底更低时标记 `possible_foreground`，这只能提示可能遮挡。已按原规则计入的单帧缺标插值标为 `already_counted`。14 段日间录像的 809 条人工轨迹没有中途断标，这项断标检查的正例来自合成轨迹。
+
+## 逐帧复核检测中断
+
+如果人工轨迹连续，检测器却短暂丢失了目标，可以用 `diagnose` 对照[检测记录](examples/annotation-detections.ndjson)和人工框。
+
+~~~sh
+_build/native/release/build/cmd/cmd.exe diagnose \
+  examples/annotation.json examples/annotation-detections.ndjson
+~~~
+
+样例中，轨迹 2 在第 1、4 帧匹配成功，中间两帧均未匹配，记为 1 次中断。轨迹 1 缺少人工标注的两帧不参与匹配。报告的帧号从 1 开始，指向源录像。两类复核样例各保留前 20 条，汇总计数覆盖整段。
+
+- 输入为同一机位、会话和分辨率的完整逐帧标注，以及同一模型的 DetectionFrame v1，每行一条。记录序号从 1 连续递增，时间戳须对应源帧的微秒时间，首帧时间为 0。允许降帧，未采样的源帧不计漏检。遇到断流需分段复核。
+- 按框的交并比从高到低一对一匹配，下限为 0.5。相同时依次选置信度高、人工轨迹 ID 小、输入顺序靠前的框。匹配不区分类别，不评估跟踪器的身份切换。
+- 连续两次命中相隔不超过 1 秒，中间至少一次采样未命中，且同一人工 ID 在全部源帧持续存在，才记为一次中断。未命中时，框底中心横坐标落在有限线段内、纵向距离不超过图高 1% 和框高 1/8 的较大值，记为近线。疑似前景沿用上述覆盖规则。两种提示可来自同一次中断中的不同帧。
+- 区域内没有人工框底中心，但至少有一个检测框底中心时，该帧进入 `empty_region_with_detection_frames`。边界点排除。整帧检测保留标注忽略区内的框，且未经过运动过滤。这项统计用于定位画面，不能直接换算为占用误报时长。
+
+[YOLOX-Tiny 逐段结果](verification/diagnostics-v10.json)覆盖 17,400 个源帧、8,702 个采样帧。2,328 次短时匹配中断中，1,962 次出现人工框重叠，900 次符合疑似前景条件。9 次近线中断全部来自 MVI_39371，其中 3 次同时有疑似前景。新增 8 段的 1,776 次中断均未满足近线条件。该检查无法覆盖整段未检出或未恢复的目标，结果不改变越线计数和验收判定。
 
 ## 汇总多个机位
 
@@ -137,10 +155,20 @@ for model in tiny s; do
   python scripts/fetch-demo.py --model-only --detector "yolox-$model" || exit 2
   python scripts/verify_holdout.py --archive _build/data/ua-detrac-orig.zip \
     --candidate-schema 10 --detector "yolox-$model" --workers 8 \
-    --audit-dir "$out/$model" --output "$out/holdout-$model.json" || test "$?" -eq 3 || exit 2
+    --review-dir "$out/review-$model" --audit-dir "$out/$model" \
+    --output "$out/holdout-$model.json" || test "$?" -eq 3 || exit 2
 done
 ~~~
 
 两个模型的汇总报告均为 `passed: false`。脚本退出码 3 表示评测完成且有未通过项，循环会继续执行第二个模型。每个模型目录中的 `MVI_*.json` 比较配置 9 和 10，带 `-presence.json` 后缀的文件比较占用设置。可逐份导入工作台。
+
+可选的 `--review-dir` 保存每段的源帧标注、整帧检测和汇总结果。复核时可直接对照已发布的 Tiny 汇总，再查看单段的中断帧号和重叠框。
+
+~~~sh
+cmp "$out/review-tiny/diagnostics.json" verification/diagnostics-v10.json
+_build/native/release/build/cmd/cmd.exe diagnose \
+  "$out/review-tiny/MVI_39371-labels.json" \
+  "$out/review-tiny/MVI_39371-detections.ndjson"
+~~~
 
 日间、夜间和公路对照沿用[录像复测命令](README.md#复现配置-7-的录像对照)，将配置参数设为 10 并使用新的输出目录。恢复、回滚和双路推流沿用[网关检查](CAMERA-AUDIT.md#复现录像与网关检查)中的 `verify.py` 命令，将 `--bundle-schema` 设为 10。实时采样时刻和延迟会随负载变化。

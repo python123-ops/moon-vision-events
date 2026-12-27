@@ -10,6 +10,7 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 import gram_live
+import verify_holdout as holdout
 import verify_night as suite
 
 
@@ -71,6 +72,39 @@ class NightChecks(unittest.TestCase):
         self.assertEqual(sampled, full)
         self.assertEqual(subset, groups[::2])
         self.assertEqual(same, ignored)
+
+    def test_review_export_keeps_full_detections_and_unsampled_labels(self):
+        name = "MVI_39371"
+        tree = scene([[(7, 400, 320)], [(7, 400, 360)], [(7, 400, 380)]])
+        tree.set("name", name)
+        tree.find("sequence_attribute").set("sence_weather", "sunny")
+        data = ET.tostring(tree)
+        spec = holdout.Sequence("sunny", 3, 1, hashlib.sha256(data).hexdigest(), "0" * 64)
+        dest = self.directory / "review"
+        args = SimpleNamespace(exe=EXE, review_dir=dest, audit_dir=None, workers=1,
+                               candidate_schema=10, archive=self.directory / "data.zip")
+        groups = [[{"xyxy": [380, 280, 420, 330], "class_id": 1, "score": 0.75}], []]
+        with ZipFile(io.BytesIO(), "w") as archive, patch.object(suite.gram, "infer_jpegs", return_value=groups):
+            archive.writestr(f"{suite.TEST_XML}/{name}.xml", data)
+            result = holdout.evaluate(args, self.directory, archive, SimpleNamespace(digest="a" * 64),
+                                      None, name, spec)
+        frames = json.loads((dest / f"{name}-labels.json").read_bytes())["frames"]
+        self.assertEqual([f["targets"][0]["track_id"] for f in frames], [7, 7, 7])
+        recording = dest / f"{name}-detections.ndjson"
+        self.assertEqual(gram_live.sha256(recording), result["full_frame"]["recording_sha256"])
+        self.assertEqual([json.loads(line)["detections"] for line in recording.read_bytes().splitlines()], groups)
+        self.assertEqual(result["removed_detections"], 1)
+        report = dict(dataset="test", source="fixture", detector="mock", model_sha256="a" * 64,
+                      source_fps=suite.FPS, stride=2, line=suite.gram.LINE, region=suite.gram.REGION,
+                      scenes={name: result})
+        holdout.write_diagnostics(EXE, dest, report)
+        summary = json.loads((dest / "diagnostics.json").read_bytes())
+        self.assertEqual(summary["totals"]["sampled_frames"], 2)
+        self.assertEqual(summary["scenes"][name]["source_frames"], 3)
+        self.assertEqual(summary["totals"]["interruptions"], 0)
+        recording.write_bytes(b"")
+        with self.assertRaisesRegex(ValueError, "recording changed"):
+            holdout.write_diagnostics(EXE, dest, report)
 
     def test_invalid_annotations_are_rejected(self):
         for tag, field, value in (("sequence_attribute", "camera_state", "unstable"), ("frame", "num", "2"),

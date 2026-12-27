@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -254,7 +255,8 @@ def compare_audit(args, scratch, name, recording, digest, motion, frames, negati
 
 
 def compare(args, scratch, name, images, groups, digest, motion, *, save=False):
-    recording = scratch / "frames.ndjson"
+    # The two diagnostic controls must never replace the full-frame recording.
+    recording = scratch / ("frames.ndjson" if save else "control.ndjson")
     gram.write_detection_frames(images, groups, digest, recording, camera=name.lower(),
                                 fps=ua.FPS, collect_predictions=False)
     if args.candidate_schema >= 9:
@@ -276,6 +278,52 @@ def compare(args, scratch, name, images, groups, digest, motion, *, save=False):
         versions[f"v{schema}"] = live.score_summary(result) | {"bundle_id": result["bundle_id"]}
     live.apply_occupancy_limits({"results": versions})
     return {"recording_sha256": live.sha256(recording), **versions}
+
+
+def export_review(directory, scratch, name, expected_digest):
+    directory.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=directory) as staging:
+        labels = Path(staging) / f"{name}-labels.json"
+        detections = Path(staging) / f"{name}-detections.ndjson"
+        shutil.copyfile(scratch / ua.ANNOTATIONS_FILE, labels)
+        shutil.copyfile(scratch / "frames.ndjson", detections)
+        if live.sha256(detections) != expected_digest:
+            raise ValueError(f"review input differs from the evaluated recording for {name}")
+        labels.replace(directory / labels.name)
+        detections.replace(directory / detections.name)
+
+
+def write_diagnostics(exe, directory, report):
+    scenes = {}
+    totals = {}
+    for name, scene in report["scenes"].items():
+        labels = directory / f"{name}-labels.json"
+        detections = directory / f"{name}-detections.ndjson"
+        digest = scene["full_frame"]["recording_sha256"]
+        if live.sha256(detections) != digest:
+            raise ValueError(f"recording changed before diagnosis for {name}")
+        proc = subprocess.run([exe, "diagnose", labels, detections], capture_output=True)
+        if proc.returncode:
+            raise ValueError(f"diagnosis failed for {name}: {proc.stderr.decode()}")
+        result = json.loads(proc.stdout)
+        if (result["kind"] != "camera.diagnostics" or result["schema_version"] != 1
+                or result["camera_id"] != name.lower() or result["session_id"] != name.lower()
+                or result["model_sha256"] != report["model_sha256"]
+                or result["sampled_frames"] != scene["sampled_frames"] or result["source_frames"] != scene["frames"]
+                or result["iou_threshold"] != 0.5 or result["fps"] != ua.FPS):
+            raise ValueError(f"inconsistent diagnosis for {name}")
+        counts = {key: value for key, value in result.items()
+                  if type(value) is int and key not in ("schema_version", "fps")}
+        for key, value in counts.items():
+            totals[key] = totals.get(key, 0) + value
+        scenes[name] = {"recording_sha256": digest, **counts}
+    summary = {key: report[key] for key in ("dataset", "source", "detector", "model_sha256",
+                                            "source_fps", "stride", "line", "region")}
+    summary.update(iou_threshold=0.5, totals=totals, scenes=scenes)
+    with tempfile.TemporaryDirectory(dir=directory) as staging:
+        path = Path(staging) / "diagnostics.json"
+        gram.write_json(path, summary)
+        path.replace(directory / path.name)
 
 
 def evaluate(args, scratch, labels, detector, motion, name, spec):
@@ -304,6 +352,8 @@ def evaluate(args, scratch, labels, detector, motion, name, spec):
                 or any(control["occupancy"][key] != selected["occupancy"][key]
                        for key in ("labelled_us", "observed_us", "observed_windows"))):
             raise ValueError(f"control timeline changed for {name}")
+    if args.review_dir:
+        export_review(args.review_dir, scratch, name, variants["full_frame"]["recording_sha256"])
     return {
         **{key: value for key, value in spec._asdict().items() if key != "always_occupied"},
         **({"near_line_reversals": reversals} if args.candidate_schema >= 10 else {}),
@@ -384,6 +434,7 @@ def main():
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--candidate-schema", type=int, choices=(8, 9, 10), default=8)
     parser.add_argument("--audit-dir", type=Path, help="write full-frame audit reports for the workbench")
+    parser.add_argument("--review-dir", type=Path, help="export source labels, full-frame detections and a diagnostic summary")
     parser.add_argument("--output", type=Path, required=True, help="destination JSON file")
     args = parser.parse_args()
     if args.audit_dir and args.candidate_schema < 9:
@@ -398,6 +449,8 @@ def main():
         parser.error("--output must be a JSON file")
     try:
         report = run(args)
+        if args.review_dir:
+            write_diagnostics(args.exe, args.review_dir, report)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
             path = Path(tmp) / "results.json"
