@@ -11,6 +11,7 @@ fn labelled_bundle() -> @engine.Bundle {
       {
         id: "gate",
         lines: [],
+        width_filter: None,
         regions: [
           {
             id: 1,

@@ -45,6 +45,7 @@ priv struct ReplaySummary {
   fingerprint : String
   frames : Int32
   gap_count : Int32
+  width_rejected : Int64
   events : Array[@evaluation.ReferenceEvent]
   confirmation_delays : Array[Int64]
   evidence : EvidenceIndex
@@ -64,6 +65,7 @@ async fn replay_reader(
   let mut rows = 0
   let mut frames = 0
   let mut gaps = 0
+  let mut width_rejected = 0L
   let events = []
   let confirmation_delays = []
   let evidence : EvidenceIndex = { by_time: Map([]), }
@@ -76,6 +78,7 @@ async fn replay_reader(
       match @engine.parse_input(line) {
         Frame(frame) => {
           let result = runtime.apply(frame)
+          width_rejected += result.width_rejected.to_int64()
           frames += 1
           if audit_run is Some(run) {
             run.record(line, frame.camera_id, frame.session_id)
@@ -149,6 +152,7 @@ async fn replay_reader(
     fingerprint,
     frames,
     gap_count: gaps,
+    width_rejected,
     events,
     confirmation_delays,
     evidence,
@@ -222,7 +226,7 @@ async fn score(
     None => Json::null()
   }
   let passed = meets_crossing_limits(crossings.score)
-  write_line({
+  let summary : Json = {
     "schema_version": 1,
     "bundle_id": bundle.id(),
     "data_fingerprint": run.fingerprint,
@@ -235,7 +239,11 @@ async fn score(
     "crossings": crossings,
     "confirmation_delay_us": confirmation_delay_summary(run.confirmation_delays),
     "occupancy": occupancy_score,
-  })
+  }
+  if bundle.schema_version >= 13 && summary is Object(fields) {
+    fields["width_rejected"] = @json.to_json(run.width_rejected)
+  }
+  write_line(summary)
   if passed {
     0
   } else {
@@ -326,6 +334,19 @@ async fn write_comparison(
       base.evidence,
       candidate.evidence,
     ),
+  }
+  if (base_bundle.schema_version >= 13 || next_bundle.schema_version >= 13) &&
+    report is Object(fields) {
+    fields["width_rejected"] = {
+      "baseline": base.width_rejected,
+      "candidate": candidate.width_rejected,
+    }
+    if regions is Some((_, { "camera_id": String(camera), .. })) {
+      fields["width_filters"] = {
+        "baseline": camera_width(base_bundle, camera),
+        "candidate": camera_width(next_bundle, camera),
+      }
+    }
   }
   if next_bundle.schema_version >= 12 && report is Object(fields) {
     fields["timing_review"] = ToJson::to_json(@evaluation.timing_review(after))

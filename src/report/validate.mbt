@@ -238,6 +238,7 @@ fn Audit::validate(audit : Audit, source : Json) -> CheckedAudit raise {
       "expected a camera.audit v1 report with standard limits",
     )
   }
+  validate_width(source, audit.frames)
   let areas = area.validate()
   let (before, a) = audit.baseline.checked(area)
   let (after, b) = audit.candidate.checked(area)

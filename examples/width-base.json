@@ -1,0 +1,17 @@
+{
+  "schema_version": 12,
+  "model_sha256": "0aade90421104c6dcc55081df12cfb2d7d0edd478c7c31782300a8d7738470c6",
+  "minimum_score": 0.1,
+  "stable_frames": 2,
+  "max_gap_us": 700000,
+  "window_us": 1000000,
+  "cameras": [{
+    "id": "gate",
+    "lines": [{"id": 1, "start": [0.1, 0.5], "end": [0.9, 0.5]}],
+    "regions": [{
+      "id": 1,
+      "vertices": [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9], [0.1, 0.9]],
+      "queue": {"hold_ms": 200, "exclude_centers_xyxy": []}
+    }]
+  }]
+}

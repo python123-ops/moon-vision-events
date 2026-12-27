@@ -1,21 +1,20 @@
 ///|
 fn count_crossing() -> Unit raise {
   let model = @engine.sha256_text("synthetic-detector")
-  let gate = @engine.Engine::new({
-    schema_version: 10,
-    model_sha256: model,
-    minimum_score: 0.1,
-    stable_frames: 2,
-    max_gap_us: 700_000L,
-    window_us: 1_000_000L,
-    cameras: [
-      {
-        id: "gate",
-        lines: [{ id: 1, start: [0.5, 0.2], end: [0.5, 0.8], }],
-        regions: [],
-      },
-    ],
-  })
+  let config : Json = {
+    "schema_version": 10,
+    "model_sha256": model,
+    "minimum_score": 0.1,
+    "stable_frames": 2,
+    "max_gap_us": 700000,
+    "window_us": 1000000,
+    "cameras": [{
+      "id": "gate",
+      "lines": [{ "id": 1, "start": [0.5, 0.2], "end": [0.5, 0.8] }],
+      "regions": [],
+    }],
+  }
+  let gate = @engine.Engine::new(@engine.parse_bundle(config.stringify()))
   // The same 30 px box moves right across x = 64 between frames 3 and 4.
   let events = []
   for i, x in [44.0, 52.0, 60.0, 68.0, 76.0, 84.0, 92.0] {

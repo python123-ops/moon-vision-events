@@ -33,6 +33,7 @@ test "calibration leaves untargeted regions and other cameras unchanged" {
   let gate : @engine.Camera = {
     id: "gate",
     lines: [],
+    width_filter: None,
     regions: [region, { ..region, id: 2, }],
   }
   let base : @engine.Bundle = {

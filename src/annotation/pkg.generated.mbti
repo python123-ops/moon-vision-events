@@ -10,6 +10,8 @@ pub fn annotate(String) -> @json.Json raise
 
 pub fn diagnose(String, String) -> @json.Json raise
 
+pub fn fit_width(String) -> @json.Json raise
+
 // Errors
 
 // Types and methods

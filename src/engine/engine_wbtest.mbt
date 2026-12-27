@@ -10,6 +10,7 @@ fn test_bundle() -> Bundle {
     cameras: [
       {
         id: "gate",
+        width_filter: None,
         lines: [{ id: 1, start: [0.5, 0.2], end: [0.5, 0.8], }],
         regions: [
           {

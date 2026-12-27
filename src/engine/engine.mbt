@@ -42,6 +42,7 @@ pub(all) struct FrameResult {
   events : Array[VisionEvent]
   occupancy : Array[Occupancy]
   gap : CoverageGap?
+  width_rejected : Int32
 }
 
 ///|
@@ -202,9 +203,15 @@ pub fn Engine::apply(
     }
   }
   let detections : Array[@mbmot.Detection] = []
+  let mut width_rejected = 0
   for detection in frame.detections {
     if detection.score >= self.bundle.minimum_score &&
       detection.xyxy is [x1, y1, x2, y2] {
+      if state.config.width_filter is Some(filter) &&
+        !filter.accepts(frame.width, frame.height, x2 - x1, y2) {
+        width_rejected += 1
+        continue
+      }
       detections.push(
         @mbmot.Detection::new(
           @mbmot.BoundingBox::new(x1, y1, x2, y2),
@@ -256,7 +263,7 @@ pub fn Engine::apply(
     width: frame.width,
     height: frame.height,
   })
-  { events, occupancy, gap, }
+  { events, occupancy, gap, width_rejected, }
 }
 
 ///|

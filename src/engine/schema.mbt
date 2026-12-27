@@ -138,6 +138,7 @@ pub(all) struct Camera {
   id : String
   lines : Array[LineRule]
   regions : Array[RegionRule]
+  width_filter : WidthFilter?
 }
 
 ///|
@@ -256,6 +257,7 @@ fn is_sha256(value : String) -> Bool {
 pub fn Bundle::id(self : Bundle) -> String {
   let algorithm = match self.schema_version {
     1 => "moon-vision-events/0.1:mbmot/0.3.1"
+    13 => "moon-vision-events/width-v13:mbmot/0.3.1"
     12 => "moon-vision-events/passage-v12:mbmot/0.3.1"
     11 => "moon-vision-events/queue-v11:mbmot/0.3.1"
     9 => "moon-vision-events/occupancy-v9:mbmot/0.3.1"
@@ -404,6 +406,20 @@ pub fn parse_bundle(text : String) -> Bundle raise {
   if bundle.schema_version >= 11 && value is { "cameras": Array(cameras), .. } {
     // Do not silently turn a misspelled queue policy into ordinary presence.
     for camera in cameras {
+      if bundle.schema_version >= 13 {
+        guard camera is Object(config) &&
+          config
+          .keys()
+          .all(key => {
+            key == "id" ||
+            key == "lines" ||
+            key == "regions" ||
+            key == "width_filter"
+          }) &&
+          !(camera is { "width_filter": Null, .. }) else {
+          raise Invalid("invalid camera field or null width_filter")
+        }
+      }
       if camera is { "regions": Array(regions), .. } {
         for region in regions {
           guard region is Object(fields) &&
@@ -426,7 +442,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 12 &&
+    self.schema_version <= 13 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&
@@ -455,6 +471,12 @@ fn Bundle::validate(self : Bundle) -> Unit raise {
       raise Invalid("invalid or duplicate camera or rule ID")
     }
     ids[camera.id] = ()
+    if camera.width_filter is Some(filter) {
+      guard self.schema_version >= 13 else {
+        raise Invalid("width_filter requires schema 13")
+      }
+      filter.validate()
+    }
     for region in camera.regions {
       if region.queue is Some(policy) {
         guard self.schema_version >= 11 && region.motion is None else {
