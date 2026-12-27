@@ -2,7 +2,9 @@ name = "python123-ops/moon-vision-events"
 
 version = "0.3.0"
 
-readme = "README.md"
+readme = "PACKAGE.md"
+
+keywords = [ "computer-vision", "tracking", "occupancy", "analytics", "rtsp" ]
 
 repository = "https://github.com/python123-ops/moon-vision-events"
 

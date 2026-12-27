@@ -1,0 +1,82 @@
+# Moon Vision Events
+
+A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
+
+Version 0.3.0 targets native MoonBit. Tested on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+
+## Install
+
+Run the following inside a MoonBit module.
+
+~~~sh
+moon update
+moon add python123-ops/moon-vision-events@0.3.0
+~~~
+
+For the test below, use this `moon.pkg`. Omit `for "test"` when importing the engine in application code.
+
+~~~moonbit
+import {
+  "python123-ops/moon-vision-events/engine",
+} for "test"
+~~~
+
+## Count a crossing
+
+This example uses an in-memory detector and a vertical line at the centre of a 128 × 100 image. Coordinates in a rule are fractions of the image dimensions. Bounding boxes use pixel coordinates. Keep the same model digest and increasing sequence numbers and media timestamps within a session.
+
+~~~moonbit
+///|
+fn count() -> Int raise {
+  let model = @engine.sha256_text("synthetic-detector")
+  let gate = @engine.Engine::new({
+    schema_version: 10,
+    model_sha256: model,
+    minimum_score: 0.1,
+    stable_frames: 2,
+    max_gap_us: 700_000L,
+    window_us: 1_000_000L,
+    cameras: [{
+      id: "gate",
+      lines: [{ id: 1, start: [0.5, 0.2], end: [0.5, 0.8] }],
+      regions: [],
+    }],
+  })
+  let mut total = 0
+  for i, x in [44.0, 52.0, 60.0, 68.0, 76.0, 84.0, 92.0] {
+    let result = gate.apply({
+      schema_version: 1,
+      camera_id: "gate",
+      session_id: "demo",
+      seq: i + 1,
+      pts_us: i.to_int64() * 100_000L,
+      width: 128,
+      height: 100,
+      model_sha256: model,
+      detections: [
+        { xyxy: [x - 15.0, 25.0, x + 15.0, 55.0], score: 0.9, class_id: 1 },
+      ],
+    })
+    total += result.events.length()
+  }
+  total
+}
+
+///|
+test "one vehicle crosses the gate" {
+  assert_eq(count(), 1)
+}
+~~~
+
+Save the example as `gate_test.mbt` in the consuming package and run `moon test --target native`. The [standalone executable](https://github.com/python123-ops/moon-vision-events/tree/v0.3.0/examples/consumer) also checks the crossing time of 250,000 µs and the confirmation time of 400,000 µs.
+
+## Packages
+
+| Import suffix | Entry points |
+| --- | --- |
+| `engine` | `Engine::new`, `apply`, `interrupt`, `parse_bundle` and `parse_input` |
+| `evaluation` | `evaluate`, `OccupancyEvaluator::parse` and `RegionAudit::parse` |
+| `annotation` | `annotate` derives reference events and intervals from labelled frames |
+| `report` | `summarize` verifies and aggregates camera audit reports |
+
+Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.0) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/THIRD_PARTY.md).

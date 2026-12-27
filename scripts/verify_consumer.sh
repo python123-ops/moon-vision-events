@@ -14,6 +14,15 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/consumer"
 cp "$repo/examples/consumer/"{main.mbt,moon.pkg} "$work/consumer/"
 cd "$work/consumer"
+# Exercise the registry README code verbatim, alongside the executable.
+mkdir usage
+for part in 1 2; do
+  awk -v n="$part" '/^~~~moonbit$/ { block++; next } /^~~~$/ && block == n { exit } block == n' \
+    "$repo/PACKAGE.md" > "snippet-$part"
+  test -s "snippet-$part"
+done
+mv snippet-1 usage/moon.pkg
+mv snippet-2 usage/gate_test.mbt
 
 module=python123-ops/moon-vision-events
 version=0.3.0
@@ -37,4 +46,5 @@ if [[ ${1:-} == --published ]] && ! grep -Fxq "version = \"$version\"" ".mooncak
   echo "expected $module@$version from the registry" >&2
   exit 1
 fi
+moon test usage --target native --deny-warn
 moon run . --target native --deny-warn

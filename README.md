@@ -4,9 +4,35 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**主分支 v0.3.0 开发版**支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
+**v0.3.0** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
-已发布的 [v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
+上一版 [v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
+
+## 先运行一个纯 MoonBit 示例
+
+目标平台为 Linux x86-64，使用 `moonc v1.0.0-rc3+59b6157b9`。已有工具链和 GCC、OpenSSL 开发头文件时，在仓库根目录运行以下命令。首次安装请看[原生构建和回放](#原生构建和回放)。
+
+~~~sh
+moonc -v
+moon update
+bash scripts/verify_consumer.sh
+~~~
+
+脚本在临时目录创建独立调用项目，运行[文档示例](PACKAGE.md)和[越线程序](examples/consumer/main.mbt)。无需视频、Python、模型或数据库。模拟车辆经过 7 帧，在第 3–4 帧之间越线，第 5 帧确认。输出如下。
+
+~~~text
+line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5
+~~~
+
+在已有模块中运行 `moon add python123-ops/moon-vision-events@0.3.0`，按[包使用说明](PACKAGE.md)导入 `python123-ops/moon-vision-events/engine`。要从 [mooncakes.io](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装并核对实际版本，执行 `bash scripts/verify_consumer.sh --published`。
+
+| 要完成的工作 | MoonBit 源码 | 使用说明 |
+| --- | --- | --- |
+| 从检测框生成越线、占用和缺测记录 | [engine](src/engine) | [输入约定](#接入约定) |
+| 按人工轨迹生成标注，定位遮挡疑点 | [annotation](src/annotation) | [标注示例](CROSSING-AUDIT.md#从人工轨迹生成参考事件) |
+| 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](CROSSING-AUDIT.md#汇总多个机位) |
+| 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](CROSSING-AUDIT.md#用第二段录像验证区域设置) |
+| 管理 SQLite 事务、HTTP 服务和事件投递 | [store](src/internal/store) 和 [cmd](src/cmd) | [班次对账和恢复](#会话对账与故障恢复) |
 
 ## 一条命令体验工作台
 
@@ -18,7 +44,7 @@ docker compose run --build --rm --service-ports acceptance
 
 如果 ECR 拉取基础镜像时返回 429，在当前终端执行 `export PYTHON_IMAGE=docker.io/library/python:3.12-slim-bookworm` 后重试，改用 Docker Hub 的同版本官方镜像。
 
-打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。在主分支演示中，点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
 
 只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
@@ -55,20 +81,30 @@ python scripts/video.py _build/data/street.webm \
 
 ## 原生构建和回放
 
-需要 Git、curl、GCC、OpenSSL 开发文件和 Python 3.12。项目用 MoonBit 0.10.20+65efd5b93 构建。安装脚本将工具链装入指定目录。
+原生构建需要 Git、curl、GCC、OpenSSL 开发文件和 sha256sum。下面的脚本校验 Linux 工具链及标准库的 SHA-256 摘要，安装到项目内的独立目录。Python 3.12 用于视频接入和集成测试。
 
 ~~~sh
 bash scripts/install-moon.sh "$PWD/_build/toolchain"
 export MOON_HOME="$PWD/_build/toolchain"
 export PATH="$MOON_HOME/bin:$PATH"
+moon version --all
 moon update
 moon fmt --check
+moon check --target native --deny-warn
 moon test --target native --deny-warn
-moon build --target native --release
+moon build --target native --release --deny-warn
 
 exe=_build/native/release/build/cmd/cmd.exe
 "$exe" replay examples/bundle.json examples/detections.ndjson
+~~~
+
+安装视频和测试依赖时可使用单独的 Python 环境。
+
+~~~sh
+python3 -m venv .venv
+. .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m unittest discover -s scripts -p 'test_*.py'
 ~~~
 
 样例检测流含七帧，可复现一次越线。replay 输出 NDJSON，包括确认事件、连续观测的占用时段贡献和缺测记录。serve 用 SQLite 聚合时段贡献，一条记录对应一个机位、会话、连续段、规则版本、区域和时间窗口。
@@ -673,4 +709,4 @@ python scripts/gram_live.py --labels _build/data/gram-labels.zip \
 - 演示素材为 Wikimedia Commons 的 Street traffic.webm 和 Cars driving at night.webm。原作者在素材页列为 YouTube Editor，许可 CC BY 3.0。演示按原始时间采样，RTSP 核验对素材做了缩放和转码。 [白天录像](https://commons.wikimedia.org/wiki/File:Street_traffic.webm) · [夜间录像](https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm)
 - 预训练模型来自 ONNX Model Zoo，页面标注 Apache-2.0。学术评测用 Universidad de Alcalá 发布的 GRAM-RTM，作者要求仅用于测试。数据通过来源地址下载。 [模型卡](https://huggingface.co/onnxmodelzoo/ssd_mobilenet_v1_12) · [GRAM-RTM](https://gram.web.uah.es/data/datasets/rtm/index.html)
 
-项目以 Apache-2.0 发布。
+本项目原创代码采用 [Apache-2.0](LICENSE)。模型、录像、评测数据的使用条件以及镜像中的上游声明见[第三方来源与分发说明](THIRD_PARTY.md)。

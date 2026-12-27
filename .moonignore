@@ -1,0 +1,15 @@
+# The registry distributes the MoonBit API and native CLI.
+# Video adapters, deployment tooling and evaluation data live in the release archive.
+/verification/
+/verification.json
+/scripts/
+/web/
+/compose.yaml
+/Dockerfile
+/requirements.txt
+/ACCEPTANCE.md
+/CAMERA-AUDIT.md
+/CROSSING-AUDIT.md
+/README.md
+/examples/receiver.py
+/examples/shift_report.py

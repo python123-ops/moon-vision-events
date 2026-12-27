@@ -19,11 +19,21 @@ jobs:
           moon fmt --check
           moon check --target native --deny-warn
           moon test --target native --deny-warn
-          moon build --target native --release
+          moon build --target native --release --deny-warn
+          moon info --target native
+          test -z "$(git status --porcelain -- '*.mbti')"
+          bash scripts/verify_consumer.sh
           python3 -m py_compile scripts/*.py examples/receiver.py
           python3 -m unittest discover -s scripts -p 'test_*.py'
+      - name: Test the published package from a clean consumer
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: bash scripts/verify_consumer.sh --published
       - name: Verify replay, recovery and delivery
         run: |
+          exe=_build/native/release/build/cmd/cmd.exe
+          mkdir -p _build/verification
+          "$exe" annotate examples/annotation.json > _build/verification/annotation.json
+          "$exe" summarize verification/negative-v10.json > _build/verification/summary.json
           python3 scripts/verify.py --bundle-schema 1 --output _build/verification/v1
           python3 scripts/verify.py --bundle-schema 2 --output _build/verification/v2
           python3 scripts/verify.py --bundle-schema 3 --output _build/verification/v3
