@@ -4,6 +4,7 @@ import argparse
 import collections
 import concurrent.futures
 import contextlib
+import copy
 import hashlib
 import json
 import math
@@ -34,6 +35,7 @@ HISTORICAL_REPLAYS = {
     8: "e44e5a8ef515207b2e4ec74a64d89a56db023465ba3a4540635cab6076cf17f5",
     9: "882d2517db69a6c8558376363125226de2f4c8a53018d33eb47090d61b5565cc",
     10: "7944c2b24c708362fb7b51238efc1d6ae0af253f09e4fa02650c6cca096eee6c",
+    11: "a8bddcea7822b31ace6eaeae90fd50583bc3a25e03530d46acbb5d48b6b57a98",
 }
 
 
@@ -95,6 +97,11 @@ def read_bundle(schema_version):
             camera["regions"][0]["motion"] = {
                 "min_displacement": 0.03, "hold_ms": 2000, "zones_xyxy": [[0.2, 0.2, 0.8, 0.9]],
             }
+    if schema_version >= 11:
+        external = next(c for c in bundle["cameras"] if c["id"] == "external")
+        region = {"id": 1, "vertices": external["regions"][0]["vertices"],
+                  "queue": {"hold_ms": 240, "exclude_centers_xyxy": [[0.55, 0.32, 0.75, 0.48]]}}
+        bundle["cameras"].append(copy.deepcopy(external | {"id": "queue", "regions": [region]}))
     return bundle
 
 
@@ -211,6 +218,35 @@ def replay_check(exe, workspace, bundle):
             "regression_exit": reject.returncode, "baseline_f1": report["baseline"]["score"]["f1"]}
 
 
+def check_queue(base, bundle):
+    """Observe a stopped car, brief detector loss and a parked car inside the mask."""
+    def window(session):
+        row, = get(base, f"/v1/occupancy?camera=queue&session={session}")["windows"]
+        return row
+
+    for seq in range(1, 7):
+        assert post(base, frame(bundle, "queue", "waiting", seq, 40, interval=100_000))["status"] == "accepted"
+    stopped = int(window("waiting")["occupied_us"])
+    assert stopped == 400_000
+    # Two full 100 ms intervals fit in the configured 240 ms hold.
+    for seq, expected in enumerate((100_000, 200_000, 200_000), 7):
+        empty = frame(bundle, "queue", "waiting", seq, 40, interval=100_000) | {"detections": []}
+        assert post(base, empty)["status"] == "accepted"
+        current = window("waiting")
+        assert int(current["observed_us"]) == (seq - 1) * 100_000
+        assert int(current["vehicle_us"]) == int(current["occupied_us"]) == stopped + expected
+        assert int(current["peak"]) == 1
+
+    for seq in range(1, 7):
+        assert post(base, frame(bundle, "queue", "excluded", seq, 65, interval=100_000))["status"] == "accepted"
+    excluded = window("excluded")
+    assert int(excluded["observed_us"]) == 500_000
+    assert all(int(excluded[key]) == 0 for key in ("occupied_us", "vehicle_us", "peak"))
+    return {"stopped_occupied_us": stopped, "loss_observed_us": 300_000,
+            "loss_occupied_us": int(current["occupied_us"]) - stopped,
+            "excluded_occupied_us": int(excluded["occupied_us"])}
+
+
 def integration(stack, args, workspace):
     bundle = read_bundle(args.bundle_schema)
     write_json(workspace / "bundle.json", bundle)
@@ -261,6 +297,8 @@ def integration(stack, args, workspace):
         report["motion"] = {"moving_occupied_us": int(moving["occupied_us"]),
                             "parked_observed_us": int(parked["observed_us"]),
                             "parked_occupied_us": int(parked["occupied_us"])}
+    if args.bundle_schema >= 11:
+        report["queue"] = check_queue(base, bundle)
     time.sleep(max(0, args.outage_seconds - (time.monotonic() - started)))
     outage = time.monotonic() - started
     receiver_db = workspace / "receiver.sqlite"
@@ -342,9 +380,9 @@ def check_session(base, camera, session, replay, backlog):
 
 def recovery(stack, args, workspace):
     bundle = read_bundle(args.bundle_schema)
-    template = next(c for c in bundle["cameras"] if c["id"] == "external")
+    templates = [c for c in bundle["cameras"] if c["id"] in ("external", "queue")]
     cameras = [f"gate-{i}" for i in range(4)]
-    bundle["cameras"] = [template | {"id": name} for name in cameras]
+    bundle["cameras"] = [templates[i % len(templates)] | {"id": name} for i, name in enumerate(cameras)]
     config = workspace / "bundle.json"
     write_json(config, bundle)
     samples, replay = {}, {}
@@ -772,7 +810,7 @@ def main():
     suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
               "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=range(1, 11), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=range(1, 12), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)
