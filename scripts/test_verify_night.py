@@ -12,6 +12,7 @@ from zipfile import ZipFile
 import gram_live
 import verify_holdout as holdout
 import verify_night as suite
+import verify_queue
 
 
 EXE = suite.crossings.ROOT / "_build/native/release/build/cmd/cmd.exe"
@@ -105,6 +106,34 @@ class NightChecks(unittest.TestCase):
         recording.write_bytes(b"")
         with self.assertRaisesRegex(ValueError, "recording changed"):
             holdout.write_diagnostics(EXE, dest, report)
+
+    def test_queue_replay_reuses_frozen_recording_and_rejects_later_edits(self):
+        name = "MVI_39371"
+        tree = scene([[(7, 400, y)] for y in [320, 360, 380]])
+        tree.set("name", name)
+        tree.find("sequence_attribute").set("sence_weather", "sunny")
+        data = ET.tostring(tree)
+        spec = holdout.Sequence("sunny", 3, 1, hashlib.sha256(data).hexdigest(), "0" * 64)
+        args = SimpleNamespace(exe=EXE, review_dir=self.directory / "review", audit_dir=None, workers=1,
+                               candidate_schema=10, archive=self.directory / "data.zip")
+        groups = [[{"xyxy": [380, 280, 420, 330], "class_id": 1, "score": 0.75}], []]
+        motion = gram_live.read_motion_rule(Path("examples/urban1-motion.json"))
+        with ZipFile(io.BytesIO(), "w") as archive, patch.object(suite.gram, "infer_jpegs", return_value=groups):
+            archive.writestr(f"{suite.TEST_XML}/{name}.xml", data)
+            result = holdout.evaluate(args, self.directory, archive, SimpleNamespace(digest="a" * 64),
+                                      motion, name, spec)
+            reference = dict(scenes={name: result}, model_sha256="a" * 64, motion=motion, width=960, height=540)
+            args.audit_dir = self.directory / "audits"
+            row = verify_queue.evaluate(args, archive, self.directory, reference, name, spec)
+            self.assertEqual(row["mask_count"], 1)
+            self.assertEqual(set(row["results"]), {"presence", "motion", *verify_queue.HOLD_BY_MODE})
+            exported = json.loads((args.audit_dir / f"{name}-bundle.json").read_bytes())
+            queue = exported["cameras"][0]["regions"][0]["queue"]
+            self.assertEqual(queue["exclude_centers_xyxy"], [[375/960, 200/540, 425/960, 400/540]])
+            self.assertEqual(queue["hold_ms"], verify_queue.HOLD_MS)
+            (args.review_dir / f"{name}-detections.ndjson").write_bytes(b"")
+            with self.assertRaisesRegex(ValueError, "digest mismatch"):
+                verify_queue.evaluate(args, archive, self.directory, reference, name, spec)
 
     def test_invalid_annotations_are_rejected(self):
         for tag, field, value in (("sequence_attribute", "camera_state", "unstable"), ("frame", "num", "2"),

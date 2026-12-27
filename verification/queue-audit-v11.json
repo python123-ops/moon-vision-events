@@ -1,0 +1,296 @@
+{
+  "schema_version": 1,
+  "data_fingerprint": "077289895e6bfcd6bd7b404b81b1a388d1eaf446f3674238e89bed1666914313",
+  "frames": 635,
+  "baseline_bundle_id": "818249f9d091754f39972a8b842a7ee14e8f5268fa4ef5e2b183efe21441c118",
+  "candidate_bundle_id": "60d604118818dec9c4c4e45f7a34db2a8a2bdba28f08dc25e20182690b1053e3",
+  "baseline_gap_count": 0,
+  "candidate_gap_count": 0,
+  "event_tolerance_us": 500000,
+  "minimum_f1": 0.9,
+  "maximum_count_wape": 0.1,
+  "absolute_limits_met": true,
+  "max_metric_regression": 0.02,
+  "passed": true,
+  "overall_regression": false,
+  "regressed_scenes": [],
+  "baseline_confirmation_delay_us": {
+    "samples": 1,
+    "p50": "698281",
+    "p95": "698281",
+    "max": "698281"
+  },
+  "candidate_confirmation_delay_us": {
+    "samples": 1,
+    "p50": "698281",
+    "p95": "698281",
+    "max": "698281"
+  },
+  "baseline": {
+    "score": {
+      "tp": 1,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40904",
+        "session_id": "mvi_40904",
+        "metrics": {
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "count_wape": 0
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3500000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3061719"
+        },
+        "offset_us": "-438281"
+      }
+    ],
+    "missing": [],
+    "added": []
+  },
+  "candidate": {
+    "score": {
+      "tp": 1,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40904",
+        "session_id": "mvi_40904",
+        "metrics": {
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "count_wape": 0
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3500000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3061719"
+        },
+        "offset_us": "-438281"
+      }
+    ],
+    "missing": [],
+    "added": []
+  },
+  "changes": {
+    "score": {
+      "tp": 1,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40904",
+        "session_id": "mvi_40904",
+        "metrics": {
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "count_wape": 0
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3061719"
+        },
+        "candidate": {
+          "camera_id": "mvi_40904",
+          "session_id": "mvi_40904",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "3061719"
+        },
+        "offset_us": "0"
+      }
+    ],
+    "missing": [],
+    "added": []
+  },
+  "reference_changes": {
+    "matched_by_both": 1,
+    "missed_by_both": 0,
+    "lost": [],
+    "recovered": [],
+    "baseline_unmatched": [],
+    "candidate_unmatched": []
+  },
+  "kind": "camera.audit",
+  "negative_control": false,
+  "crossings_passed": true,
+  "occupancy": {
+    "camera_id": "mvi_40904",
+    "session_id": "mvi_40904",
+    "start_us": "0",
+    "end_us": "50760000",
+    "recording_fingerprint": "3f06031d0db275e81fa19e4776c1df305ea7ff0a4021fcf01f330e4b8331c2c9",
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1,
+    "max_metric_regression": 0.02,
+    "regions": [
+      {
+        "region_id": 1,
+        "baseline": {
+          "labelled_us": "50760000",
+          "observed_us": "50720000",
+          "false_positive_us": "0",
+          "false_negative_us": "46880000",
+          "coverage_fraction": 0.9992119779353822,
+          "error_fraction": 0.9242902208201893,
+          "observed_windows": 6,
+          "window_mae": 0.9359999999999999,
+          "worst_false_positive_windows": [],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "30000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "40000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "10000000"
+            },
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "6160000"
+            }
+          ]
+        },
+        "candidate": {
+          "labelled_us": "50760000",
+          "observed_us": "50720000",
+          "false_positive_us": "0",
+          "false_negative_us": "4880000",
+          "coverage_fraction": 0.9992119779353822,
+          "error_fraction": 0.09621451104100946,
+          "observed_windows": 6,
+          "window_mae": 0.08133333333333333,
+          "worst_false_positive_windows": [],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "4080000"
+            },
+            {
+              "camera_id": "mvi_40904",
+              "session_id": "mvi_40904",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "0",
+              "false_negative_us": "800000"
+            }
+          ]
+        },
+        "failed_checks": [],
+        "passed": true
+      }
+    ],
+    "passed": true
+  }
+}

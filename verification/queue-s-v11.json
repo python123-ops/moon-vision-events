@@ -1,0 +1,1120 @@
+{
+  "reference": "verification/holdout-s-v10.json",
+  "detector": "yolox-s",
+  "model_sha256": "c5c2d13e59ae883e6af3b45daea64af4833a4951c92d116ec270d9ddbe998063",
+  "hold_ms": {
+    "hold_only": 480,
+    "masks_only": 0,
+    "queue_240ms": 240,
+    "queue": 480
+  },
+  "mask_source": "UA-DETRAC ignored_region rectangles, applied only to occupancy",
+  "summary": {
+    "development": {
+      "motion": {
+        "false_positive_us": 15520000,
+        "false_negative_us": 1480000,
+        "occupancy_passed": 4,
+        "passed": 4
+      },
+      "presence": {
+        "false_positive_us": 64480000,
+        "false_negative_us": 2280000,
+        "occupancy_passed": 2,
+        "passed": 2
+      },
+      "hold_only": {
+        "false_positive_us": 64480000,
+        "false_negative_us": 2200000,
+        "occupancy_passed": 2,
+        "passed": 2
+      },
+      "masks_only": {
+        "false_positive_us": 11080000,
+        "false_negative_us": 3040000,
+        "occupancy_passed": 4,
+        "passed": 4
+      },
+      "queue_240ms": {
+        "false_positive_us": 11080000,
+        "false_negative_us": 2960000,
+        "occupancy_passed": 4,
+        "passed": 4
+      },
+      "queue": {
+        "false_positive_us": 11080000,
+        "false_negative_us": 2960000,
+        "occupancy_passed": 4,
+        "passed": 4
+      }
+    },
+    "additional": {
+      "motion": {
+        "false_positive_us": 5600000,
+        "false_negative_us": 237440000,
+        "occupancy_passed": 2,
+        "passed": 1
+      },
+      "presence": {
+        "false_positive_us": 8360000,
+        "false_negative_us": 6040000,
+        "occupancy_passed": 8,
+        "passed": 6
+      },
+      "hold_only": {
+        "false_positive_us": 8360000,
+        "false_negative_us": 6040000,
+        "occupancy_passed": 8,
+        "passed": 6
+      },
+      "masks_only": {
+        "false_positive_us": 8360000,
+        "false_negative_us": 6040000,
+        "occupancy_passed": 8,
+        "passed": 6
+      },
+      "queue_240ms": {
+        "false_positive_us": 8360000,
+        "false_negative_us": 6040000,
+        "occupancy_passed": 8,
+        "passed": 6
+      },
+      "queue": {
+        "false_positive_us": 8360000,
+        "false_negative_us": 6040000,
+        "occupancy_passed": 8,
+        "passed": 6
+      }
+    }
+  },
+  "scenes": {
+    "MVI_39371": {
+      "recording_sha256": "28cfddedc493cbfa5cff55d753a2f3a3072250ed4008689a7839f72f771e6c34",
+      "mask_count": 2,
+      "observed_us": "55520000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "00fb4768c5e1cd15118cd73e3df8ee31980b697152d725c9a2a2f41ab599cf38",
+          "false_positive_us": "3360000",
+          "false_negative_us": "120000",
+          "error_fraction": 0.06268011527377522,
+          "window_mae": 0.05666666666666667,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "presence": {
+          "bundle_id": "2f555d68d20e1e07d50a8ea93e2af4ce1b9c22aa9d2396ae012c66aa190db83d",
+          "false_positive_us": "10360000",
+          "false_negative_us": "0",
+          "error_fraction": 0.18659942363112392,
+          "window_mae": 0.19647342995169081,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression",
+            "mae_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "ee2e42df1e7212ed5aaec0141d5a56357f33b69bc59eaa6443923679ed0037b5",
+          "false_positive_us": "10360000",
+          "false_negative_us": "0",
+          "error_fraction": 0.18659942363112392,
+          "window_mae": 0.19647342995169081,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression",
+            "mae_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "6e907155f62da1342fe64d22a80d240a87e155472fcab50111bd9a3b40f25e7d",
+          "false_positive_us": "720000",
+          "false_negative_us": "600000",
+          "error_fraction": 0.02377521613832853,
+          "window_mae": 0.015082125603864733,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "bbad1ec69bd29ac4a6942ae5fe51e3ca0744ec9c4b36baaa65f5640c184ae3f2",
+          "false_positive_us": "720000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.0223342939481268,
+          "window_mae": 0.0137487922705314,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "75be3458f57763f117afaae9e13f0d3d512c9dc4e6f69d4c48f1cb83d7937263",
+          "false_positive_us": "720000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.0223342939481268,
+          "window_mae": 0.0137487922705314,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_39511": {
+      "recording_sha256": "d3bce9f6a4f3fcc68cb77f66b96592fac0f9a0099282ede39e4573662eca32b4",
+      "mask_count": 8,
+      "observed_us": "15120000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "7e9a683dfbc3e8a70cac8bf20f7b39c64cacac5c63b4e603de8e8d823c22968d",
+          "false_positive_us": "80000",
+          "false_negative_us": "120000",
+          "error_fraction": 0.013227513227513227,
+          "window_mae": 0.00390625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "presence": {
+          "bundle_id": "841ee118da09733cd434c79d0e6ff2a3b5db1c725658102690ac99ac1fc0a946",
+          "false_positive_us": "200000",
+          "false_negative_us": "240000",
+          "error_fraction": 0.0291005291005291,
+          "window_mae": 0.00790625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "8218d75d23dc6af2ba3c01b46d48300ce718ad9cf10e047c1142e34be7edc988",
+          "false_positive_us": "200000",
+          "false_negative_us": "240000",
+          "error_fraction": 0.0291005291005291,
+          "window_mae": 0.00790625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "14cde2e59cfb5a3979d96dfdf9c5946d2ee43256c604bb9310592ff457d2ac63",
+          "false_positive_us": "200000",
+          "false_negative_us": "240000",
+          "error_fraction": 0.0291005291005291,
+          "window_mae": 0.00790625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "68db24189c7968f5314cfa6ad49444e005f73285b67b22671e28fc0ebe87a513",
+          "false_positive_us": "200000",
+          "false_negative_us": "240000",
+          "error_fraction": 0.0291005291005291,
+          "window_mae": 0.00790625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "d472f4189b3013fcc0fcc4a4c9f865dcea1d484940d2a2cb59eb13b81f442c03",
+          "false_positive_us": "200000",
+          "false_negative_us": "240000",
+          "error_fraction": 0.0291005291005291,
+          "window_mae": 0.00790625,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_39501": {
+      "recording_sha256": "d8a513d9615087a13653956b136a4027013d371d56dc04bc0d09807cce18c526",
+      "mask_count": 10,
+      "observed_us": "21520000",
+      "crossings_passed": false,
+      "results": {
+        "motion": {
+          "bundle_id": "8acda2ccda52ee1fd2049f6f3b2f85f27b4d70f79d78e4a7d3bffe49d1e0e0c1",
+          "false_positive_us": "5520000",
+          "false_negative_us": "0",
+          "error_fraction": 0.25650557620817843,
+          "window_mae": 0.19887719298245612,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "870126bd1ef16ba98d425714133220e9d789f48874e8cb605ddfac52742e4cf8",
+          "false_positive_us": "5520000",
+          "false_negative_us": "160000",
+          "error_fraction": 0.26394052044609667,
+          "window_mae": 0.1935438596491228,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "3fced6b039d0173ba6f25544a8919beca21fa0be43856413f16dbb32013a25ff",
+          "false_positive_us": "5520000",
+          "false_negative_us": "80000",
+          "error_fraction": 0.26022304832713755,
+          "window_mae": 0.19621052631578947,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "a33cc6e0a7126a719b28b40b9bec93a184ae2c04550a5cfc3b639d05f58fdfd3",
+          "false_positive_us": "1840000",
+          "false_negative_us": "320000",
+          "error_fraction": 0.10037174721189591,
+          "window_mae": 0.06554385964912281,
+          "failed_checks": [
+            "error_fraction"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "queue_240ms": {
+          "bundle_id": "163b088adffcd295fffdc61710ae7973fb654391d37c3034177927bfc516ad05",
+          "false_positive_us": "1840000",
+          "false_negative_us": "320000",
+          "error_fraction": 0.10037174721189591,
+          "window_mae": 0.06554385964912281,
+          "failed_checks": [
+            "error_fraction"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "queue": {
+          "bundle_id": "1e854d214c0f27bdda9fe7b75c40bc6ff9a2f88c656b23a99f2c7004fa6d106a",
+          "false_positive_us": "1840000",
+          "false_negative_us": "320000",
+          "error_fraction": 0.10037174721189591,
+          "window_mae": 0.06554385964912281,
+          "failed_checks": [
+            "error_fraction"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        }
+      }
+    },
+    "MVI_40711": {
+      "recording_sha256": "8ea81c224e98044849cad9cf9aa5dff14c0aebab8536aaa4a31553db03c3be96",
+      "mask_count": 3,
+      "observed_us": "41120000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "d309728e0fab56697ef83aba39a9d27232249162b96e921cdbc6273c20c75d2f",
+          "false_positive_us": "240000",
+          "false_negative_us": "320000",
+          "error_fraction": 0.013618677042801557,
+          "window_mae": 0.014342857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "presence": {
+          "bundle_id": "b95cb758f43ee5160a01dae239ef63ed55e17f661ff99eb52a9b4c78aa12e500",
+          "false_positive_us": "400000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.023346303501945526,
+          "window_mae": 0.01594285714285714,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "499891a0c57ba234f8227ab6a451004c3be33cdc258fc5c30be288714c1a66a5",
+          "false_positive_us": "400000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.023346303501945526,
+          "window_mae": 0.01594285714285714,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "936f097014a836e60ea6ac21ad5ce5cd8a54fad8fc1ec3d13af58cc464cd9821",
+          "false_positive_us": "400000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.023346303501945526,
+          "window_mae": 0.01594285714285714,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "282b3bbecfda29a886f1193703bcc44428b488adf7c9ef4b827b59d8d4d2d452",
+          "false_positive_us": "400000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.023346303501945526,
+          "window_mae": 0.01594285714285714,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "702b1b8163fa6ce531ca441aba405ecee09096a09e51d634de9f76b7a9808d68",
+          "false_positive_us": "400000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.023346303501945526,
+          "window_mae": 0.01594285714285714,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40864": {
+      "recording_sha256": "af571e6f44d643d1feb578c6eb3f89bb0d6265f08d25db5a5ac8455a0446badf",
+      "mask_count": 3,
+      "observed_us": "60560000",
+      "crossings_passed": false,
+      "results": {
+        "motion": {
+          "bundle_id": "b379b37eb0540b00e4ea95e1fecdd7d5a621b78ee4856eb8462d60ea81aa770e",
+          "false_positive_us": "6320000",
+          "false_negative_us": "920000",
+          "error_fraction": 0.11955085865257596,
+          "window_mae": 0.08742857142857142,
+          "failed_checks": [
+            "error_fraction"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "bd0e2ac005cf17c223096b243286d5ebdb3592a79deaa3cd2796bff2948b5d4b",
+          "false_positive_us": "7920000",
+          "false_negative_us": "1320000",
+          "error_fraction": 0.1525759577278732,
+          "window_mae": 0.10457142857142857,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "ad2046ace944e963b0959dad3f09118637a7caf5c7c4c64b3c050fdd94619055",
+          "false_positive_us": "7920000",
+          "false_negative_us": "1320000",
+          "error_fraction": 0.1525759577278732,
+          "window_mae": 0.10457142857142857,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "fbb11801ac0831f65c1cf54d98b04ef5731ff455c706aaff0feeaa715b32a0d4",
+          "false_positive_us": "7920000",
+          "false_negative_us": "1320000",
+          "error_fraction": 0.1525759577278732,
+          "window_mae": 0.10457142857142857,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "queue_240ms": {
+          "bundle_id": "9326092483d5feda052d5ee2dcd67d4f3f0ae97edaa85b7b1e9545e8af6208f4",
+          "false_positive_us": "7920000",
+          "false_negative_us": "1320000",
+          "error_fraction": 0.1525759577278732,
+          "window_mae": 0.10457142857142857,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "queue": {
+          "bundle_id": "2d5bbca4996cb916664f072fe989e1ccb961402a176bfbcc55664e71d90b72de",
+          "false_positive_us": "7920000",
+          "false_negative_us": "1320000",
+          "error_fraction": 0.1525759577278732,
+          "window_mae": 0.10457142857142857,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        }
+      }
+    },
+    "MVI_40902": {
+      "recording_sha256": "aa351edeb6501663fb86ce7567dbf25f876f5868ef052f6055f2b6a98b9f966d",
+      "mask_count": 6,
+      "observed_us": "40160000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "b3a15b70a17faf04c379fc2d670ce5c79770749c8dee221e6fdac70face80d2a",
+          "false_positive_us": "0",
+          "false_negative_us": "0",
+          "error_fraction": 0,
+          "window_mae": 0,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "presence": {
+          "bundle_id": "7e8ee94db6143a1923c22a01c733a90e7ff87b292d49c407e56c43a2eee96b85",
+          "false_positive_us": "40080000",
+          "false_negative_us": "0",
+          "error_fraction": 0.99800796812749,
+          "window_mae": 0.9984,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression",
+            "mae_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "f1875b1b409c79df6328b1be837272a07d81b01cba3d60386a04c5614046e503",
+          "false_positive_us": "40080000",
+          "false_negative_us": "0",
+          "error_fraction": 0.99800796812749,
+          "window_mae": 0.9984,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae",
+            "error_regression",
+            "mae_regression"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "5c9a60e7f18d6324535ba80e8d0f378d0ba8363d7b11aeddc3d2c1c3e7a0a440",
+          "false_positive_us": "0",
+          "false_negative_us": "0",
+          "error_fraction": 0,
+          "window_mae": 0,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "06742250ae29d8b73d5f1bb8791d75c270866b8f86dfb1026589d02d3642f98c",
+          "false_positive_us": "0",
+          "false_negative_us": "0",
+          "error_fraction": 0,
+          "window_mae": 0,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "81f5ae3a23aaea270874324052475d810f0c030bbba4e768d9db24f3c1840d3f",
+          "false_positive_us": "0",
+          "false_negative_us": "0",
+          "error_fraction": 0,
+          "window_mae": 0,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40855": {
+      "recording_sha256": "446d82bdb2e307cd331217f3156a1a33b9dd4f8d8bb15f18c789ffe6deb62c93",
+      "mask_count": 3,
+      "observed_us": "43520000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "e0939e449084b33b6b5f73ff51d567b8bdbbf95b5e8b614452d9375066819186",
+          "false_positive_us": "360000",
+          "false_negative_us": "120000",
+          "error_fraction": 0.011029411764705883,
+          "window_mae": 0.007745454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "presence": {
+          "bundle_id": "753675cf4205edd99e6dddf4c275c22db853932f9d1a852d7048529ccee4e34d",
+          "false_positive_us": "680000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.027573529411764705,
+          "window_mae": 0.009345454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "e63b3ff8c1d4dce773bf4504740e4cbabb1dba754cc2b3be5ca7164e42b2a244",
+          "false_positive_us": "680000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.027573529411764705,
+          "window_mae": 0.009345454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "8f6619a668db31349d4eae7f0c379a2acb8d2b0cba0e2260bd20a3eab1e7bf53",
+          "false_positive_us": "680000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.027573529411764705,
+          "window_mae": 0.009345454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "26ec4ccff2d3871e4b0d0f4b7ee159e533ffaae82e6a35ef9820c4d2840c6b9a",
+          "false_positive_us": "680000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.027573529411764705,
+          "window_mae": 0.009345454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "e5925d676b92f0e2a16ea76963b3d43bc3e8a16115d9327e3f76a4534883553e",
+          "false_positive_us": "680000",
+          "false_negative_us": "520000",
+          "error_fraction": 0.027573529411764705,
+          "window_mae": 0.009345454545454546,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40701": {
+      "recording_sha256": "31198be03e7fc66a7a9f7ba92e4969f1db74b2910558515822f6133ef75f6345",
+      "mask_count": 2,
+      "observed_us": "45120000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "1e137f4ad0080bb3c019bd6e515c593990f1caca541e110046286d49c545b483",
+          "false_positive_us": "1280000",
+          "false_negative_us": "5040000",
+          "error_fraction": 0.1400709219858156,
+          "window_mae": 0.1024,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "e2ebf1c4eebe7c9e3605d2b6c765357fe486ca2066e12a401eaeb7e663ddbd6c",
+          "false_positive_us": "2320000",
+          "false_negative_us": "1680000",
+          "error_fraction": 0.08865248226950355,
+          "window_mae": 0.017599999999999998,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "735d047b87ff6a88282616041db1ad5dc0c5417975635fe2abb17fc82e53d935",
+          "false_positive_us": "2320000",
+          "false_negative_us": "1680000",
+          "error_fraction": 0.08865248226950355,
+          "window_mae": 0.017599999999999998,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "e13f14b9ba44082e2d3edc42c7ed04b389d77bdb0ea203a3a8aa5b9a67b9ae54",
+          "false_positive_us": "2320000",
+          "false_negative_us": "1680000",
+          "error_fraction": 0.08865248226950355,
+          "window_mae": 0.017599999999999998,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "dac522d25c55ae95927740f0befefb812ed076eea0f975cc4d8690412551a07f",
+          "false_positive_us": "2320000",
+          "false_negative_us": "1680000",
+          "error_fraction": 0.08865248226950355,
+          "window_mae": 0.017599999999999998,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "3c3fccdb068c8024ffeb4d1c6051a9fb4e7da2668e11093ca091869e2582993f",
+          "false_positive_us": "2320000",
+          "false_negative_us": "1680000",
+          "error_fraction": 0.08865248226950355,
+          "window_mae": 0.017599999999999998,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40904": {
+      "recording_sha256": "4371297052ff8903b6362dd033108174958e12c748e57badfaf73d08fb943315",
+      "mask_count": 8,
+      "observed_us": "50720000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "28d687695f7674244e07ffc2f101c212d9f77e7fd76694b5eb59e8f9591159e7",
+          "false_positive_us": "0",
+          "false_negative_us": "47360000",
+          "error_fraction": 0.9337539432176656,
+          "window_mae": 0.944,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "e2ab261587bec778517949004cc8a98a5e6d5226805c7974afdca36f84e14cab",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0015772870662460567,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "87170799a6e14a545354ff6d2ba613deccea8e85456108f171c5dac548e6d85e",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0015772870662460567,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "3a64de642d8d8d28f3ee7a4dceb6ec88d46bf7b24e812e5672e726b2bdb59a23",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0015772870662460567,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "4966c43d59e9aaede7e08bd0d1688ae2f1fddec18a5952f0d863048aad9a7ea1",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0015772870662460567,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "1cb98f7fba4d4aa19f2f3c96a45d39b95ebe201e3964b6e7908b7abc2efebaac",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0015772870662460567,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40901": {
+      "recording_sha256": "ea52549145bf8f8feace2e5683ca06f4d1a16c9be290dca131159edab88673d0",
+      "mask_count": 5,
+      "observed_us": "53360000",
+      "crossings_passed": false,
+      "results": {
+        "motion": {
+          "bundle_id": "4ae09cd76aba4855f0f5111be974b8e5a964839258ba7f5cdba1e34a5e304418",
+          "false_positive_us": "0",
+          "false_negative_us": "51360000",
+          "error_fraction": 0.9625187406296851,
+          "window_mae": 0.9666666666666667,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "afd96abdd81a74952fabe92ec63bbc8588f1dc13a4d165d0b91119da97b4ff08",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0014992503748125937,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "9b48d9b1d3f50ad9cffcac7902fbc4608e1934dc07ed6b901ba4d81206117a72",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0014992503748125937,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "42b5a737d3fa319c6fea71298abdf81a7ee3829865e1a02830aae502d5005392",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0014992503748125937,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "queue_240ms": {
+          "bundle_id": "b2ec88e449dfb3a3656f95f605502c74d7921830341a836146e59e0c6968ce0e",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0014992503748125937,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "queue": {
+          "bundle_id": "f6856ab3d15e86fd9217a7ca669cc450b57c0aba6e3507041e651b42d44c2642",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.0014992503748125937,
+          "window_mae": 0.0013333333333333333,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        }
+      }
+    },
+    "MVI_40891": {
+      "recording_sha256": "8d766afb544846252bf2c116b4fcc7505e34008efdad4eb7b2fc27c21d002318",
+      "mask_count": 3,
+      "observed_us": "61760000",
+      "crossings_passed": false,
+      "results": {
+        "motion": {
+          "bundle_id": "cf09ffc9ec7997ae1e72fa9328439a11fe3822bb5d2e94a264d9a21befb127e1",
+          "false_positive_us": "400000",
+          "false_negative_us": "2880000",
+          "error_fraction": 0.05310880829015544,
+          "window_mae": 0.046103896103896105,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "0388ec0aa1ba9b9d215acc0d411dcbc0f3383a0d20de7c979fef7e4bb33cf661",
+          "false_positive_us": "1080000",
+          "false_negative_us": "1880000",
+          "error_fraction": 0.04792746113989637,
+          "window_mae": 0.04381818181818182,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "hold_only": {
+          "bundle_id": "a507be85e2d394c2a5786866d1e695df8b70dd7c39ed5d7bc733db945accbaaf",
+          "false_positive_us": "1080000",
+          "false_negative_us": "1880000",
+          "error_fraction": 0.04792746113989637,
+          "window_mae": 0.04381818181818182,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "masks_only": {
+          "bundle_id": "3f47da9b770de133dc388debef5e93301cf6a36dd19c6c37ad5763ba97383238",
+          "false_positive_us": "1080000",
+          "false_negative_us": "1880000",
+          "error_fraction": 0.04792746113989637,
+          "window_mae": 0.04381818181818182,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "queue_240ms": {
+          "bundle_id": "aab7d0f1ad91fbcc4a5982ef8ca28ce202433b0dc12509ff2d685ae0431fd0b9",
+          "false_positive_us": "1080000",
+          "false_negative_us": "1880000",
+          "error_fraction": 0.04792746113989637,
+          "window_mae": 0.04381818181818182,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        },
+        "queue": {
+          "bundle_id": "32e7426aa9f262fe86acdf4aa9da0c42afa583e3cc0fee14dc3e38bca5213936",
+          "false_positive_us": "1080000",
+          "false_negative_us": "1880000",
+          "error_fraction": 0.04792746113989637,
+          "window_mae": 0.04381818181818182,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": false
+        }
+      }
+    },
+    "MVI_40863": {
+      "recording_sha256": "e02f76ad4b9971b0709400e00750ce1de254da703c470846869e80fc1720d919",
+      "mask_count": 5,
+      "observed_us": "66720000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "f558ba9b06c1c8d588ddadb077f26c58e49f92fbdb502778c944c899df20c9ec",
+          "false_positive_us": "320000",
+          "false_negative_us": "54560000",
+          "error_fraction": 0.8225419664268585,
+          "window_mae": 0.7819659863945578,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "4268f08c998753bd4fcc0b70113ccc7e15e249c8eba66262fb61179b8b5da091",
+          "false_positive_us": "480000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.015587529976019185,
+          "window_mae": 0.011095238095238094,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "e1ff2ea68ec3ee0ba8a8722a9834871216e2641690447194bdd8c994cfe2cab4",
+          "false_positive_us": "480000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.015587529976019185,
+          "window_mae": 0.011095238095238094,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "0ff32c3ea5740dcb6cee7bdf559d187fd6026174cac3a0e7aafb16aa04c63965",
+          "false_positive_us": "480000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.015587529976019185,
+          "window_mae": 0.011095238095238094,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "7c49ad7108362e8a59c128c223a1b404dca4f3f56bcfb5c54d6f72eff7f15e1f",
+          "false_positive_us": "480000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.015587529976019185,
+          "window_mae": 0.011095238095238094,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "da5b62de8546e751803864ef72e93ff5a034417a6916c1e110716c879e4cae6a",
+          "false_positive_us": "480000",
+          "false_negative_us": "560000",
+          "error_fraction": 0.015587529976019185,
+          "window_mae": 0.011095238095238094,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40905": {
+      "recording_sha256": "91c9dbc5caa9c135d1ae5c5ee65bfb5368f76fe7a6630b8e3d220024cb773157",
+      "mask_count": 7,
+      "observed_us": "68320000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "9d2122955b97524f501e998bdb74ace39141e04686f99b5c2d32d63fd0eca1ab",
+          "false_positive_us": "0",
+          "false_negative_us": "68320000",
+          "error_fraction": 1,
+          "window_mae": 1,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "fe15304937963479a089707b45a83e46148a00068fe297391213d339ad297ad7",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.00117096018735363,
+          "window_mae": 0.001142857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "91da50c650a072d6969bd68bd7d91b68f1a41e0c94264e230f1d2fe58a484416",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.00117096018735363,
+          "window_mae": 0.001142857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "51938e235ba2d2ec36e1d047473a299ee2e07ac2cda7b93a4f3f4533af6b9647",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.00117096018735363,
+          "window_mae": 0.001142857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "80a9d85ac9c2462a2a853ded1b7c4b107980017488064ad2e9f131728e10a5b9",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.00117096018735363,
+          "window_mae": 0.001142857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "d506f3e5ef849459521daab56c5323062db1cf610acff3227ec92af34701915f",
+          "false_positive_us": "0",
+          "false_negative_us": "80000",
+          "error_fraction": 0.00117096018735363,
+          "window_mae": 0.001142857142857143,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    },
+    "MVI_40892": {
+      "recording_sha256": "594fdcc11909f4625efb5ff31e4a87bd266aed87d83e07a9a3934c7d4f6882e1",
+      "mask_count": 3,
+      "observed_us": "71520000",
+      "crossings_passed": true,
+      "results": {
+        "motion": {
+          "bundle_id": "ff51e440cdc37dad7fd382899449e4b10ebc45e4dd1ad9e9d3966fbef85fcfe8",
+          "false_positive_us": "3240000",
+          "false_negative_us": "7800000",
+          "error_fraction": 0.15436241610738255,
+          "window_mae": 0.17021052631578948,
+          "failed_checks": [
+            "error_fraction",
+            "window_mae"
+          ],
+          "occupancy_passed": false,
+          "passed": false
+        },
+        "presence": {
+          "bundle_id": "43ee19d8b254f4127a70d06d23d14ecb7250b4d34302f5480a11fbd241b93167",
+          "false_positive_us": "3800000",
+          "false_negative_us": "1160000",
+          "error_fraction": 0.06935123042505593,
+          "window_mae": 0.033,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "hold_only": {
+          "bundle_id": "f717498a65b39085758a685e4d3b120e9e903ffbda3f68f82a9e3483b2d992a6",
+          "false_positive_us": "3800000",
+          "false_negative_us": "1160000",
+          "error_fraction": 0.06935123042505593,
+          "window_mae": 0.033,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "masks_only": {
+          "bundle_id": "ab48dbfdd96723f4a36c7ce3c9f70e30b6ee0e7234f60243e913cb6d8b178717",
+          "false_positive_us": "3800000",
+          "false_negative_us": "1160000",
+          "error_fraction": 0.06935123042505593,
+          "window_mae": 0.033,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue_240ms": {
+          "bundle_id": "f2632ee2443669f7d66d88e2c4d61bb2da6032ff5ec2604ad05f21660721838b",
+          "false_positive_us": "3800000",
+          "false_negative_us": "1160000",
+          "error_fraction": 0.06935123042505593,
+          "window_mae": 0.033,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        },
+        "queue": {
+          "bundle_id": "fcae05b18ab354aad4bd73e27d2b6d4967cbd93e5adb043b01728fcd56dcdf2a",
+          "false_positive_us": "3800000",
+          "false_negative_us": "1160000",
+          "error_fraction": 0.06935123042505593,
+          "window_mae": 0.033,
+          "failed_checks": [],
+          "occupancy_passed": true,
+          "passed": true
+        }
+      }
+    }
+  },
+  "passed": false
+}
