@@ -1,4 +1,5 @@
 import {
+  "python123-ops/moon-vision-events/internal/wire",
   "moonbitlang/core/json",
   "python123-ops/moon-vision-events/engine",
 }

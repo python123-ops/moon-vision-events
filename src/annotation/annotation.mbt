@@ -31,6 +31,7 @@ priv struct Anchor {
   x : Double
   y : Double
   height : Double
+  box : Array[Double]
 }
 
 ///|
@@ -136,10 +137,9 @@ fn flag_returns(
 /// The horizontal line [x0, y, x1] and rectangle [x0, y0, x1, y1] are
 /// normalized. Each target has a positive track_id and a pixel xyxy box.
 /// Empty frames must be supplied explicitly. Do not subsample the labels.
+/// `occlusion_review` lists interrupted tracks for review, never extra counts.
 pub fn annotate(text : String) -> Json raise {
-  let input : Sequence = @json.from_json(
-    @json.parse(text, reject_duplicate_keys=true),
-  )
+  let input : Sequence = @json.from_json(@wire.parse(text, 12))
   guard @engine.identifier(input.camera_id) &&
     @engine.identifier(input.session_id) &&
     input.width > 0 &&
@@ -194,6 +194,7 @@ pub fn annotate(text : String) -> Json raise {
         x: (x0 + x1) / (2.0 * width),
         y: y1 / height,
         height: (y1 - y0) / height,
+        box: target.xyxy,
       }
       let points = tracks.get_or_init(id, () => [])
       if points.last() is Some(last) && last.index == index {
@@ -242,5 +243,12 @@ pub fn annotate(text : String) -> Json raise {
   for id, events in contacts {
     flag_returns(id, tracks[id], events, period, line, height, flags)
   }
-  { "occupancy": occupancy, "crossings": truth, "near_line_reversals": flags }
+  {
+    "occupancy": occupancy,
+    "crossings": truth,
+    "near_line_reversals": flags,
+    "occlusion_review": review_interruptions(
+      input, tracks, start, line, end, period,
+    ),
+  }
 }

@@ -246,6 +246,8 @@ pub fn summarize(reports : Array[String]) -> Json raise {
       camera.totals.add(audit, before, after)
       totals.add(audit, before, after)
     } catch {
+      @engine.Invalid(message) =>
+        raise @engine.Invalid("audit \{index + 1}: \{message}")
       err => raise @engine.Invalid("audit \{index + 1}: \{err}")
     }
   }
