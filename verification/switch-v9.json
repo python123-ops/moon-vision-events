@@ -1,0 +1,39 @@
+{
+  "schema_sequence": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1
+  ],
+  "archived_bundles": 9,
+  "retained_events": 15,
+  "event_ids_preserved": true,
+  "lateral_crossing": {
+    "v6_events": 0,
+    "v7_events": 1,
+    "preserved_after_rollback": true,
+    "event_id": "6644749a3ba6bbe38b764655b59288b229e05dae9bf854dec16ece1b35c48391",
+    "v8_events": 1,
+    "v8_event_id": "d4836ed29435fd050a81aef980908066b2c7c1e7d9191eaf5a700305a4cb261f",
+    "v9_events": 1,
+    "v9_event_id": "6046a2feacf5685018c8e3c2523bfca3110b81f38ffb518d6c59c6b6c1306f1c"
+  },
+  "post_gap_reversal": {
+    "v6_events": 0,
+    "v7_events": 1,
+    "preserved_after_rollback": true,
+    "event_id": "af0978bd72133eee25fc49368843eb6a48d7fd5dcc8b874a6225d53409c1cabe",
+    "v8_events": 1,
+    "v8_event_id": "4edd85a5b6d3afb2e72940649396b4d744a024016905f154145c49f2320cbe26",
+    "v9_events": 1,
+    "v9_event_id": "ad3e63713d1e075ccc48f2c108462f1a2fbde2ef6b22d9b86d46fcf2f2a6d38a"
+  },
+  "platform": "Linux x86_64",
+  "logical_cpus_available": 4
+}

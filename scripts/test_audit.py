@@ -8,10 +8,12 @@ import shutil
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
 
 import acceptance
 import verify
+import verify_holdout
 
 
 EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
@@ -113,6 +115,24 @@ class CameraAuditTest(unittest.TestCase):
         self.assertTrue(report["crossings_passed"])
         for region in report["occupancy"]["regions"]:
             self.assertIn("coverage_fraction", region["failed_checks"])
+
+    def test_holdout_exports_the_native_verdict_for_a_negative_control(self):
+        args = SimpleNamespace(exe=EXE, audit_dir=self.folder / "audits")
+        recording = self.folder / "empty.ndjson"
+        empty = [row | {"detections": [], "session_id": "gate"} for row in self.rows]
+        recording.write_text("".join(json.dumps(row) + "\n" for row in empty), encoding="utf-8")
+        label = self.labels[0] | {"session_id": "gate", "occupied": False}
+        for occupied in (False, True):
+            verify.write_json(self.folder / "occupancy.json", [label | {"occupied": occupied}])
+            result = verify_holdout.compare_audit(
+                args, self.folder, "gate", recording, empty[0]["model_sha256"], None, len(empty),
+                negative=True, save=True,
+            )
+            exported = json.loads((args.audit_dir / "gate.json").read_bytes())
+            self.assertIs(result["passed"], not occupied)
+            self.assertEqual(exported["passed"], result["passed"])
+            self.assertEqual(result["v9"]["occupancy"], exported["occupancy"]["regions"][0]["candidate"])
+            self.assertEqual("error_fraction" in result["failed_occupancy_checks"], occupied)
 
     def test_all_regions_require_continuous_labels(self):
         right = self.labels.pop()
