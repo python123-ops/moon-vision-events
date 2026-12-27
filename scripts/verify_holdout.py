@@ -126,19 +126,6 @@ STRIDE = 2
 CROSSING_LIMITS = {k: LIMITS[k] for k in ("minimum_f1", "maximum_count_wape", "event_tolerance_us")}
 
 
-def annotate(exe, scratch, camera, frames):
-    """Derive references at the source frame rate before sampling any detections."""
-    path = scratch / "annotations.json"
-    with path.open("w", encoding="utf-8") as output:
-        json.dump({"camera_id": camera, "session_id": camera, "width": ua.WIDTH, "height": ua.HEIGHT,
-                   "fps": ua.FPS, "line": gram.LINE, "region": gram.REGION, "frames": frames}, output,
-                  separators=(",", ":"), allow_nan=False)
-    proc = subprocess.run([exe, "annotate", path], capture_output=True)
-    if proc.returncode:
-        raise ValueError(proc.stderr.decode(errors="replace"))
-    return json.loads(proc.stdout)
-
-
 def annotations(archive, name, spec, exe, scratch):
     member = f"{ua.TEST_XML}/{name}.xml"
     if archive.namelist().count(member) != 1:
@@ -148,20 +135,11 @@ def annotations(archive, name, spec, exe, scratch):
         raise ValueError(f"unexpected XML digest for {name}")
     root = ET.fromstring(raw)
     attr = root.find("sequence_attribute")
-    frames = root.findall("frame")
     if (root.get("name") != name or attr is None or attr.get("camera_state") != "stable"
-            or attr.get("sence_weather") != spec.weather or len(frames) != spec.frames):
+            or attr.get("sence_weather") != spec.weather or len(root.findall("frame")) != spec.frames):
         raise ValueError(f"unexpected scene or frame count for {name}")
 
-    ignored = [ua.rectangle(box) for box in root.findall("ignored_region/box")]
-    labels, manual = [], []
-    for index, frame in enumerate(frames):
-        targets = [{"track_id": int(target.attrib["id"]), "xyxy": ua.rectangle(target.find("box"))}
-                   for target in frame.findall("target_list/target")]
-        labels.append({"frame_no": int(frame.attrib["num"]), "targets": targets})
-        if index % STRIDE == 0:
-            manual.append([{"xyxy": target["xyxy"], "class_id": 1, "score": 0.99} for target in targets])
-    report = annotate(exe, scratch, name.lower(), labels)
+    report, manual, ignored = ua.reference_data(root, name, exe, scratch, STRIDE)
     occupancy, truth = report["occupancy"], report["crossings"]
     expected_states = {True} if spec.always_occupied else ({False, True} if spec.crossings else {False})
     if (len(occupancy) != spec.frames - 1 or len(truth) != spec.crossings

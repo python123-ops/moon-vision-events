@@ -137,36 +137,37 @@ def included(box, ignored):
     return not any(left <= x < right and top <= y < bottom for left, top, right, bottom in ignored)
 
 
-def annotations(tree, name):
+def annotate(exe, scratch, camera, frames):
+    """Derive references at the source frame rate before sampling any detections."""
+    path = scratch / "annotations.json"
+    with path.open("w", encoding="utf-8") as output:
+        json.dump({"camera_id": camera, "session_id": camera, "width": WIDTH, "height": HEIGHT,
+                   "fps": FPS, "line": gram.LINE, "region": gram.REGION, "frames": frames}, output,
+                  separators=(",", ":"), allow_nan=False)
+    proc = subprocess.run([exe, "annotate", path], capture_output=True)
+    if proc.returncode:
+        raise ValueError(proc.stderr.decode(errors="replace"))
+    return json.loads(proc.stdout)
+
+
+def reference_data(tree, name, exe, scratch, stride):
+    """Keep source labels intact for scoring. Only the manual box control uses the stride."""
+    ignored = [rectangle(box) for box in tree.findall("ignored_region/box")]
+    labels, manual = [], []
+    for index, frame in enumerate(tree.iterfind("frame")):
+        targets = [{"track_id": int(target.attrib["id"]), "xyxy": rectangle(target.find("box"))}
+                   for target in frame.findall("target_list/target")]
+        labels.append({"frame_no": int(frame.attrib["num"]), "targets": targets})
+        if index % stride == 0:
+            manual.append([{"xyxy": target["xyxy"], "class_id": 1, "score": 0.99} for target in targets])
+    return annotate(exe, scratch, name.lower(), labels), manual, ignored
+
+
+def annotations(tree, name, exe, scratch):
     if tree.get("name") != name or not stable_night(tree.find("sequence_attribute")):
         raise ValueError(f"{name} is not a stable night sequence")
-    ignored = [rectangle(box) for box in tree.findall("ignored_region/box")]
-    truth, manual, previous = [], [], {}
-    left, height, right = gram.LINE
-    for n, frame in enumerate(tree.findall("frame"), 1):
-        if int(frame.attrib["num"]) != n:
-            raise ValueError(f"discontinuous {name} annotation timeline")
-        seen, detections = set(), []
-        for target in frame.findall("target_list/target"):
-            identity = int(target.attrib["id"])
-            if identity <= 0 or identity in seen:
-                raise ValueError(f"invalid or duplicate target in {name} frame {n}")
-            seen.add(identity)
-            box = rectangle(target.find("box"))
-            detections.append({"xyxy": box, "class_id": 1, "score": 0.99})
-            x, y = gram.anchor(box, WIDTH, HEIGHT)
-            if y == height:
-                continue
-            old = previous.get(identity)
-            previous[identity] = n, x, y
-            if old is None or n - old[0] > 2 or (old[2] < height) == (y < height):
-                continue
-            fraction = (height - old[2]) / (y - old[2])
-            if left <= old[1] + fraction * (x - old[1]) <= right:
-                truth.append({"camera_id": name.lower(), "session_id": name.lower(), "rule_id": 1,
-                              "direction": "left_to_right" if old[2] > height else "right_to_left",
-                              "pts_us": gram.frame_time_us(old[0] - 1 + fraction * (n - old[0]), FPS)})
-        manual.append(detections)
+    report, manual, ignored = reference_data(tree, name, exe, scratch, 1)
+    truth = report["crossings"]
     if not truth:
         raise ValueError(f"no reference crossings for {name}")
     return truth, manual, ignored
@@ -295,7 +296,7 @@ def evaluate(args, dest, scratch, recordings, metadata, models):
     archive = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
     with ZipFile(archive) as labels:
         for name in LABELS:
-            references, manual, ignored = annotations(read_labels(labels, name), name)
+            references, manual, ignored = annotations(read_labels(labels, name), name, args.exe, scratch)
             scenes[name] = (manual, ignored)
             truth.extend(references)
             files[name] = {"annotated_frames": len(manual), "reference_crossings": len(references),

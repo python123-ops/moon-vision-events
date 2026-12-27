@@ -14,6 +14,7 @@ import unittest
 import acceptance
 import verify
 import verify_holdout
+import verify_night
 
 
 EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
@@ -27,7 +28,7 @@ class ReferenceReviewTest(unittest.TestCase):
             frames = [{"frame_no": i, "targets": [] if y is None else
                        [{"track_id": 7, "xyxy": [100, y - 54, 120, y]}]}
                       for i, y in enumerate(bottoms, 1)]
-            return verify_holdout.annotate(EXE, Path(scratch), "gate", frames)
+            return verify_night.annotate(EXE, Path(scratch), "gate", frames)
 
     def test_repeated_near_line_contacts_keep_the_original_references(self):
         report = self.derive([339.2, 343.98, 334.8, 342.2])

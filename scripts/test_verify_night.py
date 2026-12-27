@@ -55,7 +55,7 @@ class NightChecks(unittest.TestCase):
     def test_reference_interpolates_by_id_and_excludes_line_extension_and_long_gaps(self):
         tree = scene([[(1, 400, 320.2), (2, 300, 360.2), (3, 900, 320.2), (4, 500, 320.2)],
                       [(2, 300, 320.2), (1, 400, 360.2), (3, 900, 360.2)], [], [(4, 500, 360.2)]])
-        truth, manual, ignored = suite.annotations(tree, NAME)
+        truth, manual, ignored = suite.annotations(tree, NAME, EXE, self.directory)
         self.assertEqual([(e["direction"], e["pts_us"]) for e in truth],
                          [("left_to_right", 20_000), ("right_to_left", 20_000)])
         self.assertEqual(len(manual), 4)
@@ -63,19 +63,28 @@ class NightChecks(unittest.TestCase):
         self.assertFalse(suite.included(manual[0][0]["xyxy"], ignored))
         self.assertTrue(suite.included(manual[0][1]["xyxy"], ignored))
 
+    def test_subsampling_manual_boxes_never_subsamples_crossing_references(self):
+        tree = scene([[(1, 400, 320.2)], [(1, 400, 360.2)], [(1, 400, 320.2)]])
+        full, groups, ignored = suite.reference_data(tree, NAME, EXE, self.directory, 1)
+        sampled, subset, same = suite.reference_data(tree, NAME, EXE, self.directory, 2)
+        self.assertEqual([event["pts_us"] for event in full["crossings"]], [20_000, 60_000])
+        self.assertEqual(sampled, full)
+        self.assertEqual(subset, groups[::2])
+        self.assertEqual(same, ignored)
+
     def test_invalid_annotations_are_rejected(self):
         for tag, field, value in (("sequence_attribute", "camera_state", "unstable"), ("frame", "num", "2"),
                                   (".//target", "id", "2"), (".//target/box", "left", "nan")):
             tree = scene([[(1, 400, 320), (2, 300, 360)], [(1, 400, 360), (2, 300, 320)]])
             tree.find(tag).set(field, value)
             with self.subTest(tag=tag), self.assertRaises(ValueError):
-                suite.annotations(tree, NAME)
+                suite.annotations(tree, NAME, EXE, self.directory)
         with self.assertRaisesRegex(ValueError, "no rectangle"):
             suite.rectangle(None)
 
     def test_masking_keeps_sample_times_and_empty_frames(self):
         tree = scene([[(1, 400, 320)], [(1, 400, 360)], [], [], [(2, 300, 320)]])
-        _, groups, ignored = suite.annotations(tree, NAME)
+        _, groups, ignored = suite.annotations(tree, NAME, EXE, self.directory)
         stream = io.StringIO()
         self.assertEqual(suite.resample(stream, NAME, groups, "a" * 64, 2, ignored), 1)
         rows = [json.loads(line) for line in stream.getvalue().splitlines()]
@@ -127,7 +136,7 @@ class NightChecks(unittest.TestCase):
         archive = self.directory / "data.zip"
         with ZipFile(archive, "w") as output:
             output.writestr(f"{suite.TEST_XML}/{NAME}.xml", raw)
-        _, groups, _ = suite.annotations(tree, NAME)
+        _, groups, _ = suite.annotations(tree, NAME, EXE, self.directory)
         models = dict(zip(suite.MODELS, ["a" * 64, "b" * 64]))
         meta = {}
         for model, digest in models.items():
