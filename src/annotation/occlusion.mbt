@@ -25,8 +25,8 @@ fn Overlap::prefer(self : Overlap, other : Overlap) -> Bool {
 }
 
 ///|
-/// Inspect other targets only on the two observed frames of an interruption.
-/// All coordinates in both frames have already passed the geometry checks.
+/// Compare one labelled box to the other targets on the same source frame.
+/// All coordinates have already passed the geometry checks.
 fn strongest_overlap(
   id : Int32,
   point : Anchor,

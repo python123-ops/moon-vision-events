@@ -33,6 +33,14 @@ jobs:
           exe=_build/native/release/build/cmd/cmd.exe
           mkdir -p _build/verification
           "$exe" annotate examples/annotation.json > _build/verification/annotation.json
+          "$exe" diagnose examples/annotation.json examples/annotation-detections.ndjson > _build/verification/diagnosis.json
+          python3 - <<'PY'
+          import json
+          with open("_build/verification/diagnosis.json") as f:
+              d = json.load(f)
+          assert d["interruptions"] == 1 and d["missed_boxes"] == 2
+          assert d["interruption_examples"][0]["track_id"] == 2
+          PY
           "$exe" summarize verification/negative-v10.json > _build/verification/summary.json
           python3 scripts/verify.py --bundle-schema 1 --output _build/verification/v1
           python3 scripts/verify.py --bundle-schema 2 --output _build/verification/v2

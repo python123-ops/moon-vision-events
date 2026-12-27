@@ -76,7 +76,7 @@ Save the example as `gate_test.mbt` in the consuming package and run `moon test 
 | --- | --- |
 | `engine` | `Engine::new`, `apply`, `interrupt`, `parse_bundle` and `parse_input` |
 | `evaluation` | `evaluate`, `OccupancyEvaluator::parse` and `RegionAudit::parse` |
-| `annotation` | `annotate` derives reference events and intervals from labelled frames |
+| `annotation` | `annotate` derives reference events and intervals. `diagnose` aligns sampled detections with source labels for frame-by-frame review. |
 | `report` | `summarize` verifies and aggregates camera audit reports |
 
 Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.0) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/THIRD_PARTY.md).

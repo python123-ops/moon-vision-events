@@ -75,6 +75,15 @@ async fn run(args : ArrayView[String]) -> Int32 {
     ["calibrate", base, first, labels, second, check_labels] if first != "-" &&
       second != "-" =>
       calibrate(load_bundle(base), first, labels, second, check_labels)
+    ["diagnose", labels, detections] => {
+      write_line(
+        @annotation.diagnose(
+          read_text(labels, 33_554_432L),
+          read_text(detections, 134_217_728L),
+        ),
+      )
+      0
+    }
     ["annotate", source] => {
       write_line(@annotation.annotate(read_text(source, 33_554_432L)))
       0
@@ -120,6 +129,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON
         #|  calibrate BUNDLE FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  annotate TRACKS_JSON
+        #|  diagnose TRACKS_JSON DETECTIONS_NDJSON
         #|  summarize AUDIT_JSON [AUDIT_JSON ...]
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|

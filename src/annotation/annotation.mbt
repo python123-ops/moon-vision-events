@@ -132,13 +132,7 @@ fn flag_returns(
 }
 
 ///|
-/// Convert a single camera's consecutive, one-based source frames to
-/// crossing references, half-open occupancy intervals and review flags.
-/// The horizontal line [x0, y, x1] and rectangle [x0, y0, x1, y1] are
-/// normalized. Each target has a positive track_id and a pixel xyxy box.
-/// Empty frames must be supplied explicitly. Do not subsample the labels.
-/// `occlusion_review` lists interrupted tracks for review, never extra counts.
-pub fn annotate(text : String) -> Json raise {
+fn Sequence::parse(text : String) -> Sequence raise {
   let input : Sequence = @json.from_json(@wire.parse(text, 12))
   guard @engine.identifier(input.camera_id) &&
     @engine.identifier(input.session_id) &&
@@ -164,21 +158,20 @@ pub fn annotate(text : String) -> Json raise {
     bottom <= 1.0 else {
     raise @engine.Invalid("invalid normalized line or region")
   }
-  let period = 1_000_000.0 / input.fps.to_double()
   let width = input.width.to_double()
   let height = input.height.to_double()
-  let previous : Map[Int32, Anchor] = Map([])
-  let tracks : Map[Int32, Array[Anchor]] = Map([])
-  let contacts : Map[Int32, Array[Contact]] = Map([])
-  let truth : Array[Json] = []
-  let occupancy : Array[Json] = []
   for index, frame in input.frames {
     guard frame.frame_no == index + 1 else {
       raise @engine.Invalid("expected source frame \{index + 1}")
     }
-    let mut occupied = false
+    let ids = Map([])
     for target in frame.targets {
       let id = target.track_id
+      if ids.contains(id) {
+        raise @engine.Invalid(
+          "duplicate target \{id} at frame \{frame.frame_no}",
+        )
+      }
       guard id > 0 &&
         target.xyxy is [x0, y0, x1, y1] &&
         0.0 <= x0 &&
@@ -189,19 +182,62 @@ pub fn annotate(text : String) -> Json raise {
         y1 <= height else {
         raise @engine.Invalid("invalid target at frame \{frame.frame_no}")
       }
-      let point : Anchor = {
-        index,
-        x: (x0 + x1) / (2.0 * width),
-        y: y1 / height,
-        height: (y1 - y0) / height,
-        box: target.xyxy,
-      }
+      ids[id] = ()
+    }
+  }
+  input
+}
+
+///|
+fn Label::anchor(
+  target : Label,
+  index : Int32,
+  width : Double,
+  height : Double,
+) -> Anchor {
+  let x0 = target.xyxy[0]
+  let y0 = target.xyxy[1]
+  let x1 = target.xyxy[2]
+  let y1 = target.xyxy[3]
+  {
+    index,
+    x: (x0 + x1) / (2.0 * width),
+    y: y1 / height,
+    height: (y1 - y0) / height,
+    box: target.xyxy,
+  }
+}
+
+///|
+/// Convert a single camera's consecutive, one-based source frames to
+/// crossing references, half-open occupancy intervals and review flags.
+/// The horizontal line [x0, y, x1] and rectangle [x0, y0, x1, y1] are
+/// normalized. Each target has a positive track_id and a pixel xyxy box.
+/// Empty frames must be supplied explicitly. Do not subsample the labels.
+/// `occlusion_review` lists interrupted tracks for review, never extra counts.
+pub fn annotate(text : String) -> Json raise {
+  let input = Sequence::parse(text)
+  let (start, line, end) = (input.line[0], input.line[1], input.line[2])
+  let (left, top, right, bottom) = (
+    input.region[0],
+    input.region[1],
+    input.region[2],
+    input.region[3],
+  )
+  let period = 1_000_000.0 / input.fps.to_double()
+  let width = input.width.to_double()
+  let height = input.height.to_double()
+  let previous : Map[Int32, Anchor] = Map([])
+  let tracks : Map[Int32, Array[Anchor]] = Map([])
+  let contacts : Map[Int32, Array[Contact]] = Map([])
+  let truth : Array[Json] = []
+  let occupancy : Array[Json] = []
+  for index, frame in input.frames {
+    let mut occupied = false
+    for target in frame.targets {
+      let id = target.track_id
+      let point = target.anchor(index, width, height)
       let points = tracks.get_or_init(id, () => [])
-      if points.last() is Some(last) && last.index == index {
-        raise @engine.Invalid(
-          "duplicate target \{id} at frame \{frame.frame_no}",
-        )
-      }
       points.push(point)
       if left < point.x && point.x < right && top < point.y && point.y < bottom {
         occupied = true
