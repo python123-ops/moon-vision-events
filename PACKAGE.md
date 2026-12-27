@@ -2,7 +2,13 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-Version 0.3.1 targets native MoonBit. Tested on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.1 source tree adds queue occupancy, slow crossings and camera width filters (schemas 11–13). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+
+To test the candidate from the repository, run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
+
+### Migrating to 0.4
+
+Existing JSON configurations still work with `@engine.parse_bundle`. For direct MoonBit struct literals, add `queue: None` to `RegionRule`, `width_filter: None` to `Camera` and `width_rejected: 0` to manually constructed `FrameResult` values. In schema 13, `@annotation.fit_width` proposes a filter from labelled tracks. Check its effect on a separate recording before enabling it. `FrameResult.width_rejected` counts discarded boxes in one frame, including repeated detections of the same vehicle.
 
 ## Install
 
@@ -29,19 +35,20 @@ This example uses an in-memory detector and a vertical line at the centre of a 1
 ///|
 fn count() -> Int raise {
   let model = @engine.sha256_text("synthetic-detector")
-  let gate = @engine.Engine::new({
-    schema_version: 10,
-    model_sha256: model,
-    minimum_score: 0.1,
-    stable_frames: 2,
-    max_gap_us: 700_000L,
-    window_us: 1_000_000L,
-    cameras: [{
-      id: "gate",
-      lines: [{ id: 1, start: [0.5, 0.2], end: [0.5, 0.8] }],
-      regions: [],
+  let config : Json = {
+    "schema_version": 10,
+    "model_sha256": model,
+    "minimum_score": 0.1,
+    "stable_frames": 2,
+    "max_gap_us": 700000,
+    "window_us": 1000000,
+    "cameras": [{
+      "id": "gate",
+      "lines": [{ "id": 1, "start": [0.5, 0.2], "end": [0.5, 0.8] }],
+      "regions": [],
     }],
-  })
+  }
+  let gate = @engine.Engine::new(@engine.parse_bundle(config.stringify()))
   let mut total = 0
   for i, x in [44.0, 52.0, 60.0, 68.0, 76.0, 84.0, 92.0] {
     let result = gate.apply({
