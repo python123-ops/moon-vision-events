@@ -19,6 +19,27 @@ import verify_holdout
 EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
 
 
+class ReferenceReviewTest(unittest.TestCase):
+    def test_repeated_near_line_contacts_keep_the_original_references(self):
+        references = [{"direction": direction, "pts_us": instant}
+                      for direction, instant in (("left_to_right", 25_000), ("right_to_left", 105_000),
+                                                 ("left_to_right", 185_000))]
+        points = [(40_000, 0.003, 0.1), (80_000, 0.007, 0.1),
+                  (120_000, -0.01, 0.1), (160_000, -0.002, 0.1)]
+        before = json.dumps(references)
+        found = verify_holdout.near_line_reversals({7: references}, {7: points})
+        self.assertEqual([r["track_id"] for r in found], [7, 7])
+        self.assertEqual([r["max_distance_px"] for r in found], [3.78, 5.4])
+        self.assertEqual(json.dumps(references), before)
+
+    def test_clear_turns_and_missing_evidence_are_not_flagged(self):
+        pair = [{"direction": "left_to_right", "pts_us": 10_000},
+                {"direction": "right_to_left", "pts_us": 150_000}]
+        points = [(40_000, 0.003, 0.1), (80_000, 0.08, 0.1), (120_000, 0.003, 0.1)]
+        for track in (points, points[::2], []):
+            self.assertEqual(verify_holdout.near_line_reversals({1: pair}, {1: track}), [])
+
+
 @unittest.skipUnless(sys.platform.startswith("linux") and EXE.is_file(), "build the Linux native gateway first")
 class CameraAuditTest(unittest.TestCase):
     @classmethod
@@ -117,7 +138,7 @@ class CameraAuditTest(unittest.TestCase):
             self.assertIn("coverage_fraction", region["failed_checks"])
 
     def test_holdout_exports_the_native_verdict_for_a_negative_control(self):
-        args = SimpleNamespace(exe=EXE, audit_dir=self.folder / "audits")
+        args = SimpleNamespace(exe=EXE, candidate_schema=9, audit_dir=self.folder / "audits")
         recording = self.folder / "empty.ndjson"
         empty = [row | {"detections": [], "session_id": "gate"} for row in self.rows]
         recording.write_text("".join(json.dumps(row) + "\n" for row in empty), encoding="utf-8")
@@ -133,6 +154,65 @@ class CameraAuditTest(unittest.TestCase):
             self.assertEqual(exported["passed"], result["passed"])
             self.assertEqual(result["v9"]["occupancy"], exported["occupancy"]["regions"][0]["candidate"])
             self.assertEqual("error_fraction" in result["failed_occupancy_checks"], occupied)
+
+    def test_dense_passage_agrees_with_gateway_replay_and_duplicate_receipts(self):
+        cfg = self.candidate | {"schema_version": 10}
+        cfg["cameras"][0]["lines"][0] = {"id": 1, "start": [0.5, 0.2], "end": [0.5, 0.8]}
+        rows = [verify.frame(cfg, "gate", "pilot", i, x, interval=80_000)
+                for i, x in enumerate((25, 34, 42, 51, 55), 1)]
+        rows[-1]["detections"].append({"xyxy": [45, 25, 75, 55], "score": 0.15, "class_id": 1})
+        recording = self.folder / "crowded.ndjson"
+        recording.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
+        truth = self.truth[0] | {"pts_us": 231111, "direction": "left_to_right"}
+        verify.write_json(self.folder / "truth.json", [truth])
+        verify.write_json(self.folder / "occupancy.json", [row | {"end_us": 320000} for row in self.labels])
+        verify.write_json(self.folder / "bundle.json", cfg)
+        verify.write_json(self.folder / "base.json", cfg | {"schema_version": 9})
+        run = subprocess.run([EXE, "audit", self.folder / "base.json", self.folder / "bundle.json", recording,
+                              self.folder / "truth.json", self.folder / "occupancy.json"],
+                             capture_output=True, timeout=10)
+        self.assertIn(run.returncode, (0, 3), run.stderr)
+        report = json.loads(run.stdout)
+        self.assertTrue(report["crossings_passed"])
+        recovered, = report["reference_changes"]["recovered"]
+        self.assertEqual(report["baseline"]["score"]["fn_count"], 1)
+        for region in report["occupancy"]["regions"]:
+            self.assertEqual(region["baseline"], region["candidate"])
+        with ExitStack() as stack:
+            port = verify.free_port()
+            base = verify.base_url(port)
+            process = verify.gateway(stack, EXE, self.folder, self.folder, port)
+            for row in rows:
+                self.assertEqual(verify.post(base, row)["status"], "accepted")
+            verify.stop(process, crash=True)
+            verify.gateway(stack, EXE, self.folder, self.folder, port)
+            self.assertEqual(verify.post(base, rows[-1])["status"], "duplicate")
+            event, = verify.session_page(base, "events", "camera=gate&session=pilot")
+            for field in ("event_id", "track_id", "evidence_from_seq", "evidence_to_seq"):
+                self.assertEqual(event[field], recovered["evidence"][field])
+            self.assertEqual(event["pts_us"], recovered["observed"]["pts_us"])
+
+    def test_presence_control_keeps_the_motion_verdict_and_uses_the_same_frames(self):
+        args = SimpleNamespace(exe=EXE, candidate_schema=10, audit_dir=self.folder / "reports")
+        motion = {"min_displacement": 0.03, "hold_ms": 2000}
+        # A parked car remains inside the region for two seconds.
+        rows = [verify.frame(self.candidate, "gate", "gate", i, 45, interval=100_000) for i in range(1, 22)]
+        for row in rows:
+            row["detections"][0]["xyxy"] = [30, 45, 60, 75]
+        recording = self.folder / "parked.ndjson"
+        recording.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+        verify.write_json(self.folder / "occupancy.json",
+                          [self.labels[0] | {"session_id": "gate", "end_us": 2_000_000}])
+        summary = verify_holdout.compare_audit(args, self.folder, "gate", recording, rows[0]["model_sha256"],
+                                               motion, len(rows), negative=True, save=True)
+        self.assertFalse(summary["passed"])
+        self.assertTrue(summary["presence_control"]["passed"])
+        self.assertEqual(summary["v10"]["occupancy"]["error_fraction"], 1)
+        self.assertEqual(summary["presence_control"]["occupancy"]["error_fraction"], 0.05)
+        first = json.loads((args.audit_dir / "gate.json").read_bytes())
+        second = json.loads((args.audit_dir / "gate-presence.json").read_bytes())
+        self.assertEqual(first["occupancy"]["recording_fingerprint"], second["occupancy"]["recording_fingerprint"])
+        self.assertEqual(first["candidate_bundle_id"], second["baseline_bundle_id"])
 
     def test_all_regions_require_continuous_labels(self):
         right = self.labels.pop()
