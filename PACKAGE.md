@@ -2,7 +2,7 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-Version 0.3.0 targets native MoonBit. Tested on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+Version 0.3.1 targets native MoonBit. Tested on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
 ## Install
 
@@ -10,7 +10,7 @@ Run the following inside a MoonBit module.
 
 ~~~sh
 moon update
-moon add python123-ops/moon-vision-events@0.3.0
+moon add python123-ops/moon-vision-events@0.3.1
 ~~~
 
 For the test below, use this `moon.pkg`. Omit `for "test"` when importing the engine in application code.
@@ -68,7 +68,7 @@ test "one vehicle crosses the gate" {
 }
 ~~~
 
-Save the example as `gate_test.mbt` in the consuming package and run `moon test --target native`. The [standalone executable](https://github.com/python123-ops/moon-vision-events/tree/v0.3.0/examples/consumer) also checks the crossing time of 250,000 µs and the confirmation time of 400,000 µs.
+Save the example as `gate_test.mbt` in the consuming package and run `moon test --target native`. The [standalone executable](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1/examples/consumer) also checks the crossing time of 250,000 µs and the confirmation time of 400,000 µs.
 
 ## Packages
 
@@ -79,4 +79,4 @@ Save the example as `gate_test.mbt` in the consuming package and run `moon test 
 | `annotation` | `annotate` derives reference events and intervals. `diagnose` aligns sampled detections with source labels for frame-by-frame review. |
 | `report` | `summarize` verifies and aggregates camera audit reports |
 
-Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.0) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.0/THIRD_PARTY.md).
+Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/THIRD_PARTY.md).

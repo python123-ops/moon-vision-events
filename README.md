@@ -1,14 +1,18 @@
 # Moon Vision Events
 
+[MoonBit API 示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md) · [完整源码与运行环境](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1) · [逐机位验收说明](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/CAMERA-AUDIT.md)
+
 固定机位视觉事件网关。将 RTSP、录像或已有检测框转为车辆越线和区域占用数据。事件可以按录像时间复核，通过 Webhook 投递，并用于评估检测模型或规则的改动。
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**v0.3.0** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
+**v0.3.1** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
-上一版 [v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
+[v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
 
 ## 先运行一个纯 MoonBit 示例
+
+已有 MoonBit 模块时，在模块内运行 `moon add python123-ops/moon-vision-events@0.3.1`，按[调用示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md)导入 `python123-ops/moon-vision-events/engine`。包内提供 MoonBit 库和原生命令行程序源码。以下脚本和工作台需使用[完整仓库](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1)。
 
 目标平台为 Linux x86-64，使用 `moonc v1.0.0-rc3+59b6157b9`。已有工具链和 GCC、OpenSSL 开发头文件时，在仓库根目录运行以下命令。首次安装请看[原生构建和回放](#原生构建和回放)。
 
@@ -24,7 +28,7 @@ bash scripts/verify_consumer.sh
 line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5
 ~~~
 
-在已有模块中运行 `moon add python123-ops/moon-vision-events@0.3.0`，按[包使用说明](PACKAGE.md)导入 `python123-ops/moon-vision-events/engine`。要从 [mooncakes.io](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装并核对实际版本，执行 `bash scripts/verify_consumer.sh --published`。
+要从 [mooncakes.io](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装并核对实际版本，执行 `bash scripts/verify_consumer.sh --published`。
 
 | 要完成的工作 | MoonBit 源码 | 使用说明 |
 | --- | --- | --- |

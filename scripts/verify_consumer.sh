@@ -25,7 +25,7 @@ mv snippet-1 usage/moon.pkg
 mv snippet-2 usage/gate_test.mbt
 
 module=python123-ops/moon-vision-events
-version=0.3.0
+version=0.3.1
 cat >moon.mod <<EOF
 name = "example/gate_consumer"
 preferred_target = "native"
@@ -42,9 +42,14 @@ else
   echo 'members = ["consumer", "gateway"]' > ../moon.work
 fi
 moon check . --target native --deny-warn --no-mbti
-if [[ ${1:-} == --published ]] && ! grep -Fxq "version = \"$version\"" ".mooncakes/$module/moon.mod"; then
-  echo "expected $module@$version from the registry" >&2
-  exit 1
+if [[ ${1:-} == --published ]]; then
+  installed=".mooncakes/$module"
+  if ! grep -Fxq "version = \"$version\"" "$installed/moon.mod"; then
+    echo "expected $module@$version from the registry" >&2
+    exit 1
+  fi
+  test -s "$installed/README.md"
+  cmp "$repo/PACKAGE.md" "$installed/PACKAGE.md"
 fi
 moon test usage --target native --deny-warn
 moon run . --target native --deny-warn

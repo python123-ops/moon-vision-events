@@ -22,6 +22,11 @@ jobs:
           moon build --target native --release --deny-warn
           moon info --target native
           test -z "$(git status --porcelain -- '*.mbti')"
+          moon doc
+          cmp README.md _build/doc/python123-ops/moon-vision-events/README.md
+          moon package --list > "$RUNNER_TEMP/archive-files" 2>&1
+          grep -Fx README.md "$RUNNER_TEMP/archive-files"
+          grep -Fx PACKAGE.md "$RUNNER_TEMP/archive-files"
           bash scripts/verify_consumer.sh
           python3 -m py_compile scripts/*.py examples/receiver.py
           python3 -m unittest discover -s scripts -p 'test_*.py'

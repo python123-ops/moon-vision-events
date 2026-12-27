@@ -116,12 +116,12 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.3.0\n")
+      @stdio.stdout.write("moon-vision-events 0.3.1\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.3.0
+        #|moon-vision-events 0.3.1
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
