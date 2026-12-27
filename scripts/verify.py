@@ -36,6 +36,7 @@ HISTORICAL_REPLAYS = {
     9: "882d2517db69a6c8558376363125226de2f4c8a53018d33eb47090d61b5565cc",
     10: "7944c2b24c708362fb7b51238efc1d6ae0af253f09e4fa02650c6cca096eee6c",
     11: "a8bddcea7822b31ace6eaeae90fd50583bc3a25e03530d46acbb5d48b6b57a98",
+    12: "d10a090bd6095084307c5ddb036c2b5cb23cbd6b81f3d520659f33b155908cea",
 }
 
 
@@ -206,9 +207,7 @@ def replay_check(exe, workspace, bundle):
                               capture_output=True)
     assert mismatch.returncode == 2 and b"same source frames" in mismatch.stderr
     digest = hashlib.sha256(a).hexdigest()
-    historical = HISTORICAL_REPLAYS.get(bundle["schema_version"])
-    if historical is not None:
-        assert digest == historical
+    assert digest == HISTORICAL_REPLAYS[bundle["schema_version"]], digest
     if bundle["schema_version"] >= 3:
         assert int(report["baseline_confirmation_delay_us"]["p95"]) == 300_000
         assert report["candidate_confirmation_delay_us"] == {
@@ -810,7 +809,7 @@ def main():
     suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
               "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=range(1, 12), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=sorted(HISTORICAL_REPLAYS), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)

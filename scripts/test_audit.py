@@ -151,6 +151,23 @@ class CameraAuditTest(unittest.TestCase):
         self.assertEqual(same.returncode, 2)
         self.assertFalse(same.stdout)
 
+    def test_queue_comparison_cannot_change_the_slow_departure_algorithm(self):
+        original = json.loads((self.pilot / "v10.json").read_bytes())
+        queued = json.loads(Path("examples/queue-v11.json").read_bytes())
+        before, after = self.folder / "before.json", self.folder / "after.json"
+        for start, end, expected in ((12, 12, 0), (11, 12, 2), (10, 12, 2), (12, 11, 2)):
+            verify.write_json(before, original | {"schema_version": start})
+            verify.write_json(after, queued | {"schema_version": end})
+            run = subprocess.run([EXE, "check-queue", before, after,
+                                  self.pilot / "train.ndjson", self.pilot / "train.json",
+                                  self.pilot / "day.ndjson", self.pilot / "day.json"], capture_output=True)
+            self.assertEqual(run.returncode, expected, (start, end, run.stderr))
+            if expected:
+                self.assertIn(b"matching schemas", run.stderr)
+                self.assertFalse(run.stdout)
+            else:
+                self.assertEqual(json.loads(run.stdout)["candidate"]["schema_version"], 12)
+
     def test_queue_proposal_cannot_change_crossings_or_unrelated_settings(self):
         altered = self.folder / "candidate.json"
         args = [EXE, "check-queue", self.pilot / "v10.json", altered,

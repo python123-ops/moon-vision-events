@@ -27,6 +27,8 @@ priv struct Passage {
 ///|
 priv struct PassageLine {
   path : FiniteLineState
+  approach : PassageSample?
+  first_exit : PassageSample?
   origin : (Bool, PassageSample)?
   pending : Crossing?
   lateral : PassageSample?
@@ -250,6 +252,18 @@ fn LineRule::aligned_motion(
 }
 
 ///|
+fn Anchor::clear_of_line(
+  self : Anchor,
+  span : Double,
+  dx : Double,
+  dy : Double,
+) -> Bool {
+  !self.on_line() &&
+  self.side.abs() >= span * 0.125 &&
+  self.side * self.side > 0.0001 * (dx * dx + dy * dy)
+}
+
+///|
 fn LineRule::advance_passage(
   self : LineRule,
   index : Int32,
@@ -267,9 +281,7 @@ fn LineRule::advance_passage(
   let dy = self.end[1] - self.start[1]
   let span = dx.abs() * sample.h + dy.abs() * sample.w
   let left = point.side > 0.0
-  let clear = !point.on_line() &&
-    point.side.abs() >= span * 0.125 &&
-    point.side * point.side > 0.0001 * (dx * dx + dy * dy)
+  let clear = point.clear_of_line(span, dx, dy)
   let fresh : PassageLine = {
     path,
     origin: if clear {
@@ -277,6 +289,15 @@ fn LineRule::advance_passage(
     } else {
       None
     },
+    approach: if version >= 12 &&
+      clear &&
+      sample.score >= 0.5 &&
+      !sample.clipped {
+      Some(sample)
+    } else {
+      None
+    },
+    first_exit: None,
     pending: None,
     lateral: None,
     turn: None,
@@ -287,8 +308,13 @@ fn LineRule::advance_passage(
     state.origin is Some((from_left, start)) else {
     return (fresh, None)
   }
+  let approach = if state.approach is Some(_) && track.strong_step(sample) {
+    state.approach
+  } else {
+    None
+  }
   if point.on_line() {
-    return ({ ..state, path, samples: 0, }, None)
+    return ({ ..state, path, approach, first_exit: None, samples: 0, }, None)
   }
   if left == from_left {
     // An unverified crop that returned across the line cannot establish
@@ -305,7 +331,8 @@ fn LineRule::advance_passage(
     } else {
       state.turn
     }
-    return ({ ..fresh, origin: state.origin, turn, }, None)
+    let seed = if approach is Some(_) { approach } else { fresh.approach }
+    return ({ ..fresh, origin: state.origin, approach: seed, turn, }, None)
   }
   let (pending, lateral) = match hit {
     Some(_) if !(sample.clipped && track.latest.clipped) => (hit, None)
@@ -319,7 +346,22 @@ fn LineRule::advance_passage(
     return (fresh, None)
   }
   let samples = state.samples + 1
-  let waiting = { ..state, path, pending, lateral, samples, }
+  let first_exit = if approach is None {
+    None
+  } else if samples == 1 {
+    Some(sample)
+  } else {
+    state.first_exit
+  }
+  let waiting = {
+    ..state,
+    path,
+    pending,
+    lateral,
+    samples,
+    approach,
+    first_exit,
+  }
   if !clear {
     return (waiting, None)
   }
@@ -383,6 +425,16 @@ fn LineRule::advance_passage(
     alignment > 0.0 &&
     track.latest.score >= 0.25
   if !traveled && !short && !sustained {
+    if version >= 12 &&
+      lateral is None &&
+      state.path.latest.clear_of_line(
+        dx.abs() * track.latest.h + dy.abs() * track.latest.w,
+        dx,
+        dy,
+      ) &&
+      waiting.slow_departure(sample, crossing, alignment, left, dx, dy) {
+      return (fresh, Some(crossing))
+    }
     guard lateral is None &&
       state.turn is Some(turn) &&
       samples >= 2 &&

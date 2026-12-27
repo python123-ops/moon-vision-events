@@ -179,9 +179,10 @@ fn queue_edits(
   proposed : @engine.Bundle,
   camera_id : String,
 ) -> Array[Int32] raise {
-  guard base.schema_version >= 10 && proposed.schema_version == 11 else {
+  let version = if base.schema_version == 10 { 11 } else { base.schema_version }
+  guard version >= 11 && proposed.schema_version == version else {
     raise @engine.Invalid(
-      "queue comparison needs a v10 or v11 baseline and v11 proposal",
+      "queue comparison requires matching schemas from v11 or an upgrade from v10 to v11",
     )
   }
   let other = audit_camera(proposed, camera_id)
@@ -203,7 +204,7 @@ fn queue_edits(
     })
     { ..camera, regions, }
   })
-  let expected = { ..base, schema_version: 11, cameras, }
+  let expected = { ..base, schema_version: version, cameras, }
   guard !changed.is_empty() && proposed.to_json() == expected.to_json() else {
     raise @engine.Invalid(
       "only queue settings on the labelled camera may change",
