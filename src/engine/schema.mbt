@@ -413,7 +413,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 9 &&
+    self.schema_version <= 10 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&

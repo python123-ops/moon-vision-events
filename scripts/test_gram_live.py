@@ -78,7 +78,7 @@ class LabelledReplayTests(unittest.TestCase):
         model = self.summary["model_sha256"]
         motion = {"min_displacement": 0.03, "hold_ms": 2000}
         selected = motion | {"zones_xyxy": [[0.1, 0.3, 0.4, 0.6]]}
-        for schema in (5, 6, 7, 8, 9):
+        for schema in (5, 6, 7, 8, 9, 10):
             bundle = urban_bundle(model, selected, schema=schema)
             controls = occupancy_controls(bundle)
             self.assertEqual(controls["presence"], urban_bundle(model, schema=schema))

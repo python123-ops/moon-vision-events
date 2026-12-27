@@ -33,6 +33,7 @@ HISTORICAL_REPLAYS = {
     7: "e24008e0f1206006c6d8901a591c172b18f715587b717514544b0a20ad601f55",
     8: "e44e5a8ef515207b2e4ec74a64d89a56db023465ba3a4540635cab6076cf17f5",
     9: "882d2517db69a6c8558376363125226de2f4c8a53018d33eb47090d61b5565cc",
+    10: "7944c2b24c708362fb7b51238efc1d6ae0af253f09e4fa02650c6cca096eee6c",
 }
 
 
@@ -771,7 +772,7 @@ def main():
     suites = {"integration": integration, "recovery": recovery, "bundle-switch": bundle_switch,
               "load": load, "rtsp": rtsp}
     parser.add_argument("--suite", choices=suites, default="integration")
-    parser.add_argument("--bundle-schema", type=int, choices=range(1, 10), default=1)
+    parser.add_argument("--bundle-schema", type=int, choices=range(1, 11), default=1)
     parser.add_argument("--exe", type=Path, default=Path("_build/native/release/build/cmd/cmd.exe"))
     parser.add_argument("--output", type=Path, default=Path("_build/verification"))
     parser.add_argument("--outage-seconds", type=float, default=2)

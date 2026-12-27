@@ -19,7 +19,7 @@ from rtsp_sampling import FixedSampler
 
 
 MODES = ("fixed", "adaptive")
-BUNDLE_SCHEMAS = (3, 4, 5, 6, 7, 8, 9)
+BUNDLE_SCHEMAS = (3, 4, 5, 6, 7, 8, 9, 10)
 OCCUPANCY_LIMITS = {
     "minimum_coverage_fraction": 0.99,
     "maximum_error_fraction": 0.10,

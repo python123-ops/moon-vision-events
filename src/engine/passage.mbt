@@ -102,8 +102,20 @@ fn associate_passages(
   paths : Array[Passage],
   observations : Array[PassageSample],
   pts_us : Int64,
-  tentative : Bool,
+  version : Int32,
 ) -> Array[(Passage?, PassageSample)] {
+  let tentative = version >= 6
+  let dense = version >= 10 &&
+    paths.length() > 0 &&
+    pts_us - paths[0].latest.pts_us <= DENSE_STEP_US
+  let competing = if dense &&
+    paths
+    .iter()
+    .any(path => path.lines.iter().any(line => line.pending is Some(_))) {
+    competing_boxes(observations)
+  } else {
+    []
+  }
   let pairs : Array[(Int32, Double, Int32, Int32)] = []
   for i, path in paths {
     let predicted = path.prediction(pts_us)
@@ -119,6 +131,7 @@ fn associate_passages(
       if path.latest.cost(sample, predicted, radius) is Some(cost) {
         // A weak seed may use only an otherwise unmatched strong detection.
         if weak &&
+          !(dense && path.dense_seed(sample, cost)) &&
           (
             !wider_search ||
             sample.score < 0.25 ||
@@ -126,10 +139,22 @@ fn associate_passages(
           ) {
           continue
         }
-        if path.verify_motion && !path.consistent_step(sample) {
+        if path.verify_motion && !path.consistent_step(sample, version) {
           continue
         }
-        pairs.push((if weak { 1 } else { 0 }, cost, i, j))
+        // Only an established crossing awaiting confirmation can prefer a
+        // nearby strong observation over a competing partial detection.
+        let priority = if !competing.is_empty() &&
+          competing[j] &&
+          !first &&
+          path.latest.score >= 0.25 &&
+          cost <= 0.25 &&
+          path.lines.iter().any(line => line.pending is Some(_)) {
+          cost - 0.125 * sample.score
+        } else {
+          cost
+        }
+        pairs.push((if weak { 1 } else { 0 }, priority, i, j))
       }
     }
   }
@@ -176,13 +201,28 @@ fn PassageSample::distance2(
 ///|
 /// A weak or long initial association needs a second moving step with
 /// a similar heading. Two different stationary cars cannot confirm it.
-fn Passage::consistent_step(self : Passage, c : PassageSample) -> Bool {
+fn Passage::consistent_step(
+  self : Passage,
+  c : PassageSample,
+  version : Int32,
+) -> Bool {
   guard self.previous is Some(a) else { return false }
   let (u, v) = a.step(self.latest)
   let (p, q) = self.latest.step(c)
   let dot = u * p + v * q
   let distance = p * p + q * q
-  distance >= 0.04 && dot > 0.0 && 2.0 * dot * dot >= (u * u + v * v) * distance
+  // A slow approach can cover less than a tenth of a box between
+  // consecutive frames. The dot product still rejects stops and reversals.
+  let minimum = if version >= 10 &&
+    a.score < 0.25 &&
+    self.latest.pts_us - a.pts_us <= DENSE_STEP_US {
+    0.0
+  } else {
+    0.04
+  }
+  distance >= minimum &&
+  dot > 0.0 &&
+  2.0 * dot * dot >= (u * u + v * v) * distance
 }
 
 ///|
@@ -301,10 +341,16 @@ fn LineRule::advance_passage(
   let normal = dx * (sample.cy - start.cy) - dy * (sample.cx - start.cx)
   let mean_span = (span + dx.abs() * start.h + dy.abs() * start.w) * 0.5
   let progress = if from_left { -normal } else { normal }
+  let sustained = version >= 10 &&
+    start.score < 0.25 &&
+    track.sustained_exit(
+      start, sample, samples, alignment, progress, mean_span, deadline_us,
+    )
   // Weak evidence before the line requires substantial motion across it.
   // Travel parallel to the line is insufficient even on a long track.
   if version >= 6 &&
     start.score < 0.25 &&
+    !sustained &&
     (progress < 0.6 * mean_span || alignment <= 0.0) {
     return (waiting, None)
   }
@@ -319,11 +365,24 @@ fn LineRule::advance_passage(
     ) {
     return (waiting, None)
   }
+  // A partial box moving along the line can grow down across it.
+  // With little normal displacement and uncertain evidence, wait until
+  // its top centre also advances toward the observed destination.
+  if version >= 10 &&
+    dx != 0.0 &&
+    progress < 0.6 * mean_span &&
+    (start.clipped || track.latest.score < 0.25) &&
+    sample.score < 0.5 {
+    let top = normal - dx * (sample.h - start.h) * 0.5
+    if (if from_left { -top } else { top }) <= 0.0 {
+      return (waiting, None)
+    }
+  }
   let traveled = u * u + v * v >= 1.0 && progress >= 0.1 * mean_span
   let short = progress >= 0.6 * mean_span &&
     alignment > 0.0 &&
     track.latest.score >= 0.25
-  if !traveled && !short {
+  if !traveled && !short && !sustained {
     guard lateral is None &&
       state.turn is Some(turn) &&
       samples >= 2 &&
@@ -371,7 +430,7 @@ fn Engine::passage_events(
       session.passages,
       observations,
       frame.pts_us,
-      tentative,
+      self.bundle.schema_version,
     ) {
     let (last, sample) = pair
     let id = match last {
