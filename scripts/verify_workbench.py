@@ -91,8 +91,25 @@ def check(page, args):
     assert page.locator("#verdict").text_content() == "候选版本通过"
     assert "46.88 秒 → 4.88 秒" in page.locator("#audit-regions").inner_text()
     capture("queue")
+    page.click("#slow-example")
+    assert "越线指标未达标" in page.locator("#verdict").text_content()
+    assert "217–232" in page.locator("#match-summary").text_content()
+    assert page.locator("#change-rows tr").count() == 6
+    assert page.locator("#timing-note").is_visible()
+    page.select_option("#change-kind", "timing")
+    assert page.locator("#change-rows tr").count() == 1
+    row = page.locator("#change-rows").inner_text()
+    assert all(value in row for value in ("提前 619 毫秒", "00:46.533", "00:45.913", "574–589"))
+    capture("timing")
+    invalid = json.loads(page.locator("#example-slow").text_content())
+    invalid["timing_review"][0]["offset_us"] = "0"
+    page.set_input_files("#comparison", {"name": "invalid-timing.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(invalid).encode()})
+    page.wait_for_selector("#compare-notice:not(:empty)")
+    assert not page.locator("#report").is_visible()
     page.set_input_files("#comparison", Path("verification/cloudy-v10.json"))
     page.wait_for_function("() => document.querySelector('#change-page').textContent === '1–10 / 15'")
+    assert not page.locator("#timing-note").is_visible()
     page.click("#change-next")
     assert page.locator("#change-rows tr").count() == 5
     assert page.locator("#change-next").is_disabled()
@@ -136,6 +153,10 @@ def check(page, args):
     page.click("#queue-example")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert "4.88 秒" in page.locator("#audit-regions").inner_text()
+    page.click("#slow-example")
+    page.select_option("#change-kind", "timing")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert "574–589" in page.locator("#change-rows").inner_text()
     page.click("#audit-example")
     assert not page.locator("#crossing-evidence").is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")

@@ -354,6 +354,7 @@
           <button id="audit-example" hidden>双区域验收</button>
           <button id="rain-example" hidden>雨天误计复测</button>
           <button id="queue-example" hidden>排队区漏报复测</button>
+          <button id="slow-example" hidden>慢车越线复测</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -366,6 +367,7 @@
         <section class="panel body">
           <div class="row"><h2 id="verdict"></h2><small id="report-source"></small></div>
           <p id="match-summary" class="hint" hidden></p>
+          <p id="timing-note" class="hint" hidden></p>
           <p id="thresholds" class="muted"></p>
         </section>
         <section id="crossing-evidence" class="panel" hidden>
@@ -456,6 +458,7 @@
   <script type="application/json" id="example-audit">null</script>
   <script type="application/json" id="example-rain">null</script>
   <script type="application/json" id="example-queue">null</script>
+  <script type="application/json" id="example-slow">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -1142,6 +1145,7 @@
       filter.replaceChildren();
       body.replaceChildren();
       filter.onchange = $("change-prev").onclick = $("change-next").onclick = null;
+      $("timing-note").hidden = true;
       if (!changes) return;
       const {lost, recovered, candidate_unmatched: extra, baseline_unmatched: prior} = changes;
       const a = report.baseline.score, b = report.candidate.score;
@@ -1186,6 +1190,32 @@
           rows.push({title, side, style, event, reference, observed, evidence});
         }
       }
+      // Timing review is a separate view of existing errors, never extra rows in the totals.
+      const timing = [], usedLabels = new Set(), usedPredictions = new Set();
+      const hints = report.timing_review ?? [];
+      if (!Array.isArray(hints)) throw new Error("Invalid timing review");
+      for (const {missing_index: i, added_index: j, offset_us: raw} of hints) {
+        const reference = report.candidate.missing[i], prediction = extra[j];
+        const observed = prediction?.observed, delta = Number(raw);
+        if (!Number.isInteger(i) || !Number.isInteger(j) || !reference || !observed ||
+            usedLabels.has(i) || usedPredictions.has(j) ||
+            key(observed) !== key(report.candidate.added[j]) ||
+            ["camera_id", "session_id", "rule_id", "direction"].some(k => observed[k] !== reference[k]) ||
+            !Number.isSafeInteger(delta) || delta !== observed.pts_us - reference.pts_us ||
+            Math.abs(delta) <= report.event_tolerance_us || Math.abs(delta) > 1000000) {
+          throw new Error("Invalid timing pair");
+        }
+        usedLabels.add(i);
+        usedPredictions.add(j);
+        const title = (delta < 0 ? "提前 " : "滞后 ") + Math.round(Math.abs(delta) / 1000) + " 毫秒";
+        timing.push({title, side: "候选", event: reference, reference, observed,
+          evidence: prediction.evidence, style: "warning"});
+      }
+      if (timing.length) {
+        filter.add(new Option("时间偏差复核 " + timing.length, "timing"));
+        text("timing-note", "有 " + timing.length + " 组同方向误计和漏计相隔不超过 1 秒。选择「时间偏差复核」可并排查看。两条记录仍分别计分，需结合画面确认是否为同一辆车。");
+        $("timing-note").hidden = false;
+      }
       if (!rows.length) return;
       filter.add(new Option("全部差异 " + rows.length, ""), 0);
       filter.selectedIndex = 0;
@@ -1216,7 +1246,8 @@
         $("change-next").disabled = last === selected.length;
       }
       filter.onchange = () => {
-        selected = filter.value ? rows.filter(row => row.title === filter.value) : rows;
+        selected = filter.value === "timing" ? timing :
+          filter.value ? rows.filter(row => row.title === filter.value) : rows;
         page = 0;
         draw();
       };
@@ -1341,7 +1372,8 @@
       ["example", "example-comparison", "演示对比"],
       ["audit-example", "example-audit", "合成轨迹 · 配置 8 → 9"],
       ["rain-example", "example-rain", "UA-DETRAC 雨天 · 配置 9 → 10"],
-      ["queue-example", "example-queue", "UA-DETRAC 排队区 · 配置 10 → 11"]
+      ["queue-example", "example-queue", "UA-DETRAC 排队区 · 配置 10 → 11"],
+      ["slow-example", "example-slow", "UA-DETRAC 慢车 · 配置 11 → 12"]
     ];
     const inputs = [$("comparison"), ...demos.map(([button]) => $(button))];
     async function loadComparison(file, demo, title) {

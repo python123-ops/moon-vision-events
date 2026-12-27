@@ -47,17 +47,20 @@ jobs:
           assert d["interruption_examples"][0]["track_id"] == 2
           PY
           "$exe" summarize verification/negative-v10.json > _build/verification/summary.json
-          python3 scripts/verify.py --bundle-schema 1 --output _build/verification/v1
-          python3 scripts/verify.py --bundle-schema 2 --output _build/verification/v2
-          python3 scripts/verify.py --bundle-schema 3 --output _build/verification/v3
-          python3 scripts/verify.py --bundle-schema 4 --output _build/verification/v4
-          python3 scripts/verify.py --bundle-schema 5 --output _build/verification/v5
-          python3 scripts/verify.py --bundle-schema 6 --output _build/verification/v6
-          python3 scripts/verify.py --bundle-schema 7 --output _build/verification/v7
-          python3 scripts/verify.py --bundle-schema 8 --output _build/verification/v8
-          python3 scripts/verify.py --bundle-schema 9 --output _build/verification/v9
-          python3 scripts/verify.py --bundle-schema 10 --output _build/verification/v10
-          python3 scripts/verify.py --bundle-schema 11 --output _build/verification/v11
+          rc=0
+          "$exe" summarize verification/slow-audit-v12.json > _build/verification/slow-summary.json || rc=$?
+          test "$rc" -eq 3
+          python3 - <<'PY'
+          import json
+          with open("_build/verification/slow-summary.json") as f:
+              result = json.load(f)
+          assert not result["passed"] and result["occupancy_passed"] == 1
+          assert result["transitions"]["early"] == result["transitions"]["recovered"] == 1
+          assert result["transitions"]["lost"] == 0
+          PY
+          for schema in {1..12}; do
+            python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
+          done
           python3 scripts/acceptance.py --check --output _build/verification/demo
           pilot=_build/verification/demo/pilot
           "$exe" check-queue "$pilot/v10.json" examples/queue-v11.json \
@@ -67,14 +70,14 @@ jobs:
           python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
           python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
           python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-          python3 scripts/verify.py --suite bundle-switch --bundle-schema 8 --output _build/verification/bundle-switch-v8
-          python3 scripts/verify.py --suite recovery --bundle-schema 8 --output _build/verification/recovery-v8
-          python3 scripts/verify.py --suite bundle-switch --bundle-schema 9 --output _build/verification/bundle-switch-v9
-          python3 scripts/verify.py --suite recovery --bundle-schema 9 --output _build/verification/recovery-v9
-          python3 scripts/verify.py --suite bundle-switch --bundle-schema 10 --output _build/verification/bundle-switch-v10
-          python3 scripts/verify.py --suite recovery --bundle-schema 10 --output _build/verification/recovery-v10
-          python3 scripts/verify.py --suite bundle-switch --bundle-schema 11 --output _build/verification/bundle-switch-v11
-          python3 scripts/verify.py --suite recovery --bundle-schema 11 --output _build/verification/recovery-v11
+          for schema in {8..12}; do
+            for suite in bundle-switch recovery; do
+              python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
+                --output "_build/verification/$suite-v$schema"
+            done
+          done
+          cmp _build/verification/bundle-switch-v12/bundle-switch.json verification/switch-v12.json
+          cmp _build/verification/recovery-v12/recovery.json verification/recovery-v12.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

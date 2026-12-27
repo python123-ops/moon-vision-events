@@ -30,7 +30,7 @@ COPY LICENSE THIRD_PARTY.md /app/
 COPY scripts scripts/
 COPY examples examples/
 COPY web web/
-COPY verification/negative-v10.json verification/queue-audit-v11.json verification/
+COPY verification/negative-v10.json verification/queue-audit-v11.json verification/slow-audit-v12.json verification/
 USER 10001:10001
 EXPOSE 8787
 ENTRYPOINT ["/usr/local/bin/moon-vision-events"]

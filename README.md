@@ -6,7 +6,7 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**主分支 0.4.0-dev.1** 增加了[排队区占用规则与双录像复核](CROSSING-AUDIT.md#配置-11-的排队区复测)。在同一批新增的 8 段录像上，按机位设置忽略区、启用短时漏检处理后，Tiny 和 S 都有 6 段同时通过越线与占用检查。测试使用了数据集的机位标注。需要配置 11 时请从当前源码构建，已发布的 0.3.1 支持到配置 10。
+**主分支 0.4.0-dev.2** 支持[排队区占用](CROSSING-AUDIT.md#配置-11-的排队区复测)和[慢车起步越线](CROSSING-AUDIT.md#配置-12-的慢车越线复测)。在 22 段相同录像上，配置 12 相比 11 为 YOLOX-Tiny 找回 3 次越线，为 YOLOX-S 找回 2 次，两模型误计数均未增加。越线和占用同时通过的片段分别为 13/22 和 15/22。部分片段确认延迟上升。配置 11、12 需从当前源码构建，已发布的 0.3.1 支持到配置 10。
 
 **v0.3.1** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
@@ -39,6 +39,7 @@ line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 e
 | 对照人工框定位检测中断和空闲区域内的检测 | [diagnose](src/annotation/diagnostics.mbt) | [逐帧复核](CROSSING-AUDIT.md#逐帧复核检测中断) |
 | 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](CROSSING-AUDIT.md#汇总多个机位) |
 | 统计排队车辆并复核忽略区与延续时间 | [queue](src/engine/queue.mbt) | [check-queue](CROSSING-AUDIT.md#用两段录像检查排队区配置) |
+| 核对慢车起步和超出匹配容差的越线 | [passage](src/engine/passage_v12.mbt) 和 [timing_review](src/evaluation/timing_review.mbt) | [慢车复核](CROSSING-AUDIT.md#在工作台复核慢车) |
 | 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](CROSSING-AUDIT.md#用第二段录像验证区域设置) |
 | 管理 SQLite 事务、HTTP 服务和事件投递 | [store](src/internal/store) 和 [cmd](src/cmd) | [班次对账和恢复](#会话对账与故障恢复) |
 
@@ -52,7 +53,7 @@ docker compose run --build --rm --service-ports acceptance
 
 如果 ECR 拉取基础镜像时返回 429，在当前终端执行 `export PYTHON_IMAGE=docker.io/library/python:3.12-slim-bookworm` 后重试，改用 Docker Hub 的同版本官方镜像。
 
-打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。点击「慢车越线复测」，在差异明细中选择「时间偏差复核」，可以并排查看超出匹配容差的标注和预测。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
 
 只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
