@@ -128,6 +128,51 @@ class CameraAuditTest(unittest.TestCase):
             self.assertEqual(invalid.returncode, 2)
             self.assertEqual(invalid.stdout, b"")
 
+    def test_queue_check_keeps_the_same_settings_on_both_sessions(self):
+        cmd = [EXE, "check-queue", self.pilot / "v10.json", "examples/queue-v11.json"]
+        def inputs(name):
+            return [self.pilot / f"{name}.ndjson", self.pilot / f"{name}.json"]
+
+        ok = json.loads(subprocess.check_output([*cmd, *inputs("train"), *inputs("day")]))
+        self.assertEqual(ok["kind"], "camera.queue_check")
+        self.assertEqual(ok["decision"], "candidate")
+        self.assertEqual(ok["selected_regions"], [1])
+        self.assertEqual(ok["candidate"]["cameras"][0]["regions"][0]["queue"]["hold_ms"], 240)
+        for first, second in (("train", "rain"), ("rain", "day")):
+            run = subprocess.run([*cmd, *inputs(first), *inputs(second)], capture_output=True)
+            self.assertEqual(run.returncode, 3, run.stderr)
+            result = json.loads(run.stdout)
+            self.assertIsNone(result["candidate"])
+            self.assertEqual(result["decision"], "review")
+            self.assertEqual(result["tested_bundle_id"], ok["tested_bundle_id"])
+            rejected = result["validation" if second == "rain" else "training"]
+            self.assertIn("empty_time_regression", rejected["regions"][0]["failed_checks"])
+        same = subprocess.run([*cmd, *inputs("train"), *inputs("train")], capture_output=True)
+        self.assertEqual(same.returncode, 2)
+        self.assertFalse(same.stdout)
+
+    def test_queue_proposal_cannot_change_crossings_or_unrelated_settings(self):
+        altered = self.folder / "candidate.json"
+        args = [EXE, "check-queue", self.pilot / "v10.json", altered,
+                self.pilot / "train.ndjson", self.pilot / "train.json",
+                self.pilot / "day.ndjson", self.pilot / "day.json"]
+        for change in ("line", "motion", "threshold", "camera"):
+            bundle = json.loads(Path("examples/queue-v11.json").read_bytes())
+            gate = bundle["cameras"][0]
+            if change == "line":
+                gate["lines"][0]["start"][0] = 0.12
+            elif change == "motion":
+                gate["regions"][1]["motion"]["hold_ms"] = 100
+            elif change == "threshold":
+                bundle["minimum_score"] = 0.4
+            else:
+                bundle["cameras"].append(gate | {"id": "unlabelled"})
+            verify.write_json(altered, bundle)
+            run = subprocess.run(args, capture_output=True)
+            self.assertEqual(run.returncode, 2, change)
+            self.assertIn(b"only queue settings", run.stderr)
+            self.assertFalse(run.stdout)
+
     def test_binary_version_matches_module(self):
         version = re.search(r'^version = "([^"]+)"', Path("moon.mod").read_text(), re.MULTILINE)[1]
         self.assertEqual(subprocess.check_output([EXE, "--version"], text=True).strip(),

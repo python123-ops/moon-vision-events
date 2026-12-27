@@ -25,7 +25,15 @@ mv snippet-1 usage/moon.pkg
 mv snippet-2 usage/gate_test.mbt
 
 module=python123-ops/moon-vision-events
-version=0.3.1
+version=$(awk -F'"' '/^version = / {print $2}' "$repo/moon.mod")
+if [[ ${1:-} == --published ]]; then
+  # The installation snippet tracks the stable release during development.
+  version=$(awk -F@ '/^moon add python123-ops\/moon-vision-events@/ {print $2}' "$repo/PACKAGE.md")
+  if [[ ${GITHUB_REF_TYPE:-} == tag ]]; then
+    test "v$version" = "$GITHUB_REF_NAME"
+  fi
+fi
+test -n "$version"
 cat >moon.mod <<EOF
 name = "example/gate_consumer"
 preferred_target = "native"

@@ -27,6 +27,7 @@ test "calibration leaves untargeted regions and other cameras unchanged" {
   let region : @engine.RegionRule = {
     id: 1,
     vertices: [[0, 0], [1, 0], [1, 1], [0, 1]],
+    queue: None,
     motion: Some({ min_displacement: 0.05, hold_ms: 500, zones_xyxy: None, }),
   }
   let gate : @engine.Camera = {

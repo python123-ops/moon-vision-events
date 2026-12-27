@@ -148,11 +148,21 @@ pub(all) struct Occupancy {
 }
 pub fn Occupancy::to_json(Self) -> @json.Json
 
+#derive(@json.ToJson)
+pub(all) struct QueueRule {
+  hold_ms : Int32
+  exclude_centers_xyxy : Array[Array[Double]]
+}
+pub fn QueueRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
+pub fn QueueRule::to_json(Self) -> @json.Json
+pub impl @json.FromJson for QueueRule
+
 #derive(@json.FromJson, @json.ToJson)
 pub(all) struct RegionRule {
   id : Int32
   vertices : Array[Array[Double]]
   motion : MotionRule?
+  queue : QueueRule?
 }
 pub fn RegionRule::from_json(@json.Json, @json.DecodeContext) -> Self raise @json.JsonDecodeError
 pub fn RegionRule::to_json(Self) -> @json.Json

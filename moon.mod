@@ -1,6 +1,6 @@
 name = "python123-ops/moon-vision-events"
 
-version = "0.3.1"
+version = "0.4.0-dev.1"
 
 readme = "README.md"
 

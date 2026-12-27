@@ -101,6 +101,7 @@ fn ControlRun::review(
   self : ControlRun,
   tested : Array[Int32],
   validation~ : Bool,
+  queue~ : Bool = false,
 ) -> (Array[Int32], Bool, Json) raise {
   let labels = self.original.labels
   let ids = labels.regions.keys().to_array()
@@ -123,6 +124,12 @@ fn ControlRun::review(
       selection_failures(before, after, occupied, empty)
     } else {
       @report.occupancy_failures(before, after)
+    }
+    if changed &&
+      queue &&
+      (after.false_negative_us - before.false_negative_us).to_double() >
+      @report.MAXIMUM_REGRESSION * occupied.to_double() {
+      failures.push("occupied_time_regression")
     }
     let use_presence = changed && failures.is_empty()
     if use_presence {
@@ -164,35 +171,96 @@ fn ControlRun::review(
 }
 
 ///|
+/// Rebuild the proposed edits on top of the baseline. Only the selected
+/// camera's queue settings may differ. A schema upgrade from 10 keeps the
+/// same crossing and motion algorithms for other cameras.
+fn queue_edits(
+  base : @engine.Bundle,
+  proposed : @engine.Bundle,
+  camera_id : String,
+) -> Array[Int32] raise {
+  guard base.schema_version >= 10 && proposed.schema_version == 11 else {
+    raise @engine.Invalid(
+      "queue comparison needs a v10 or v11 baseline and v11 proposal",
+    )
+  }
+  let other = audit_camera(proposed, camera_id)
+  let changed = []
+  let cameras = base.cameras.map(camera => {
+    if camera.id != camera_id {
+      return camera
+    }
+    let regions = camera.regions.map(region => {
+      for target in other.regions {
+        if target.id == region.id &&
+          target.queue is Some(rule) &&
+          target.to_json() != region.to_json() {
+          changed.push(region.id)
+          return { ..region, motion: None, queue: Some(rule), }
+        }
+      }
+      region
+    })
+    { ..camera, regions, }
+  })
+  let expected = { ..base, schema_version: 11, cameras, }
+  guard !changed.is_empty() && proposed.to_json() == expected.to_json() else {
+    raise @engine.Invalid(
+      "only queue settings on the labelled camera may change",
+    )
+  }
+  changed.sort()
+  changed
+}
+
+///|
 async fn calibrate(
   base : @engine.Bundle,
   training_file : String,
   training_labels : String,
   check_file : String,
   check_labels : String,
+  queue? : @engine.Bundle,
 ) -> Int32 {
   let labels = read_text(training_labels, 8_388_608L)
   let first = @evaluation.RegionAudit::parse(labels, base)
   let camera = audit_camera(base, first.camera_id)
-  let ids = camera.regions.filter_map(r => {
-    if r.motion is Some(_) {
-      Some(r.id)
-    } else {
-      None
-    }
-  })
+  let fixed = queue is Some(_)
+  let ids = match queue {
+    Some(proposal) => queue_edits(base, proposal, camera.id)
+    None =>
+      camera.regions.filter_map(r => {
+        if r.motion is Some(_) {
+          Some(r.id)
+        } else {
+          None
+        }
+      })
+  }
   guard !ids.is_empty() else {
     raise @engine.Invalid("no motion filters on the labelled camera")
   }
   let trial = compare_presence(
     base,
-    presence_bundle(base, camera.id, ids),
+    match queue {
+      Some(proposal) => proposal
+      None => presence_bundle(base, camera.id, ids)
+    },
     training_file,
     first,
     labels,
   )
-  let (selected, fitted, training) = trial.review(ids, validation=false)
-  let proposal = presence_bundle(base, camera.id, selected)
+  let (fitted_ids, fitted, training) = trial.review(
+    ids,
+    validation=fixed,
+    queue=fixed,
+  )
+  // A supplied proposal is indivisible. Test it unchanged on both sessions.
+  let selected = if fixed { ids } else { fitted_ids }
+  let proposal = match queue {
+    Some(candidate) => candidate
+    None => presence_bundle(base, camera.id, selected)
+  }
   let holdout = read_text(check_labels, 8_388_608L)
   let second = @evaluation.RegionAudit::parse(holdout, base)
   guard first.camera_id == second.camera_id &&
@@ -203,7 +271,11 @@ async fn calibrate(
   guard trial.original.detections != check.original.detections else {
     raise @engine.Invalid("validation repeats the calibration detections")
   }
-  let (_, verified, validation) = check.review(selected, validation=true)
+  let (_, verified, validation) = check.review(
+    selected,
+    validation=true,
+    queue=fixed,
+  )
   let passed = fitted && verified
   let eligible = passed && !selected.is_empty()
   let decision = if !passed {
@@ -214,7 +286,11 @@ async fn calibrate(
     "keep"
   }
   write_line({
-    "kind": "camera.calibration",
+    "kind": if fixed {
+      "camera.queue_check"
+    } else {
+      "camera.calibration"
+    },
     "schema_version": 1,
     "camera_id": camera.id,
     "baseline_bundle_id": base.id(),

@@ -16,6 +16,7 @@ fn labelled_bundle() -> @engine.Bundle {
             id: 1,
             vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8]],
             motion: None,
+            queue: None,
           },
         ],
       },

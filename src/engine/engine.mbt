@@ -15,6 +15,7 @@ priv struct CameraSession {
   mut frames : Int32
   mut counts : Array[(Int32, Int32)]
   mut motion : Map[(Int32, Int32), MotionSample]
+  queues : Map[Int32, QueueMemory]
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
   mut finite_lines : Map[(Int32, Int32), CrossingState]
   mut passages : Array[Passage]
@@ -190,6 +191,7 @@ pub fn Engine::apply(
         frames: 0,
         counts: [],
         motion: Map([]),
+        queues: Map([]),
         line_evidence: Map([]),
         finite_lines: Map([]),
         passages: [],
@@ -229,6 +231,17 @@ pub fn Engine::apply(
     tracks,
     spatial,
   )
+  if self.bundle.schema_version >= 11 {
+    session.advance_queues(
+      state.config.regions,
+      frame,
+      detections,
+      tracks,
+      spatial,
+      interval,
+      self.bundle.stable_frames.max(2),
+    )
+  }
   let occupancy = match state.previous {
     Some(previous) =>
       self.occupancy_slices(session, frame, previous.pts_us, interval)

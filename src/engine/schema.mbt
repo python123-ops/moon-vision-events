@@ -123,6 +123,7 @@ pub(all) struct RegionRule {
   id : Int32
   vertices : Array[Array[Double]]
   motion : MotionRule?
+  queue : QueueRule?
 }
 
 ///|
@@ -255,6 +256,7 @@ fn is_sha256(value : String) -> Bool {
 pub fn Bundle::id(self : Bundle) -> String {
   let algorithm = match self.schema_version {
     1 => "moon-vision-events/0.1:mbmot/0.3.1"
+    11 => "moon-vision-events/queue-v11:mbmot/0.3.1"
     9 => "moon-vision-events/occupancy-v9:mbmot/0.3.1"
     8 => "moon-vision-events/occupancy-v8:mbmot/0.3.1"
     7 => "moon-vision-events/line-v7:mbmot/0.3.1"
@@ -398,6 +400,24 @@ pub fn parse_bundle(text : String) -> Bundle raise {
   let bundle : Bundle = @json.from_json(
     decode_int64_fields(value, ["window_us", "max_gap_us"]),
   )
+  if bundle.schema_version == 11 && value is { "cameras": Array(cameras), .. } {
+    // Do not silently turn a misspelled queue policy into ordinary presence.
+    for camera in cameras {
+      if camera is { "regions": Array(regions), .. } {
+        for region in regions {
+          guard region is Object(fields) &&
+            fields
+            .keys()
+            .all(k => {
+              k == "id" || k == "vertices" || k == "motion" || k == "queue"
+            }) &&
+            !(region is { "queue": Null, .. }) else {
+            raise Invalid("invalid schema 11 region field or null queue")
+          }
+        }
+      }
+    }
+  }
   bundle.validate()
   bundle
 }
@@ -405,7 +425,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 10 &&
+    self.schema_version <= 11 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&
@@ -435,6 +455,12 @@ fn Bundle::validate(self : Bundle) -> Unit raise {
     }
     ids[camera.id] = ()
     for region in camera.regions {
+      if region.queue is Some(policy) {
+        guard self.schema_version >= 11 && region.motion is None else {
+          raise Invalid("queue needs schema 11 and cannot accompany motion")
+        }
+        policy.validate()
+      }
       if region.motion is Some(rule) {
         guard self.schema_version >= 4 else {
           raise Invalid("region motion requires bundle schema 4 or later")

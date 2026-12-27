@@ -75,6 +75,17 @@ async fn run(args : ArrayView[String]) -> Int32 {
     ["calibrate", base, first, labels, second, check_labels] if first != "-" &&
       second != "-" =>
       calibrate(load_bundle(base), first, labels, second, check_labels)
+    ["check-queue", base, proposed, first, labels, second, check_labels] if first !=
+      "-" &&
+      second != "-" =>
+      calibrate(
+        load_bundle(base),
+        first,
+        labels,
+        second,
+        check_labels,
+        queue=load_bundle(proposed),
+      )
     ["diagnose", labels, detections] => {
       write_line(
         @annotation.diagnose(
@@ -116,18 +127,19 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.3.1\n")
+      @stdio.stdout.write("moon-vision-events 0.4.0-dev.1\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.3.1
+        #|moon-vision-events 0.4.0-dev.1
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
         #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
         #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON
         #|  calibrate BUNDLE FRAMES LABELS CHECK_FRAMES CHECK_LABELS
+        #|  check-queue BASE PROPOSED FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  annotate TRACKS_JSON
         #|  diagnose TRACKS_JSON DETECTIONS_NDJSON
         #|  summarize AUDIT_JSON [AUDIT_JSON ...]

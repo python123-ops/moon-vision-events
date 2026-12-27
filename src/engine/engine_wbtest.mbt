@@ -16,6 +16,7 @@ fn test_bundle() -> Bundle {
             id: 1,
             vertices: [[0.2, 0.2], [0.8, 0.2], [0.8, 0.9], [0.2, 0.9]],
             motion: None,
+            queue: None,
           },
         ],
       },
