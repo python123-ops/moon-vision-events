@@ -80,6 +80,46 @@ PY
 
 在工作台导入 `upgrade.json` 和 `presence-audit.json`。前者通过。后者在区域 2 多报 0.40 秒，退出码为 3。两次均命中 1 次越线。使用实际机位时，按[逐机位验收](CAMERA-AUDIT.md#如何核对一个机位)替换输入。只有确认整段无越线时才用 `--no-crossings` 替换越线标注文件参数。保留原配置，按目标机位的通过结果决定是否切换。
 
+## 用第二段录像验证区域设置
+
+`calibrate` 适用于标注口径包含停车时间、现有机位配置含 `motion` 的情况。先按本文的单区域样例运行 `python3 scripts/acceptance.py --check` 生成合成录像的检测记录和标注。以下命令在仓库根目录执行。
+
+~~~sh
+p=_build/acceptance-demo/pilot
+exe=_build/native/release/build/cmd/cmd.exe
+"$exe" calibrate "$p/v10.json" "$p/train.ndjson" "$p/train.json" \
+  "$p/day.ndjson" "$p/day.json" > "$p/day-check.json"
+"$exe" audit "$p/v10.json" "$p/presence-check.json" "$p/day.ndjson" \
+  --no-crossings "$p/day.json" > "$p/day-audit.json"
+"$exe" calibrate "$p/v10.json" "$p/train.ndjson" "$p/train.json" \
+  "$p/rain.ndjson" "$p/rain.json" > "$p/rain-check.json"
+~~~
+
+第一条命令在第一段记录中选择区域 1 移除运动过滤，区域 2 保持原样。在第二段记录中，区域 1 的占用错误时间占比从 66.67% 降至 3.33%。演示脚本已将同一次选择得到的配置另存为 `presence-check.json`。第二条命令再用人工确认无越线的时段做联合验收。最后一条命令复测一个空闲时仍有固定检测框的反例，错误时间占比从 0 增至 63.33%，返回 3，`candidate` 为空。三段均为合成输入。
+
+实际使用时提供同一机位两次独立会话的检测记录和连续区域标注。程序拒绝重用会话，也会识别只改了会话名或时间戳的同序检测框。第一段逐区域选择，第二段只验证选定的组合。只有观测到有车和空闲两种状态、总错误时长下降、空闲时误报比例增幅不超过 2 个百分点且通过原有区域检查，才保留改动。任一区域失败都不导出候选。输入错误返回 2。
+
+`decision` 为 `candidate` 时可提取 `candidate` 字段作为完整配置。为 `keep` 时原配置通过且无需改动。为 `review` 时应查看各区域的 `failed_checks`。程序不会更改运行中的网关。标定只验证占用，更新设备前还需用独立机位录像执行 `audit` 核对越线和占用。
+
+## 从人工轨迹生成参考事件
+
+~~~sh
+_build/native/release/build/cmd/cmd.exe annotate examples/annotation.json
+~~~
+
+[样例](examples/annotation.json)含 4 帧、3 个轨迹 ID。输入给出图像尺寸、整数帧率、从 1 开始连续编号的帧、像素坐标框、归一化水平线 `[x1,y,x2]` 和矩形区域 `[x1,y1,x2,y2]`。轨迹 3 在 50,000 微秒越线。轨迹 1 的标注中断两帧，恢复时已经在线的另一侧，列入 `occlusion_review` 复核，不另加事件。
+
+同一轨迹中断 1 帧到 1 秒后再次出现时，报告提供中断前后的框、帧号、时间和重叠比例。另一目标覆盖至少 25% 且框底更低时标记 `possible_foreground`，这只能提示可能遮挡。已按原规则计入的单帧缺标插值标为 `already_counted`。14 段日间录像的 809 条人工轨迹没有中途断标，遮挡提示的正例来自合成轨迹。
+
+## 汇总多个机位
+
+~~~sh
+_build/native/release/build/cmd/cmd.exe summarize \
+  verification/negative-v10.json verification/cloudy-v10.json
+~~~
+
+示例 2 段中 1 段通过越线、2 段通过占用、1 段同时通过，命令返回 3。每批接收 1–256 份 `camera.audit` 文件，总计不超过 128 MiB。每个机位必须使用同一组基线和候选配置，同会话覆盖的时间段不可重叠。程序复算事件匹配、分区域错误和通过条件。任何片段失败都会使整批失败，不能靠总量平均抵消。只有无越线片段时，F1 和计数 WAPE 留空。
+
 ## 其他回归和运行检查
 
 - [日间越线](verification/crossings-v10.json)从 10/18 组升至 11/18 组。Urban1 的 S 隔帧推理多命中 1 次，F1 达到 0.9000，计数 WAPE 为 9.72%。Tiny 全帧推理找回 1 次、丢失 1 次，误计从 9 次增至 11 次，F1 从 0.9110 降至 0.9046。Tiny 队列采样仍为 0.9167。

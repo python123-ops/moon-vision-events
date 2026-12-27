@@ -107,20 +107,7 @@ class CameraAuditTest(unittest.TestCase):
         verify.write_json(self.folder / "base.json", config)
 
         def recording(session, x, occupied):
-            rows = []
-            for i in range(31):
-                row = verify.frame(config, "gate", session, i + 1, x, interval=100_000)
-                if i < 10:
-                    row["detections"] = []
-                rows.append(row)
-            labels = [label | {"session_id": session, "start_us": 0, "end_us": 1_000_000, "occupied": False}
-                      for label in self.labels]
-            labels += [label | {"start_us": 1_000_000, "end_us": 3_000_000,
-                                "occupied": occupied and label["region_id"] == 1} for label in labels]
-            path = self.folder / (session + ".ndjson")
-            path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
-            verify.write_json(path.with_suffix(".json"), labels)
-            return [path, path.with_suffix(".json")]
+            return acceptance.calibration_recording(self.folder, config, self.labels, session, x, occupied)
 
         train = recording("train", 30, True)
         args = [EXE, "calibrate", self.folder / "base.json", *train]

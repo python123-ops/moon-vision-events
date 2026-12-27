@@ -1,0 +1,27 @@
+{
+  "camera_id": "gate",
+  "session_id": "example",
+  "width": 100,
+  "height": 100,
+  "fps": 10,
+  "line": [0.1, 0.5, 0.9],
+  "region": [0.1, 0.5, 0.9, 0.9],
+  "frames": [
+    {"frame_no": 1, "targets": [
+      {"track_id": 1, "xyxy": [10, 20, 30, 40]},
+      {"track_id": 2, "xyxy": [12, 26, 35, 55]},
+      {"track_id": 3, "xyxy": [60, 20, 80, 40]}
+    ]},
+    {"frame_no": 2, "targets": [
+      {"track_id": 2, "xyxy": [16, 32, 39, 61]},
+      {"track_id": 3, "xyxy": [60, 40, 80, 60]}
+    ]},
+    {"frame_no": 3, "targets": [
+      {"track_id": 2, "xyxy": [24, 38, 47, 67]}
+    ]},
+    {"frame_no": 4, "targets": [
+      {"track_id": 1, "xyxy": [10, 42, 30, 62]},
+      {"track_id": 2, "xyxy": [35, 44, 58, 73]}
+    ]}
+  ]
+}

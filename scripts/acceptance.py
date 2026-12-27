@@ -57,6 +57,24 @@ def prepare(exe, workspace, output):
     return rows, compare
 
 
+def calibration_recording(folder, config, template, session, x, occupied):
+    """An empty region followed by a parked vehicle or an unmatched stationary detection."""
+    rows = []
+    for i in range(31):
+        row = verify.frame(config, "gate", session, i + 1, x, interval=100_000)
+        if i < 10:
+            row["detections"] = []
+        rows.append(row)
+    labels = [label | {"session_id": session, "start_us": 0, "end_us": 1_000_000, "occupied": False}
+              for label in template]
+    labels += [label | {"start_us": 1_000_000, "end_us": 3_000_000,
+                        "occupied": occupied and label["region_id"] == 1} for label in labels]
+    path = folder / (session + ".ndjson")
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
+    verify.write_json(path.with_suffix(".json"), labels)
+    return [path, path.with_suffix(".json")]
+
+
 def prepare_audit(exe, output):
     """A moving car and a parked detection drifting across a zone edge."""
     output.mkdir(parents=True, exist_ok=True)
@@ -91,6 +109,17 @@ def prepare_audit(exe, output):
     assert second["region_id"] == 2 and int(second["baseline"]["false_positive_us"]) == 200_000
     assert all(row["candidate"]["error_fraction"] == 0.0 for row in [first, second])
     verify.write_json(output / "audit.json", audit)
+    current = config | {"schema_version": 10}
+    verify.write_json(output / "v10.json", current)
+    labels = json.loads((output / "occupancy.json").read_bytes())
+    training = calibration_recording(output, current, labels, "train", 30, True)
+    day = calibration_recording(output, current, labels, "day", 31, True)
+    calibration = json.loads(subprocess.check_output(
+        [exe, "calibrate", output / "v10.json", *training, *day]))
+    assert calibration["decision"] == "candidate" and calibration["selected_regions"] == [1]
+    verify.write_json(output / "calibration.json", calibration)
+    verify.write_json(output / "presence-check.json", calibration["candidate"])
+    calibration_recording(output, current, labels, "rain", 32, False)
     return audit
 
 
