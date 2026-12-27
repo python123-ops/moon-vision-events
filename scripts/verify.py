@@ -37,6 +37,7 @@ HISTORICAL_REPLAYS = {
     10: "7944c2b24c708362fb7b51238efc1d6ae0af253f09e4fa02650c6cca096eee6c",
     11: "a8bddcea7822b31ace6eaeae90fd50583bc3a25e03530d46acbb5d48b6b57a98",
     12: "d10a090bd6095084307c5ddb036c2b5cb23cbd6b81f3d520659f33b155908cea",
+    13: "17ac9d004447f98248ceb4aa569e229672be255f86a4ca7e4dad9229ec045051",
 }
 
 
@@ -102,7 +103,10 @@ def read_bundle(schema_version):
         external = next(c for c in bundle["cameras"] if c["id"] == "external")
         region = {"id": 1, "vertices": external["regions"][0]["vertices"],
                   "queue": {"hold_ms": 240, "exclude_centers_xyxy": [[0.55, 0.32, 0.75, 0.48]]}}
-        bundle["cameras"].append(copy.deepcopy(external | {"id": "queue", "regions": [region]}))
+        queue = copy.deepcopy(external | {"id": "queue", "regions": [region]})
+        if schema_version >= 13:
+            queue["width_filter"] = {"min_width_at_bottom": 0.2, "horizon_y": 0.0}
+        bundle["cameras"].append(queue)
     return bundle
 
 

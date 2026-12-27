@@ -57,6 +57,29 @@ class PassageGatewayTest(unittest.TestCase):
         self.assertEqual(int(expected["confirmed_pts_us"]), 1_840_000)
         self.assertEqual(self.restart_after(expected["evidence_to_seq"]), [expected])
 
+    def test_width_filter_is_local_to_the_camera_and_preserves_observed_time(self):
+        bundle = verify.read_bundle(13)
+        verify.write_json(self.config, bundle)
+        verify.gateway(self.stack, EXE, self.root, self.root, self.port)
+        # The 10-pixel box fails at y=55 (minimum 11), but passes at y=45 (minimum 9).
+        for camera, width, bottom, count in (("queue", 10, 55, 0), ("queue", 12, 55, 1),
+                                            ("queue", 10, 45, 1), ("external", 10, 55, 1)):
+            session = f"width-{width}-{bottom}"
+            rows = []
+            for n, x in enumerate(verify.ROUTE, 1):
+                row = verify.frame(bundle, camera, session, n, x)
+                row["detections"][0]["xyxy"] = [x - width // 2, bottom - 30, x + width // 2, bottom]
+                self.assertEqual(verify.post(self.base, row)["status"], "accepted")
+                rows.append(row)
+            query = f"camera={camera}&session={session}"
+            expected = self.replay(rows)
+            self.assertEqual(len(expected), count)
+            self.assertEqual(verify.session_page(self.base, "events", query), expected)
+            window, = verify.get(self.base, f"/v1/occupancy?{query}")["windows"]
+            self.assertEqual(int(window["observed_us"]), 1_200_000)
+            self.assertEqual(int(window["peak"]), count)
+            self.assertEqual(int(window["occupied_us"]) > 0, bool(count))
+
     def test_restart_during_pending_crossing_discards_approach(self):
         gap = {"kind": "gap", "schema_version": 1, "camera_id": "external", "session_id": "slow",
                "reason": "gateway_restart"}
