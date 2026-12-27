@@ -159,6 +159,9 @@ def demo_page(workspace, comparison, audit, include_clips):
     rain = json.loads(Path("verification/negative-v10.json").read_bytes())
     queue = json.loads(Path("verification/queue-audit-v11.json").read_bytes())
     slow = json.loads(Path("verification/slow-audit-v12.json").read_bytes())
+    width = json.loads(Path("verification/width-audit-v13.json").read_bytes())
+    assert width["passed"] and width["baseline"]["score"]["fp"] == 3
+    assert width["candidate"]["score"]["fp"] == 0 and not width["reference_changes"]["lost"]
     assert not slow["passed"] and slow["occupancy"]["passed"]
     assert len(slow["reference_changes"]["recovered"]) == len(slow["timing_review"]) == 1
     assert queue["passed"] and queue["baseline"] == queue["candidate"]
@@ -168,6 +171,7 @@ def demo_page(workspace, comparison, audit, include_clips):
                        (MARKER.replace("comparison", "rain"), rain),
                        (MARKER.replace("comparison", "queue"), queue),
                        (MARKER.replace("comparison", "slow"), slow),
+                       (MARKER.replace("comparison", "width"), width),
                        (MARKER.replace("comparison", "clips"), clips() if include_clips else None)):
         assert html.count(tag) == 1, f"missing demo placeholder {tag}"
         payload = json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")

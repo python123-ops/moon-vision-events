@@ -355,6 +355,7 @@
           <button id="rain-example" hidden>雨天误计复测</button>
           <button id="queue-example" hidden>排队区漏报复测</button>
           <button id="slow-example" hidden>慢车越线复测</button>
+          <button id="width-example" hidden>车宽筛选复测</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -368,6 +369,7 @@
           <div class="row"><h2 id="verdict"></h2><small id="report-source"></small></div>
           <p id="match-summary" class="hint" hidden></p>
           <p id="timing-note" class="hint" hidden></p>
+          <p id="width-note" class="hint" hidden></p>
           <p id="thresholds" class="muted"></p>
         </section>
         <section id="crossing-evidence" class="panel" hidden>
@@ -459,6 +461,7 @@
   <script type="application/json" id="example-rain">null</script>
   <script type="application/json" id="example-queue">null</script>
   <script type="application/json" id="example-slow">null</script>
+  <script type="application/json" id="example-width">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -1257,6 +1260,41 @@
       panel.hidden = false;
     }
 
+    function showWidthReview(report, audit) {
+      const note = $("width-note"), counts = report.width_rejected, rules = report.width_filters;
+      note.hidden = true;
+      if (counts === undefined && rules === undefined) return;
+      const pair = value => value && typeof value === "object" &&
+        !Array.isArray(value) && Object.keys(value).length === 2;
+      if (!pair(counts) || (audit ? !pair(rules) : rules !== undefined)) {
+        throw new Error("Incomplete width evidence");
+      }
+      const descriptions = [];
+      for (const side of ["baseline", "candidate"]) {
+        const count = counts?.[side];
+        if (typeof count !== "string" || !/^(0|[1-9][0-9]*)$/.test(count) ||
+            !Number.isSafeInteger(Number(count)) || Number(count) > report.frames * 128) {
+          throw new Error("Invalid width count");
+        }
+        if (!audit) continue;
+        const rule = rules?.[side];
+        if (rule === null && count === "0") descriptions.push("未启用");
+        else {
+          const {min_width_at_bottom: w, horizon_y: y} = rule || {};
+          if (!pair(rule) || !Number.isFinite(w) || !Number.isFinite(y) || w <= 0 || w > 1 || y < 0 || y >= 1) {
+            throw new Error("Invalid width rule");
+          }
+          descriptions.push("底部最小宽度 " + percent(w) + "，地平线高度 " + percent(y));
+        }
+      }
+      if (counts.baseline === "0" && counts.candidate === "0" &&
+          (!audit || !rules.baseline && !rules.candidate)) return;
+      const settings = audit ? descriptions.join(" → ") + "。" : "";
+      text("width-note", settings + "按车宽排除的检测框 " + number(counts.baseline) + " → " +
+        number(counts.candidate) + " 个，按帧统计，同一辆车可出现多次。");
+      note.hidden = false;
+    }
+
     function showComparison(report, source) {
       const audit = report.kind === "camera.audit";
       const negative = audit && report.negative_control;
@@ -1276,6 +1314,7 @@
         throw new Error("Invalid compare report");
       }
       showAudit(report);
+      showWidthReview(report, audit);
       showCrossingChanges(report);
       const problem = [];
       if (!report.absolute_limits_met) problem.push(negative ? "无越线片段出现误计" : "越线指标未达标");
@@ -1373,7 +1412,8 @@
       ["audit-example", "example-audit", "合成轨迹 · 配置 8 → 9"],
       ["rain-example", "example-rain", "UA-DETRAC 雨天 · 配置 9 → 10"],
       ["queue-example", "example-queue", "UA-DETRAC 排队区 · 配置 10 → 11"],
-      ["slow-example", "example-slow", "UA-DETRAC 慢车 · 配置 11 → 12"]
+      ["slow-example", "example-slow", "UA-DETRAC 慢车 · 配置 11 → 12"],
+      ["width-example", "example-width", "UA-DETRAC 雨天 · 配置 12 → 13"]
     ];
     const inputs = [$("comparison"), ...demos.map(([button]) => $(button))];
     async function loadComparison(file, demo, title) {

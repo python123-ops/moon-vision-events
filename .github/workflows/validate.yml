@@ -28,6 +28,7 @@ jobs:
           grep -Fx README.md "$RUNNER_TEMP/archive-files"
           grep -Fx PACKAGE.md "$RUNNER_TEMP/archive-files"
           bash scripts/verify_consumer.sh
+          bash scripts/verify_consumer.sh --packaged
           python3 -m py_compile scripts/*.py examples/receiver.py
           python3 -m unittest discover -s scripts -p 'test_*.py'
       - name: Test the published package from a clean consumer
@@ -58,7 +59,8 @@ jobs:
           assert result["transitions"]["early"] == result["transitions"]["recovered"] == 1
           assert result["transitions"]["lost"] == 0
           PY
-          for schema in {1..12}; do
+          "$exe" summarize verification/width-audit-v13.json > _build/verification/width-summary.json
+          for schema in {1..13}; do
             python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
           done
           python3 scripts/acceptance.py --check --output _build/verification/demo
@@ -70,14 +72,16 @@ jobs:
           python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
           python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
           python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-          for schema in {8..12}; do
+          for schema in {8..13}; do
             for suite in bundle-switch recovery; do
               python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
                 --output "_build/verification/$suite-v$schema"
             done
           done
-          cmp _build/verification/bundle-switch-v12/bundle-switch.json verification/switch-v12.json
-          cmp _build/verification/recovery-v12/recovery.json verification/recovery-v12.json
+          for schema in 12 13; do
+            cmp "_build/verification/bundle-switch-v$schema/bundle-switch.json" "verification/switch-v$schema.json"
+            cmp "_build/verification/recovery-v$schema/recovery.json" "verification/recovery-v$schema.json"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
