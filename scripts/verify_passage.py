@@ -1,4 +1,4 @@
-"""Replay schemas 11 and 12 on the same full-frame detections and queue regions."""
+"""Replay passage or width-filter changes on the same full-frame detections and queue regions."""
 
 import argparse
 import json
@@ -18,6 +18,26 @@ import verify_queue as queue
 
 GROUPS = {"development": holdout.SEQUENCES | holdout.ADDITIONAL,
           "additional": holdout.VALIDATION, "night": ua.LABELS}
+WIDTH_PAIRS = {"MVI_40863": "MVI_40864", "MVI_40742": "MVI_40743"}
+
+
+def fit_widths(args, archive, work):
+    fits = {}
+    for name in WIDTH_PAIRS:
+        if name in ua.LABELS:
+            ua.reference_data(ua.read_labels(archive, name), name, args.exe, work, holdout.STRIDE)
+        else:
+            holdout.annotations(archive, name, holdout.VALIDATION[name], args.exe, work)
+        proc = subprocess.run([args.exe, "fit-width", work / ua.ANNOTATIONS_FILE], capture_output=True)
+        if proc.returncode:
+            raise ValueError(proc.stderr.decode(errors="replace"))
+        fit = json.loads(proc.stdout)
+        if (fit["kind"] != "camera.width_fit" or fit["camera_id"] != name.lower()
+                or fit["source_sha256"] != live.sha256(work / ua.ANNOTATIONS_FILE)
+                or fit["width_filter"]["horizon_y"] != 0 or not 0 < fit["width_filter"]["min_width_at_bottom"] <= 1):
+            raise ValueError(f"invalid width profile for {name}")
+        fits[name] = fit
+    return fits
 
 
 def night_input(args, archive, work, name, source):
@@ -39,15 +59,19 @@ def night_input(args, archive, work, name, source):
     return recording, labels["occupancy"], labels["crossings"], ignored
 
 
-def replay(args, work, name, recording, occupancy, truth, ignored):
+def replay(args, work, name, recording, occupancy, truth, ignored, *, width_filter=None):
     bundle = gram.bundle_for(holdout.MODEL_DIGESTS[args.detector], 0.1, camera=name.lower())
     masks = [[l / ua.WIDTH, t / ua.HEIGHT, r / ua.WIDTH, b / ua.HEIGHT] for l, t, r, b in ignored]
     bundle["cameras"][0]["regions"][0]["queue"] = {"hold_ms": queue.HOLD_MS, "exclude_centers_xyxy": masks}
-    for schema in (11, 12):
-        gram.write_json(work / f"v{schema}.json", bundle | {"schema_version": schema})
+    base = 12 if args.width else 11
+    gram.write_json(work / "base.json", bundle | {"schema_version": base})
+    if width_filter is not None:
+        bundle["cameras"][0]["width_filter"] = width_filter
+    candidate = work / f"{name}-bundle.json"
+    gram.write_json(candidate, bundle | {"schema_version": base + 1})
     gram.write_json(work / "occupancy.json", occupancy)
     gram.write_json(work / "truth.json", truth)
-    report = holdout.run_audit(args.exe, work / "v11.json", work / "v12.json", recording,
+    report = holdout.run_audit(args.exe, work / "base.json", candidate, recording,
                                work / "truth.json" if truth else "--no-crossings", work / "occupancy.json")
     area = report["occupancy"]
     region, = area["regions"]
@@ -56,14 +80,34 @@ def replay(args, work, name, recording, occupancy, truth, ignored):
             or report["baseline_bundle_id"] == report["candidate_bundle_id"]
             or report["negative_control"] != (not truth)
             or area["camera_id"] != name.lower() or area["session_id"] != name.lower()
-            or region["baseline"] != region["candidate"]
+            or (width_filter is None and region["baseline"] != region["candidate"])
             or any(report[k] != v for k, v in holdout.LIMITS.items())
             or any(area[k] != v for k, v in live.OCCUPANCY_LIMITS.items())):
         raise ValueError(f"timeline, limits or queue results changed for {name}")
+    if args.width:
+        if report.get("width_filters") != {"baseline": None, "candidate": width_filter}:
+            raise ValueError(f"camera width policy changed for {name}")
+        rejected = report["width_rejected"]
+        count = rejected["candidate"]
+        if (rejected["baseline"] != "0" or not isinstance(count, str) or not count.isdecimal()
+                or count != str(int(count)) or int(count) > 128 * report["frames"]):
+            raise ValueError(f"invalid rejected counts for {name}")
+        if width_filter is None and (
+                count != "0" or report["baseline"] != report["candidate"]
+                or report["baseline_confirmation_delay_us"] != report["candidate_confirmation_delay_us"]):
+            raise ValueError(f"unfiltered control changed for {name}")
     return report
 
 
-def score(report, side):
+def occupancy(region, side):
+    sample = region[side]
+    result = {"occupancy": sample}
+    live.apply_occupancy_limits({"results": {side: result}})
+    return {"passed": result["occupancy_limits_met"], "failed_checks": result["failed_occupancy_metrics"],
+            **{k: int(sample[k]) for k in ("observed_us", "false_positive_us", "false_negative_us")}}
+
+
+def score(report, side, area):
     values = report[side]["score"]
     absolute = (values["fp"] == 0 if report["negative_control"] else
                 values["f1"] >= report["minimum_f1"] and values["count_wape"] <= report["maximum_count_wape"])
@@ -71,23 +115,24 @@ def score(report, side):
     return {"bundle_id": report[f"{side}_bundle_id"],
             **{k: values.get(k) for k in ("tp", "fp", "fn_count", "f1", "count_wape")},
             "confirmation_p95_us": int(p95) if p95 is not None else None,
-            "crossings_absolute": absolute, "joint_absolute": absolute and report["occupancy"]["passed"]}
+            "crossings_absolute": absolute, "joint_absolute": absolute and area["passed"]}
 
 
-def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None):
+def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinned_v12=None, profile=None):
     recording, _, _, ignored = inputs
     digest = live.sha256(recording)
     if pinned_day:
         full, frozen = pinned_day
         if digest != full["recording_sha256"] or digest != frozen["recording_sha256"]:
             raise ValueError(f"detection digest mismatch for {name}")
-    report = replay(args, work, name, *inputs)
-    if report["baseline"]["score"] != expected or live.sha256(recording) != digest:
+    report = replay(args, work, name, *inputs, width_filter=profile)
+    if (not args.width and report["baseline"]["score"] != expected) or live.sha256(recording) != digest:
         raise ValueError(f"crossing baseline or recording changed for {name}")
     region, = report["occupancy"]["regions"]
     old = region["baseline"]
-    before = score(report, "baseline")
-    if pinned_day:
+    original, current = occupancy(region, "baseline"), occupancy(region, "candidate")
+    before = score(report, "baseline", original)
+    if pinned_day and not args.width:
         # The older audit measured regression against motion. Compare the absolute metrics here.
         pinned = frozen["results"]["queue"]
         if (before["bundle_id"] != pinned["bundle_id"] or len(ignored) != frozen["mask_count"]
@@ -99,12 +144,18 @@ def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None):
                 or report["baseline_confirmation_delay_us"] != full["v10"]["confirmation_delay_us"]):
             raise ValueError(f"queue baseline or timeline changed for {name}")
     gram.write_json(work / f"{name}.json", report)
-    return {"group": group, "recording_sha256": digest, "mask_count": len(ignored),
-            **{k: report[k] for k in ("frames", "data_fingerprint", "overall_regression", "crossings_passed", "passed")},
-            "baseline": before, "candidate": score(report, "candidate"),
-            **{k: len(report["reference_changes"][k]) for k in ("recovered", "lost")},
-            "occupancy": {"passed": region["passed"], "failed_checks": region["failed_checks"],
-                          **{k: int(old[k]) for k in ("observed_us", "false_positive_us", "false_negative_us")}}}
+    row = {"group": group, "recording_sha256": digest, "mask_count": len(ignored),
+           **{k: report[k] for k in ("frames", "data_fingerprint", "overall_regression", "crossings_passed", "passed")},
+           "baseline": before, "candidate": score(report, "candidate", current),
+           **{k: len(report["reference_changes"][k]) for k in ("recovered", "lost")},
+           "occupancy": current | {"passed": region["passed"], "failed_checks": region["failed_checks"]}}
+    if args.width:
+        fields = ("group", "frames", "mask_count", "recording_sha256", "data_fingerprint")
+        if (before != pinned_v12["candidate"] or original != pinned_v12["occupancy"]
+                or any(row[k] != pinned_v12[k] for k in fields)):
+            raise ValueError(f"schema 12 baseline changed for {name}")
+        row.update(baseline_occupancy=original, width_rejected=int(report["width_rejected"]["candidate"]))
+    return row
 
 
 def summarize(exe, work, scenes, names):
@@ -147,33 +198,47 @@ def run(args):
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         ua.validate_split(archive)
-        scenes = {}
+        base = 12 if args.width else 11
+        scenes, options, profiles = {}, {}, {}
+        if args.width:
+            reference = crossings.read_json(root / f"passage-{suffix}-v12.json")
+            if reference["candidate_schema"] != 12 or reference["model_sha256"] != digest:
+                raise ValueError("unexpected passage baseline")
+            fits = fit_widths(args, archive, work)
+            profiles = {name: source for source, target in WIDTH_PAIRS.items() for name in (source, target)}
+            options = {"width_fits": fits, "width_sources": profiles}
         for group, names in GROUPS.items():
             for name, spec in names.items():
+                pinned_day = None
                 if group == "night":
                     inputs = night_input(args, archive, work, name, night["sources"][name])
                     expected = selected[args.detector]["cameras"][name.lower()]
-                    scenes[name] = evaluate(args, work, group, name, inputs, expected)
                 else:
                     full = day["scenes"][name]["full_frame"]
                     recording = args.review_dir / f"{name}-detections.ndjson"
-                    occupancy, truth, _, ignored, _ = holdout.annotations(archive, name, spec, args.exe, work)
-                    inputs = recording, occupancy, truth, ignored
-                    scenes[name] = evaluate(args, work, group, name, inputs, full["v10"]["crossings"],
-                                            pinned_day=(full, prior["scenes"][name]))
+                    labels, truth, _, ignored, _ = holdout.annotations(archive, name, spec, args.exe, work)
+                    inputs = recording, labels, truth, ignored
+                    pinned_day = full, prior["scenes"][name]
+                    expected = full["v10"]["crossings"]
+                scenes[name] = evaluate(args, work, group, name, inputs, expected, pinned_day=pinned_day,
+                                        pinned_v12=reference["scenes"][name] if args.width else None,
+                                        profile=fits[profiles[name]]["width_filter"] if name in profiles else None)
         summary = {group: summarize(args.exe, work, scenes, names) for group, names in GROUPS.items()}
         if args.audit_dir:
             args.audit_dir.mkdir(parents=True, exist_ok=True)
             for name in scenes:
                 shutil.copyfile(work / f"{name}.json", args.audit_dir / f"{name}.json")
+                if args.width:
+                    shutil.copyfile(work / f"{name}-bundle.json", args.audit_dir / f"{name}-bundle.json")
     return {"detector": args.detector, "model_sha256": digest, "stride": holdout.STRIDE, "hold_ms": queue.HOLD_MS,
-            "baseline_schema": 11, "candidate_schema": 12, "crossing_limits": holdout.LIMITS,
+            "baseline_schema": base, "candidate_schema": base + 1, **options, "crossing_limits": holdout.LIMITS,
             "occupancy_limits": live.OCCUPANCY_LIMITS, "summary": summary, "scenes": scenes,
             "passed": all(row["passed"] for row in summary.values())}
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--width", action="store_true", help="test schema 12 against 13 with two frozen camera pairs")
     parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP, test XML ZIP or directory")
     parser.add_argument("--review-dir", required=True, type=Path, help="schema 10 holdout review export")
     parser.add_argument("--night-recordings", required=True, type=Path, help="original verify_night recordings")
