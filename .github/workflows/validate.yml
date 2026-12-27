@@ -59,6 +59,10 @@ jobs:
       - name: Build the isolated Compose demo
         run: |
           docker compose config --quiet
+          if ! docker pull public.ecr.aws/docker/library/python:3.12-slim-bookworm; then
+            echo "::warning::Base image unavailable on ECR. Trying the official Python image on Docker Hub."
+            export PYTHON_IMAGE=docker.io/library/python:3.12-slim-bookworm
+          fi
           docker compose run --build --rm acceptance --check
       - name: Check browser playback, reconciliation, exports and comparisons
         run: |
