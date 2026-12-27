@@ -64,6 +64,14 @@ async fn run(args : ArrayView[String]) -> Int32 {
         candidate_frames,
         truth,
       )
+    ["audit", baseline, candidate, frames, truth, occupancy] if frames != "-" =>
+      audit(
+        load_bundle(baseline),
+        load_bundle(candidate),
+        frames,
+        truth,
+        occupancy,
+      )
     ["bbox", annotations, detections] => {
       let dataset = @moondeteval.parse_coco_dataset(
         read_text(annotations, 134_217_728L),
@@ -76,16 +84,17 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.1.0\n")
+      @stdio.stdout.write("moon-vision-events 0.3.0\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.1.0
+        #|moon-vision-events 0.3.0
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
         #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
+        #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|
       @stdio.stderr.write(usage)

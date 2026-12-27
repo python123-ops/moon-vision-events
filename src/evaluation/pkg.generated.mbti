@@ -68,6 +68,15 @@ pub(all) struct ReferenceEvent {
 pub fn ReferenceEvent::from_json(@json.Json, @json.JsonPath) -> Self raise @json.JsonDecodeError
 pub fn ReferenceEvent::to_json(Self) -> @json.Json
 
+pub struct RegionAudit {
+  camera_id : String
+  session_id : String
+  start_us : Int64
+  end_us : Int64
+  regions : Map[Int32, OccupancyEvaluator]
+}
+pub fn RegionAudit::parse(String, @engine.Bundle) -> Self raise
+
 #derive(@json.ToJson)
 pub(all) struct SceneScore {
   camera_id : String

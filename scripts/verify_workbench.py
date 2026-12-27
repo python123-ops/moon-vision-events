@@ -61,9 +61,31 @@ def check(page, args):
     page.wait_for_selector("#scores tr")
     assert page.locator("#scenes tr").count() == 3
     capture("compare")
+    page.click("#audit-example")
+    page.wait_for_selector("#audit-regions tr")
+    assert page.locator("#audit-regions tr").count() == 2
+    assert page.locator("#verdict").text_content() == "候选版本通过"
+    assert "0.2 秒" in page.locator("#audit-regions").inner_text()
+    capture("audit")
+    inconsistent = json.loads(page.locator("#example-audit").text_content())
+    inconsistent["occupancy"]["regions"][0]["candidate"]["window_mae"] = 0.5
+    page.set_input_files("#comparison", {"name": "inconsistent.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(inconsistent).encode()})
+    page.wait_for_selector("#compare-notice:not(:empty)")
+    assert not page.locator("#report").is_visible()
+    page.set_input_files("#comparison", Path("verification/negative-v9.json"))
+    page.wait_for_function("() => document.querySelector('#verdict').textContent.includes('无越线片段出现误计')")
+    assert "31–34" in page.locator("#match-summary").text_content()
+    assert "F1" not in page.locator("#scores").inner_text()
+    assert page.locator("#audit-regions tr").count() == 1
+    capture("negative")
+    page.click("#example")
+    assert not page.locator("#audit-panel").is_visible()
+    assert page.locator("#scenes").is_visible()
     page.set_input_files("#comparison", {"name": "broken.json", "mimeType": "application/json", "buffer": b"{}"})
     page.wait_for_selector("#compare-notice:not(:empty)")
     assert not page.locator("#report").is_visible()
+    page.click("#audit-example")
     page.set_viewport_size({"width": 390, "height": 844})
     for view in ("shift", "live", "coverage", "compare"):
         page.click(f"button[aria-controls={view}]")

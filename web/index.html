@@ -334,10 +334,11 @@
       <div class="row">
         <div>
           <h1 id="compare-title">模型对比</h1>
-          <p class="muted hint">读取 <code>compare</code> 命令输出的 JSON，核对同一批视频帧上的两个版本。文件仅在本机解析。</p>
+          <p class="muted hint">读取 <code>compare</code> 或 <code>audit</code> 报告，核对越线和区域占用。文件仅在本机解析。</p>
         </div>
         <div class="tools action">
           <button id="example" hidden>载入演示对比</button>
+          <button id="audit-example" hidden>双区域验收</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -352,8 +353,24 @@
           <p id="match-summary" class="hint" hidden></p>
           <p id="thresholds" class="muted"></p>
         </section>
+        <section class="panel" id="audit-panel" hidden>
+          <div class="row bar">
+            <div><h2>区域占用验收</h2><p id="audit-scope" class="muted hint"></p></div>
+            <small>基线 → 候选，按区域独立判定</small>
+          </div>
+          <div class="table">
+            <table aria-label="逐区域验收">
+              <thead><tr><th>区域</th><th>覆盖率</th><th>错误时间占比</th><th>误报时长</th><th>漏报时长</th><th>窗口 MAE</th><th>验收结果</th></tr></thead>
+              <tbody id="audit-regions"></tbody>
+            </table>
+          </div>
+          <div class="body">
+            <p id="audit-thresholds" class="muted"></p>
+            <p id="audit-worst" class="hint"></p>
+          </div>
+        </section>
         <section class="panel">
-          <div class="row bar"><h2>整体指标</h2><small>变化量为候选版本减去基线版本</small></div>
+          <div class="row bar"><h2>越线指标</h2><small>变化量为候选版本减去基线版本</small></div>
           <div class="table">
             <table aria-label="整体指标"><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>变化量</th></tr></thead><tbody id="scores"></tbody></table>
           </div>
@@ -405,6 +422,7 @@
   </dialog>
   <script type="application/json" id="example-comparison">null</script>
   <script type="application/json" id="example-clips">null</script>
+  <script type="application/json" id="example-audit">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -995,18 +1013,117 @@
       }
     }
 
+    function showAudit(report) {
+      const panel = $("audit-panel");
+      const audit = report.occupancy;
+      if (report.kind !== "camera.audit") {
+        if (audit !== undefined || report.negative_control !== undefined) throw new Error("Unknown audit format");
+        panel.hidden = true;
+        return;
+      }
+      const explanations = {
+        coverage_fraction: "覆盖不足", error_fraction: "错误时间超限", window_mae: "窗口误差超限",
+        error_regression: "错误占比上升", mae_regression: "窗口误差上升", missed_time_regression: "漏报占比上升"
+      };
+      const ratio = value => Number.isFinite(value) && value >= 0 && value <= 1;
+      const time = value => typeof value === "string" && /^\d{1,16}$/.test(value) && Number.isSafeInteger(Number(value));
+      if (!Array.isArray(audit.regions) || !audit.regions.length || audit.regions.length > 16 ||
+          !/^[a-f0-9]{64}$/.test(audit.recording_fingerprint) ||
+          ![audit.camera_id, audit.session_id].every(id => typeof id === "string" && id.length) ||
+          typeof report.negative_control !== "boolean" || typeof audit.passed !== "boolean" ||
+          ![audit.minimum_coverage_fraction, audit.maximum_error_fraction, audit.maximum_window_mae,
+            audit.max_metric_regression].every(ratio) || !time(audit.start_us) || !time(audit.end_us) ||
+          BigInt(audit.end_us) <= BigInt(audit.start_us) ||
+          audit.passed !== audit.regions.every(region => region.passed)) {
+        throw new Error("Invalid audit summary");
+      }
+      const ids = new Set(), windows = [];
+      $("audit-regions").replaceChildren();
+      for (const region of audit.regions) {
+        const {baseline: before, candidate: after, failed_checks: failed} = region;
+        if (!Number.isInteger(region.region_id) || region.region_id <= 0 || ids.has(region.region_id) ||
+            !Array.isArray(failed) || failed.some(key => !Object.hasOwn(explanations, key)) ||
+            region.passed !== !failed.length || before.observed_us !== after.observed_us) {
+          throw new Error("Invalid audit region");
+        }
+        ids.add(region.region_id);
+        for (const item of [before, after]) {
+          if (![item.observed_us, item.labelled_us, item.false_positive_us, item.false_negative_us].every(time) ||
+              BigInt(item.labelled_us) !== BigInt(audit.end_us) - BigInt(audit.start_us) ||
+              !ratio(item.coverage_fraction) || (BigInt(item.observed_us) === 0n
+                ? item.error_fraction !== null || item.window_mae !== null
+                : !ratio(item.error_fraction) || !ratio(item.window_mae))) throw new Error("Invalid occupancy metric");
+          const observed = Number(item.observed_us);
+          const errors = Number(item.false_positive_us) + Number(item.false_negative_us);
+          if (errors > observed || observed > Number(item.labelled_us) ||
+              Math.abs(observed / Number(item.labelled_us) - item.coverage_fraction) > 1e-12 ||
+              (observed && Math.abs(errors / observed - item.error_fraction) > 1e-12)) {
+            throw new Error("Inconsistent occupancy durations");
+          }
+        }
+        const limit = audit.max_metric_regression;
+        const expected = {
+          coverage_fraction: after.coverage_fraction < audit.minimum_coverage_fraction,
+          error_fraction: after.error_fraction == null || after.error_fraction > audit.maximum_error_fraction,
+          window_mae: after.window_mae == null || after.window_mae > audit.maximum_window_mae,
+          error_regression: after.error_fraction > before.error_fraction + limit,
+          mae_regression: after.window_mae > before.window_mae + limit,
+          missed_time_regression: Number(after.false_negative_us) - Number(before.false_negative_us) >
+            limit * Number(after.observed_us)
+        };
+        if (failed.length !== new Set(failed).size ||
+            Object.entries(expected).some(([key, check]) => failed.includes(key) !== check)) {
+          throw new Error("Occupancy verdict disagrees with the metrics");
+        }
+        const row = $("audit-regions").insertRow();
+        cell(row, "#" + region.region_id);
+        cell(row, percent(after.coverage_fraction));
+        for (const key of ["error_fraction", "false_positive_us", "false_negative_us", "window_mae"]) {
+          const format = key.endsWith("_us") ? duration : percent;
+          const a = before[key], b = after[key];
+          const style = a == null || b == null || Number(a) === Number(b) ? "" : Number(b) > Number(a) ? "warning" : "positive";
+          cell(row, format(a) + " → " + format(b), style);
+        }
+        label(row, failed.length ? failed.map(key => explanations[key]).join("、") : "通过",
+          failed.length ? "warning" : "positive");
+        for (const [key, title] of [["false_positive", "误报"], ["false_negative", "漏报"]]) {
+          const worst = after["worst_" + key + "_windows"][0];
+          if (worst) windows.push("#" + region.region_id + " " + title + " " + duration(worst[key + "_us"]) +
+            "，窗口起点 " + clock(worst.window_start_us));
+        }
+      }
+      text("audit-scope", audit.camera_id + " / " + audit.session_id + " · " + clock(audit.start_us) + " – " + clock(audit.end_us));
+      text("audit-thresholds", "覆盖率 ≥ " + percent(audit.minimum_coverage_fraction) + "，错误占比 ≤ " +
+        percent(audit.maximum_error_fraction) + "，窗口 MAE ≤ " + percent(audit.maximum_window_mae) +
+        "。错误占比、窗口 MAE、漏报占比的增幅各不超过 " + audit.max_metric_regression * 100 + " 个百分点。");
+      text("audit-worst", windows.length ? "候选异常时长最大的窗口，按区域和类型列出。 " + windows.join(" · ") :
+        audit.regions.every(region => region.candidate.observed_us === "0") ? "未观测到可评分的区域时段。" :
+        "候选在已观测时段内没有占用误报或漏报。");
+      panel.hidden = false;
+    }
+
     function showComparison(report, source) {
+      const audit = report.kind === "camera.audit";
+      const negative = audit && report.negative_control;
+      const crossingsPassed = report.absolute_limits_met && !report.overall_regression && !report.regressed_scenes?.length;
       const {baseline, candidate, regressed_scenes: regressed} = report;
       if (report.schema_version !== 1 || typeof report.passed !== "boolean" ||
           typeof report.absolute_limits_met !== "boolean" || typeof report.overall_regression !== "boolean" ||
           !Array.isArray(regressed) || !Number.isInteger(report.frames) ||
           ![report.minimum_f1, report.maximum_count_wape, report.max_metric_regression,
             report.event_tolerance_us].every(Number.isFinite) ||
-          report.passed !== (report.absolute_limits_met && !report.overall_regression && !regressed.length)) {
+          (audit && report.crossings_passed !== crossingsPassed) ||
+          (audit && !negative && report.absolute_limits_met !== (candidate.score.f1 >= report.minimum_f1 &&
+            Number.isFinite(candidate.score.count_wape) && candidate.score.count_wape <= report.maximum_count_wape)) ||
+          (negative && (candidate.score.tp !== 0 || candidate.score.fn_count !== 0 ||
+            report.absolute_limits_met !== (candidate.score.fp === 0))) ||
+          report.passed !== (crossingsPassed && (!audit || report.occupancy.passed))) {
         throw new Error("Invalid compare report");
       }
+      showAudit(report);
       const problem = [];
-      if (!report.absolute_limits_met) problem.push("候选指标未达标");
+      if (!report.absolute_limits_met) problem.push(negative ? "无越线片段出现误计" : "越线指标未达标");
+      if (audit && !report.occupancy.passed) problem.push("区域占用未达标");
       if (report.overall_regression) problem.push("整体指标退化");
       if (regressed.length) problem.push(regressed.length + " 个场景退化");
       text("verdict", report.passed ? "候选版本通过" : "候选版本未通过 · " + problem.join("、"));
@@ -1028,8 +1145,22 @@
       text("thresholds", "候选 F1 ≥ " + percent(report.minimum_f1) + "，计数 WAPE ≤ " +
         percent(report.maximum_count_wape) + "。整体和单个场景的 F1 降幅、WAPE 增幅不能超过 " +
         report.max_metric_regression * 100 + " 个百分点。匹配容差 ±" + duration(report.event_tolerance_us) + "。");
-      metadata("report-meta", [["基线版本", report.baseline_bundle_id, "mono"],
-        ["候选版本", report.candidate_bundle_id, "mono"], ["数据指纹", report.data_fingerprint, "full mono"]]);
+      if (negative) {
+        text("thresholds", "这段录像没有标注越线，要求误计为零。F1、召回率和计数 WAPE 不适用。");
+        const unexpected = changes?.candidate_unmatched?.[0];
+        let summary = "候选误计 " + candidate.score.fp + " 条。";
+        if (unexpected) {
+          summary += "首条位于 " + clock(unexpected.observed.pts_us);
+          const evidence = unexpected.evidence;
+          if (evidence) summary += " · 证据帧 " + evidence.evidence_from_seq + "–" + evidence.evidence_to_seq;
+        }
+        $("match-summary").hidden = false;
+        text("match-summary", summary);
+      }
+      const details = [["基线版本", report.baseline_bundle_id, "mono"],
+        ["候选版本", report.candidate_bundle_id, "mono"], ["时间轴指纹", report.data_fingerprint, "full mono"]];
+      if (audit) details.push(["检测记录指纹", report.occupancy.recording_fingerprint, "full mono"]);
+      metadata("report-meta", details);
       $("scores").replaceChildren();
       const metrics = [
         ["F1", "f1", true, true], ["计数加权绝对误差 (WAPE)", "count_wape", true, false],
@@ -1049,7 +1180,7 @@
         cell(row, amount, !change ? "muted" : (change > 0) === higher ? "positive" : "warning");
       }
       for (const [title, key, fraction, higher] of metrics) {
-        score(title, baseline.score[key], candidate.score[key], fraction, higher);
+        if (!negative || key === "fp") score(title, baseline.score[key], candidate.score[key], fraction, higher);
       }
       score("缺测记录", report.baseline_gap_count, report.candidate_gap_count, false, false);
       const latency = delay => delay.p95 == null ? null : Number(delay.p95);
@@ -1065,6 +1196,7 @@
       }
       $("scenes").replaceChildren();
       const failed = new Set(regressed);
+      $("scenes").closest("section").hidden = negative;
       for (const [key, [before, after]] of scenes) {
         const row = $("scenes").insertRow();
         cell(row, key);
@@ -1080,17 +1212,18 @@
       $("no-report").hidden = true;
       notify("compare-notice");
     }
-    async function loadComparison(file) {
+    async function loadComparison(file, demo = "example-comparison") {
       $("report").hidden = true;
       $("no-report").hidden = false;
-      $("comparison").disabled = $("example").disabled = true;
+      $("comparison").disabled = $("example").disabled = $("audit-example").disabled = true;
       try {
-        const raw = file ? await file.text() : $("example-comparison").textContent;
-        showComparison(JSON.parse(raw), file ? file.name : "演示对比");
+        const raw = file ? await file.text() : $(demo).textContent;
+        const title = demo === "example-audit" ? "合成轨迹 · 配置 8 → 9" : "演示对比";
+        showComparison(JSON.parse(raw), file ? file.name : title);
       } catch {
-        notify("compare-notice", "无法读取对比报告。请使用 compare 命令生成的完整 JSON。", true);
+        notify("compare-notice", "无法读取对比报告。请使用 compare 或 audit 命令生成的完整 JSON。", true);
       } finally {
-        $("comparison").disabled = $("example").disabled = false;
+        $("comparison").disabled = $("example").disabled = $("audit-example").disabled = false;
       }
     }
     $("comparison").onchange = e => {
@@ -1101,6 +1234,8 @@
     $("example").hidden = $("example-comparison").textContent.trim() === "null";
     $("demo-note").hidden = $("example").hidden;
     $("example").onclick = () => loadComparison();
+    $("audit-example").hidden = $("example-audit").textContent.trim() === "null";
+    $("audit-example").onclick = () => loadComparison(null, "example-audit");
 
     today();
     void health();

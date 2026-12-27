@@ -1,0 +1,268 @@
+{
+  "schema_version": 1,
+  "data_fingerprint": "0086ec521c743a1166651a999ca999c2bba383c8a8e2853b5c375b8354d86529",
+  "frames": 503,
+  "baseline_bundle_id": "624b08c59316128e92328c1a8f0b672be49c32b98b9ca61945c78d6a98e0c9ff",
+  "candidate_bundle_id": "6e18ca16fa0295d9aa37810b133b3beed05d327d1090ab9215640571a8f78f80",
+  "baseline_gap_count": 0,
+  "candidate_gap_count": 0,
+  "event_tolerance_us": 500000,
+  "minimum_f1": 0.9,
+  "maximum_count_wape": 0.1,
+  "absolute_limits_met": false,
+  "max_metric_regression": 0.02,
+  "passed": false,
+  "overall_regression": false,
+  "regressed_scenes": [],
+  "baseline_confirmation_delay_us": {
+    "samples": 1,
+    "p50": "201648",
+    "p95": "201648",
+    "max": "201648"
+  },
+  "candidate_confirmation_delay_us": {
+    "samples": 1,
+    "p50": "201648",
+    "p95": "201648",
+    "max": "201648"
+  },
+  "baseline": {
+    "score": {
+      "tp": 0,
+      "fp": 1,
+      "fn_count": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40902",
+        "session_id": "mvi_40902",
+        "metrics": {
+          "tp": 0,
+          "fp": 1,
+          "fn_count": 0,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0
+        }
+      }
+    ],
+    "matched": [],
+    "missing": [],
+    "added": [
+      {
+        "camera_id": "mvi_40902",
+        "session_id": "mvi_40902",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "2438352"
+      }
+    ]
+  },
+  "candidate": {
+    "score": {
+      "tp": 0,
+      "fp": 1,
+      "fn_count": 0,
+      "precision": 0,
+      "recall": 0,
+      "f1": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40902",
+        "session_id": "mvi_40902",
+        "metrics": {
+          "tp": 0,
+          "fp": 1,
+          "fn_count": 0,
+          "precision": 0,
+          "recall": 0,
+          "f1": 0
+        }
+      }
+    ],
+    "matched": [],
+    "missing": [],
+    "added": [
+      {
+        "camera_id": "mvi_40902",
+        "session_id": "mvi_40902",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "2438352"
+      }
+    ]
+  },
+  "changes": {
+    "score": {
+      "tp": 1,
+      "fp": 0,
+      "fn_count": 0,
+      "precision": 1,
+      "recall": 1,
+      "f1": 1,
+      "count_wape": 0
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40902",
+        "session_id": "mvi_40902",
+        "metrics": {
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "precision": 1,
+          "recall": 1,
+          "f1": 1,
+          "count_wape": 0
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40902",
+          "session_id": "mvi_40902",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2438352"
+        },
+        "candidate": {
+          "camera_id": "mvi_40902",
+          "session_id": "mvi_40902",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2438352"
+        },
+        "offset_us": "0"
+      }
+    ],
+    "missing": [],
+    "added": []
+  },
+  "reference_changes": {
+    "matched_by_both": 0,
+    "missed_by_both": 0,
+    "lost": [],
+    "recovered": [],
+    "baseline_unmatched": [
+      {
+        "observed": {
+          "camera_id": "mvi_40902",
+          "session_id": "mvi_40902",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2438352"
+        },
+        "evidence": {
+          "event_id": "ed24e8920fa3beeef305eaece518b638ba33477e3bc2fe7978a92da5925bc5ea",
+          "track_id": 55,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 31,
+          "evidence_to_seq": 34,
+          "confirmation_xyxy": [
+            31.417640686035156,
+            269.4247741699219,
+            153.63571166992188,
+            359.44354248046875
+          ]
+        }
+      }
+    ],
+    "candidate_unmatched": [
+      {
+        "observed": {
+          "camera_id": "mvi_40902",
+          "session_id": "mvi_40902",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2438352"
+        },
+        "evidence": {
+          "event_id": "1c7ec3bc1cd4e34ebc4d9534d0c93fa4ffc3494105ea7c3f56220cc95d25ec02",
+          "track_id": 55,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 31,
+          "evidence_to_seq": 34,
+          "confirmation_xyxy": [
+            31.417640686035156,
+            269.4247741699219,
+            153.63571166992188,
+            359.44354248046875
+          ]
+        }
+      }
+    ]
+  },
+  "kind": "camera.audit",
+  "negative_control": true,
+  "crossings_passed": false,
+  "occupancy": {
+    "camera_id": "mvi_40902",
+    "session_id": "mvi_40902",
+    "start_us": "0",
+    "end_us": "40160000",
+    "recording_fingerprint": "d3c07511e30d49bb57cdfdf613e71a5114970b250f65709c7fe4b740756c6d32",
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1,
+    "max_metric_regression": 0.02,
+    "regions": [
+      {
+        "region_id": 1,
+        "baseline": {
+          "labelled_us": "40160000",
+          "observed_us": "40160000",
+          "false_positive_us": "720000",
+          "false_negative_us": "0",
+          "coverage_fraction": 1,
+          "error_fraction": 0.017928286852589643,
+          "observed_windows": 5,
+          "window_mae": 0.0144,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40902",
+              "session_id": "mvi_40902",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "720000",
+              "false_negative_us": "0"
+            }
+          ],
+          "worst_false_negative_windows": []
+        },
+        "candidate": {
+          "labelled_us": "40160000",
+          "observed_us": "40160000",
+          "false_positive_us": "880000",
+          "false_negative_us": "0",
+          "coverage_fraction": 1,
+          "error_fraction": 0.021912350597609563,
+          "observed_windows": 5,
+          "window_mae": 0.017599999999999998,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40902",
+              "session_id": "mvi_40902",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "880000",
+              "false_negative_us": "0"
+            }
+          ],
+          "worst_false_negative_windows": []
+        },
+        "failed_checks": [],
+        "passed": true
+      }
+    ],
+    "passed": true
+  }
+}

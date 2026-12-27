@@ -57,6 +57,7 @@ async fn replay_reader(
   emit : Bool,
   occupancy : @evaluation.OccupancyEvaluator?,
   review : Bool,
+  audit_run : AuditRun?,
 ) -> ReplaySummary {
   let lines = LineReader::new(input)
   let mut fingerprint = ""
@@ -76,6 +77,10 @@ async fn replay_reader(
         Frame(frame) => {
           let result = runtime.apply(frame)
           frames += 1
+          if audit_run is Some(run) {
+            run.record(line, frame.camera_id, frame.session_id)
+            run.observe(frame, result.occupancy)
+          }
           if occupancy is Some(evaluator) {
             for slice in result.occupancy {
               evaluator.observe(slice, frame.pts_us)
@@ -119,6 +124,9 @@ async fn replay_reader(
           }
         }
         Discontinuity(gap) => {
+          if audit_run is Some(run) {
+            run.record(line, gap.camera_id, gap.session_id)
+          }
           if !emit {
             fingerprint = @engine.sha256_text(
               "\{fingerprint}/gap/\{gap.camera_id}/\{gap.session_id}/\{gap.reason}",
@@ -175,14 +183,15 @@ async fn replay(
   emit : Bool,
   occupancy? : @evaluation.OccupancyEvaluator,
   review~ : Bool = false,
+  audit_run? : AuditRun,
 ) -> ReplaySummary {
   let runtime = @engine.Engine::new(bundle)
   if path == "-" {
-    replay_reader(runtime, @stdio.stdin, emit, occupancy, review)
+    replay_reader(runtime, @stdio.stdin, emit, occupancy, review, audit_run)
   } else {
     let file = @fs.open(path, mode=ReadOnly)
     defer file.close()
-    replay_reader(runtime, file, emit, occupancy, review)
+    replay_reader(runtime, file, emit, occupancy, review, audit_run)
   }
 }
 
@@ -256,6 +265,19 @@ async fn compare(
   let truth = @evaluation.parse_reference(read_text(truth_path, 8_388_608L))
   let base = replay(base_bundle, base_path, false, review=true)
   let candidate = replay(next_bundle, next_path, false, review=true)
+  write_comparison(base_bundle, next_bundle, base, candidate, truth)
+}
+
+///|
+async fn write_comparison(
+  base_bundle : @engine.Bundle,
+  next_bundle : @engine.Bundle,
+  base : ReplaySummary,
+  candidate : ReplaySummary,
+  truth : Array[@evaluation.ReferenceEvent],
+  negative~ : Bool = false,
+  regions? : (Bool, Json),
+) -> Int32 {
   guard base.fingerprint == candidate.fingerprint else {
     raise @engine.Invalid(
       "baseline and candidate must cover the same source frames and gaps",
@@ -276,9 +298,15 @@ async fn compare(
     }
   }
   let total_regression = @evaluation.regression(before.score, after.score)
-  let limits_met = meets_crossing_limits(after.score)
-  let passed = limits_met && !total_regression && failures.is_empty()
-  write_line({
+  let limits_met = if negative {
+    after.score.fp == 0
+  } else {
+    meets_crossing_limits(after.score)
+  }
+  let crossings_passed = limits_met && !total_regression && failures.is_empty()
+  let passed = crossings_passed &&
+    regions.map(result => result.0).unwrap_or(true)
+  let report : Json = {
     "schema_version": 1,
     "data_fingerprint": base.fingerprint,
     "frames": base.frames,
@@ -290,7 +318,7 @@ async fn compare(
     "minimum_f1": MINIMUM_F1,
     "maximum_count_wape": MAXIMUM_COUNT_WAPE,
     "absolute_limits_met": limits_met,
-    "max_metric_regression": 0.02,
+    "max_metric_regression": MAXIMUM_REGRESSION,
     "passed": passed,
     "overall_regression": total_regression,
     "regressed_scenes": failures,
@@ -309,7 +337,14 @@ async fn compare(
       base.evidence,
       candidate.evidence,
     ),
-  })
+  }
+  if regions is Some((_, result)) && report is Object(fields) {
+    fields["kind"] = "camera.audit"
+    fields["negative_control"] = ToJson::to_json(negative)
+    fields["crossings_passed"] = ToJson::to_json(crossings_passed)
+    fields["occupancy"] = result
+  }
+  write_line(report)
   if passed {
     0
   } else {

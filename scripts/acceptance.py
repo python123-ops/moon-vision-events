@@ -57,6 +57,43 @@ def prepare(exe, workspace, output):
     return rows, compare
 
 
+def prepare_audit(exe, output):
+    """A moving car and a parked detection drifting across a zone edge."""
+    output.mkdir(parents=True, exist_ok=True)
+    config = json.loads(BUNDLE.read_text(encoding="utf-8"))
+    left, right = config["cameras"][0]["regions"]
+    left["motion"] = {"min_displacement": 0.03, "hold_ms": 2000, "zones_xyxy": [[0.25, 0.2, 0.4, 0.9]]}
+    right["motion"]["zones_xyxy"] = [[0.6, 0.2, 0.95, 0.9]]
+    for schema in (8, 9):
+        verify.write_json(output / f"v{schema}.json", config | {"schema_version": schema})
+    rows = []
+    for seq, bottom in enumerate(FORWARD, 1):
+        row = verify.frame(config, "gate", "pilot", seq, 15, interval=100_000)
+        row["detections"][0]["xyxy"] = [0, bottom - 30, 30, bottom]
+        x = 61 if seq in (1, 5) else 59
+        row["detections"].append({"xyxy": [x - 15, 40, x + 15, 70], "score": 0.9, "class_id": 1})
+        rows.append(row)
+    recording = output / "pilot.ndjson"
+    recording.write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows), encoding="utf-8")
+    verify.write_json(output / "truth.json", [{"camera_id": "gate", "session_id": "pilot",
+                       "rule_id": 1, "direction": "right_to_left", "pts_us": 262500}])
+    verify.write_json(output / "occupancy.json", [
+        {"camera_id": "gate", "session_id": "pilot", "region_id": region,
+         "start_us": 0, "end_us": 500000, "occupied": region == 1}
+        for region in (1, 2)
+    ])
+    command = [exe, "audit", output / "v8.json", output / "v9.json", recording,
+               output / "truth.json", output / "occupancy.json"]
+    audit = json.loads(subprocess.check_output(command))
+    assert audit["passed"] and audit["crossings_passed"] and audit["candidate"]["score"]["tp"] == 1
+    first, second = audit["occupancy"]["regions"]
+    assert first["region_id"] == 1 and int(first["baseline"]["false_negative_us"]) == 100_000
+    assert second["region_id"] == 2 and int(second["baseline"]["false_positive_us"]) == 200_000
+    assert all(row["candidate"]["error_fraction"] == 0.0 for row in [first, second])
+    verify.write_json(output / "audit.json", audit)
+    return audit
+
+
 def clips():
     """Render the detector inputs, including the missing frame, without any external video."""
     import base64
@@ -88,9 +125,10 @@ def clips():
     return result
 
 
-def demo_page(workspace, comparison, include_clips):
+def demo_page(workspace, comparison, audit, include_clips):
     html = verify.REVIEW.read_text(encoding="utf-8")
-    for tag, value in ((MARKER, comparison), (MARKER.replace("comparison", "clips"), clips() if include_clips else None)):
+    for tag, value in ((MARKER, comparison), (MARKER.replace("comparison", "audit"), audit),
+                       (MARKER.replace("comparison", "clips"), clips() if include_clips else None)):
         assert html.count(tag) == 1, f"missing demo placeholder {tag}"
         payload = json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")
         html = html.replace(tag, tag.replace(">null<", ">" + payload + "<"))
@@ -131,7 +169,8 @@ def verify_shift(base, start, database, bundle_id, output):
 
 def exercise(stack, args, workspace):
     rows, comparison = prepare(args.exe, workspace, args.output)
-    page = demo_page(workspace, comparison, args.clips)
+    audit = prepare_audit(args.exe, args.output / "pilot")
+    page = demo_page(workspace, comparison, audit, args.clips)
     port = args.port or verify.free_port()
     base = verify.base_url(port)
     receiver_port = verify.free_port()
