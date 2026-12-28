@@ -166,7 +166,7 @@ def is_rtsp(source):
     return source.lower().startswith(("rtsp://", "rtsps://"))
 
 
-def samples(source, live, duration, realtime, admit, stop=None, *, short_probe=False):
+def samples(source, live, duration, realtime, admit, stop=None, *, short_probe=False, on_extra_frame=None):
     options = {"rtsp_transport": "tcp"} if live else {}
     if live and short_probe:
         # The default probe can release a second of buffered media in a burst.
@@ -175,6 +175,7 @@ def samples(source, live, duration, realtime, admit, stop=None, *, short_probe=F
     with av.open(source, options=options, timeout=(5.0, 3.0) if live else None) as video:
         video.streams.video[0].codec_context.thread_count = 2
         origin = previous = None
+        pending = None
         sequence = 0
         start = time.monotonic()
         for frame in video.decode(video=0):
@@ -189,20 +190,30 @@ def samples(source, live, duration, realtime, admit, stop=None, *, short_probe=F
             if origin is None:
                 origin = absolute
             position = absolute - origin
-            if duration and position >= duration * 1_000_000:
+            if duration and position / 1_000_000 >= duration:
                 if live:
                     raise CaptureComplete
-                return
+                break
             if realtime and stop is not None:
                 # Make decisions at source time, after feedback from earlier frames.
                 if stop.wait(max(0.0, start + position / 1_000_000 - time.monotonic())):
                     return
             if not admit(position):
+                if on_extra_frame is not None:
+                    pending = position, frame
                 continue
+            pending = None
             if realtime and stop is None:
                 time.sleep(max(0.0, start + position / 1_000_000 - time.monotonic()))
             sequence += 1
             yield sequence, position, frame, time.monotonic_ns()
+        # Only normal EOF or the requested time limit can close a file interval.
+        if pending is not None:
+            position, frame = pending
+            if realtime:
+                time.sleep(max(0.0, start + position / 1_000_000 - time.monotonic()))
+            on_extra_frame()
+            yield sequence + 1, position, frame, time.monotonic_ns()
 
 
 def live_samples(args, sampler):
@@ -288,12 +299,21 @@ def run(args, detector, record_file, *, roi=None):
     excluded = 0
     if roi is not None and not live and not args.session_id:
         fixed_session += f"-roi-{roi.digest[:16]}"
+    if args.include_last and not args.session_id:
+        cadence = f"{float(args.fps)}:{float(args.seconds)}"
+        fixed_session += "-last-" + hashlib.sha256(cadence.encode()).hexdigest()[:12]
     latencies = collections.deque(maxlen=4096)
     captured = acknowledged = dropped = connections = skipped_samples = 0
     startup_drops = longest_interval_us = 0
     token = os.environ.get("MOON_VISION_TOKEN")
     adaptive = AdaptiveSampler(args.fps) if args.adaptive_fps else None
     sampler = adaptive or FixedSampler(args.fps)
+    last_frame_added = False
+
+    def count_last():
+        nonlocal last_frame_added
+        last_frame_added = True
+        sampler.skipped_frames -= 1
 
     def emit(record):
         row = serialize(record)
@@ -311,7 +331,8 @@ def run(args, detector, record_file, *, roi=None):
         previous_timestamp = None
         sampler.reset_media_clock()
         source_frames = live_samples(args, sampler) if live or args.live_replay else samples(
-            args.source, False, args.seconds, args.realtime, sampler.admit
+            args.source, False, args.seconds, args.realtime, sampler.admit,
+            on_extra_frame=count_last if args.include_last else None,
         )
         try:
             connections += 1
@@ -404,6 +425,8 @@ def run(args, detector, record_file, *, roi=None):
         result.update(queue_aware=True, pressure_skipped_frames=sampler.pressure_skips)
     if args.live_replay:
         result["live_replay"] = True
+    if args.include_last:
+        result.update(include_last=True, last_frame_added=last_frame_added)
     return result
 
 
@@ -419,6 +442,8 @@ def main():
     parser.add_argument("--fps", type=sampling_rate, default=5,
                         help="sample up to this rate or use 'source' for every distinct source PTS")
     policy = parser.add_mutually_exclusive_group()
+    policy.add_argument("--include-last", action="store_true",
+                        help="also sample the last distinct file frame before EOF or --seconds")
     policy.add_argument("--adaptive-fps", action="store_true",
                         help="adapt the sampling rate to inference and delivery capacity")
     policy.add_argument("--queue-aware", action="store_true",
@@ -438,6 +463,9 @@ def main():
         parser.error("invalid sampling, resize, thread, duration, or retry limits")
     if args.live_replay and is_rtsp(args.source):
         parser.error("--live-replay requires a video file")
+    if args.include_last and (is_rtsp(args.source) or args.live_replay
+                              or args.fps == "source" or not Path(args.source).is_file()):
+        parser.error("--include-last requires a file and numeric --fps without --live-replay")
     if (args.adaptive_fps or args.queue_aware) and (
             not (is_rtsp(args.source) or args.live_replay) or args.fps == "source"):
         parser.error("live sampling policies require RTSP or --live-replay and a numeric --fps")
