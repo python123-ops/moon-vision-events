@@ -76,6 +76,7 @@ priv struct Audit {
   baseline : Events
   candidate : Events
   occupancy : Scope
+  confirmation_trace : Trace?
 }
 
 ///|
@@ -250,6 +251,7 @@ fn Audit::validate(audit : Audit, source : Json) -> CheckedAudit raise {
   guard keys(a) == keys(b) && a.is_empty() == audit.negative_control else {
     raise @engine.Invalid("mismatched crossing references or negative control")
   }
+  audit.validate_trace(source)
   let limits = absolute_crossings(after.score)
   let regression = @evaluation.regression(
     before.score,

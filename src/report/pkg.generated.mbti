@@ -24,7 +24,9 @@ pub fn audit_camera(@engine.Bundle, String) -> @engine.Camera raise @engine.Visi
 
 pub fn check_camera_pair(@engine.Bundle, @engine.Bundle, String) -> (@engine.Camera, @engine.Camera) raise @engine.VisionError
 
-pub fn check_rollout(@engine.Bundle, @engine.Bundle, Array[String]) -> @json.Json raise
+pub fn check_rollout(@engine.Bundle, @engine.Bundle, Array[String], max_p95_ms? : Int32) -> @json.Json raise
+
+pub fn confirmation_delay_summary(Array[Int64]) -> @json.Json
 
 pub fn occupancy_failures(@evaluation.OccupancyScore, @evaluation.OccupancyScore) -> Array[String]
 

@@ -31,6 +31,7 @@ fn optional_argument(args : ArrayView[String], index : Int32) -> String? {
 async fn audit_batch(
   paths : ArrayView[String],
   bundles? : (@engine.Bundle, @engine.Bundle),
+  max_p95_ms? : Int32,
 ) -> Int32 {
   guard paths.length() > 0 && paths.length() <= 256 else {
     raise @engine.Invalid("expected 1 to 256 camera audits")
@@ -44,7 +45,8 @@ async fn audit_batch(
   }
   let report = match bundles {
     None => @report.summarize(reports)
-    Some((base, candidate)) => @report.check_rollout(base, candidate, reports)
+    Some((base, candidate)) =>
+      @report.check_rollout(base, candidate, reports, max_p95_ms?)
   }
   write_line(report)
   if report is { "passed": true, .. } {
@@ -93,13 +95,16 @@ async fn run(args : ArrayView[String]) -> Int32 {
       )
     ["coverage", bundle, frames, labels] =>
       check_coverage(load_bundle(bundle), frames, labels)
-    ["audit", baseline, candidate, frames, truth, occupancy] if frames != "-" =>
+    ["audit", baseline, candidate, frames, truth, occupancy, .. opts] if frames !=
+      "-" &&
+      (opts is [] || opts is ["--with-confirmations"]) =>
       audit(
         load_bundle(baseline),
         load_bundle(candidate),
         frames,
         truth,
         occupancy,
+        confirmations=!opts.is_empty(),
       )
     ["calibrate", base, first, labels, second, check_labels] if first != "-" &&
       second != "-" =>
@@ -143,6 +148,20 @@ async fn run(args : ArrayView[String]) -> Int32 {
       write_line(@annotation.annotate(read_text(source, 33_554_432L)))
       0
     }
+    ["check-rollout", "--max-p95-ms", value, base, candidate, .. paths] => {
+      let limit = @string.parse_int(value, radix=10) catch {
+        _ =>
+          raise @engine.Invalid("expected a positive integer in milliseconds")
+      }
+      guard limit > 0 && value == limit.to_string() else {
+        raise @engine.Invalid("expected a positive integer in milliseconds")
+      }
+      audit_batch(
+        paths,
+        bundles=(load_bundle(base), load_bundle(candidate)),
+        max_p95_ms=limit,
+      )
+    }
     ["check-rollout", base, candidate, .. paths] =>
       audit_batch(paths, bundles=(load_bundle(base), load_bundle(candidate)))
     ["summarize", .. paths] => audit_batch(paths)
@@ -158,18 +177,18 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.4.0-rc.5\n")
+      @stdio.stdout.write("moon-vision-events 0.4.0-rc.6\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.4.0-rc.5
+        #|moon-vision-events 0.4.0-rc.6
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
         #|  compare BASE_BUNDLE CANDIDATE_BUNDLE BASE_NDJSON CANDIDATE_NDJSON TRUTH_JSON
         #|  coverage BUNDLE DETECTIONS_OR_DASH OCCUPANCY_JSON
-        #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON
+        #|  audit BASE_BUNDLE CANDIDATE_BUNDLE DETECTIONS TRUTH_JSON_OR_--no-crossings OCCUPANCY_JSON [--with-confirmations]
         #|  calibrate BUNDLE FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  check-queue BASE PROPOSED FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  fit-width TRACKS_JSON [BASE_BUNDLE]
@@ -178,7 +197,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  annotate TRACKS_JSON
         #|  diagnose TRACKS_JSON DETECTIONS_NDJSON
         #|  summarize AUDIT_JSON [AUDIT_JSON ...]
-        #|  check-rollout BASE_BUNDLE CANDIDATE_BUNDLE AUDIT_JSON [AUDIT_JSON ...]
+        #|  check-rollout [--max-p95-ms N] BASE_BUNDLE CANDIDATE_BUNDLE AUDIT_JSON [AUDIT_JSON ...]
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|
       @stdio.stderr.write(usage)

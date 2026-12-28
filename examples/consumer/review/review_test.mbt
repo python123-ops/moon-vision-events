@@ -87,14 +87,17 @@ test "line review keeps the original reference and counts a shared return once" 
 }
 
 ///|
-test "schema 17 confirms a queued car upon sustained departure" {
+fn queued_departure(
+  version : Int32,
+  moderate~ : Bool = false,
+) -> @engine.VisionEvent raise {
   let base = gate().bundle
   let line : @engine.LineRule = { id: 1, start: [0.2, 0.5], end: [0.8, 0.5], }
   let camera = { ..base.cameras[0], lines: [line], }
-  let config = { ..base, schema_version: 17, cameras: [camera], }
+  let config = { ..base, schema_version: version, cameras: [camera], }
   let engine = @engine.Engine::new(@engine.parse_bundle(config.to_json().stringify()))
   let events = []
-  for i in 0..<=38 {
+  for i in 0..<=41 {
     let y = 50.5 + (i - 30).max(-6).to_double()
     let result = engine.apply({
       schema_version: 1,
@@ -108,7 +111,7 @@ test "schema 17 confirms a queued car upon sustained departure" {
       detections: [
         {
           xyxy: [35.0, y - 30.0, 65.0, y],
-          score: if i < 35 { 0.4 } else { 0.9 },
+          score: if i < 35 || (moderate && i == 35) { 0.4 } else { 0.9 },
           class_id: 1,
         },
       ],
@@ -116,7 +119,24 @@ test "schema 17 confirms a queued car upon sustained departure" {
     events.append(result.events)
   }
   assert_eq(events.length(), 1)
-  assert_eq(events[0].confirmed_pts_us, 3_040_000L)
+  events[0]
+}
+
+///|
+test "schema 17 confirms a queued car upon sustained departure" {
+  assert_eq(queued_departure(17).confirmed_pts_us, 3_040_000L)
+}
+
+///|
+test "schema 18 can reduce confirmation delay without moving the crossing" {
+  let a = queued_departure(17, moderate=true)
+  let b = queued_departure(18, moderate=true)
+  assert_eq(a.pts_us, b.pts_us)
+  assert_eq(a.confirmed_pts_us - b.confirmed_pts_us, 80_000L)
+  let delays = [a.confirmed_pts_us - a.pts_us, b.confirmed_pts_us - b.pts_us]
+  let summary = @report.confirmation_delay_summary(delays)
+  assert_true(summary is { "samples": 2, .. })
+  assert_true(delays[0] > delays[1])
 }
 
 ///|

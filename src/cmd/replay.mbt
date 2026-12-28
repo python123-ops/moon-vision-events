@@ -162,19 +162,14 @@ async fn replay_reader(
 }
 
 ///|
-fn confirmation_delay_summary(delays : Array[Int64]) -> Json {
-  let count = delays.length()
-  if count == 0 {
-    let missing : Int64? = None
-    return { "samples": 0, "p50": missing, "p95": missing, "max": missing }
-  }
-  delays.sort_by((left, right) => left.compare(right))
-  {
-    "samples": count,
-    "p50": delays[(count * 50 - 1) / 100],
-    "p95": delays[(count * 95 - 1) / 100],
-    "max": delays[count - 1],
-  }
+/// The order here is emission order. Percentiles sort a separate copy.
+fn ReplaySummary::confirmation_trace(run : ReplaySummary) -> Array[Json] {
+  run.events.mapi((i, e) => {
+    "rule_id": e.rule_id,
+    "direction": e.direction,
+    "pts_us": e.pts_us,
+    "confirmed_pts_us": e.pts_us + run.confirmation_delays[i],
+  })
 }
 
 ///|
@@ -244,7 +239,9 @@ async fn score(
     "maximum_count_wape": @report.MAXIMUM_COUNT_WAPE,
     "crossing_limits_met": passed,
     "crossings": crossings,
-    "confirmation_delay_us": confirmation_delay_summary(run.confirmation_delays),
+    "confirmation_delay_us": @report.confirmation_delay_summary(
+      run.confirmation_delays,
+    ),
     "occupancy": occupancy_score,
   }
   if bundle.schema_version >= 13 && summary is Object(fields) {
@@ -281,6 +278,7 @@ async fn write_comparison(
   truth : Array[@evaluation.ReferenceEvent],
   negative~ : Bool = false,
   regions? : (Bool, Json),
+  confirmations~ : Bool = false,
 ) -> Int32 {
   guard base.fingerprint == candidate.fingerprint else {
     raise @engine.Invalid(
@@ -326,10 +324,10 @@ async fn write_comparison(
     "passed": passed,
     "overall_regression": total_regression,
     "regressed_scenes": failures,
-    "baseline_confirmation_delay_us": confirmation_delay_summary(
+    "baseline_confirmation_delay_us": @report.confirmation_delay_summary(
       base.confirmation_delays,
     ),
-    "candidate_confirmation_delay_us": confirmation_delay_summary(
+    "candidate_confirmation_delay_us": @report.confirmation_delay_summary(
       candidate.confirmation_delays,
     ),
     "baseline": before,
@@ -363,6 +361,14 @@ async fn write_comparison(
     fields["negative_control"] = ToJson::to_json(negative)
     fields["crossings_passed"] = ToJson::to_json(crossings_passed)
     fields["occupancy"] = result
+    if confirmations ||
+      base_bundle.schema_version >= 18 ||
+      next_bundle.schema_version >= 18 {
+      fields["confirmation_trace"] = {
+        "baseline": base.confirmation_trace(),
+        "candidate": candidate.confirmation_trace(),
+      }
+    }
   }
   write_line(report)
   if passed {

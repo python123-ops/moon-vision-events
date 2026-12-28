@@ -58,6 +58,7 @@ priv struct LineReview {
   mut fn_count : Int64
   mut outside_limits : Int32
   mut regressions : Int32
+  latency : LineLatency?
 }
 
 ///|
@@ -134,14 +135,29 @@ fn Rollout::record(self : Rollout, audit : Audit, source : Json) -> Unit raise {
     if regression {
       line.regressions += 1
     }
-    if !limits || regression {
-      failing_lines[id] = {
+    let late = match line.latency {
+      None => None
+      Some(policy) => {
+        guard audit.confirmation_trace is Some(trace) else {
+          raise @engine.Invalid(
+            "delay checks require audit --with-confirmations",
+          )
+        }
+        policy.review(id, trace)
+      }
+    }
+    if !limits || regression || late is Some(_) {
+      let detail : Json = {
         "rule_id": id,
         "absolute_limits_met": limits,
         "regression": regression,
         "baseline": before[id].to_json(),
         "candidate": score.to_json(),
       }
+      if late is Some(value) && detail is Object(fields) {
+        fields["confirmation_delay_us"] = value
+      }
+      failing_lines[id] = detail
     }
   }
   if !audit.passed || !failing_lines.is_empty() {
@@ -218,12 +234,15 @@ fn CameraReview::report(
     if line.regressions > 0 {
       issues.push("line_regression")
     }
+    if line.latency is Some(policy) && policy.exceeded > 0 {
+      issues.push("confirmation_delay")
+    }
     for issue in issues {
       if !failures.contains(issue) {
         failures.push(issue)
       }
     }
-    lines.push({
+    let row : Json = {
       "rule_id": key,
       "references": line.references.to_double(),
       "fp": line.fp.to_double(),
@@ -231,7 +250,17 @@ fn CameraReview::report(
       "outside_limits": line.outside_limits,
       "regressions": line.regressions,
       "failed_checks": issues,
-    })
+    }
+    if line.latency is Some(policy) && row is Object(fields) {
+      fields["confirmation_delay_us"] = {
+        "measured_clips": policy.measured,
+        "exceeded_clips": policy.exceeded,
+        "worst_p95": policy.worst_us
+        .map(n => @json.to_json(n))
+        .unwrap_or(Json::null()),
+      }
+    }
+    lines.push(row)
   }
   let clips = self.failed_clips.keys().to_array()
   clips.sort()
@@ -252,7 +281,11 @@ pub fn check_rollout(
   base : @engine.Bundle,
   candidate : @engine.Bundle,
   reports : Array[String],
+  max_p95_ms? : Int32,
 ) -> Json raise {
+  if max_p95_ms is Some(limit) && limit <= 0 {
+    raise @engine.Invalid("confirmation budget must be positive")
+  }
   let base = @engine.parse_bundle(base.to_json().stringify())
   let candidate = @engine.parse_bundle(candidate.to_json().stringify())
   let plan : Rollout = {
@@ -292,6 +325,12 @@ pub fn check_rollout(
         fn_count: 0L,
         outside_limits: 0,
         regressions: 0,
+        latency: max_p95_ms.map(ms => {
+          limit_us: ms.to_int64() * 1000L,
+          worst_us: None,
+          measured: 0,
+          exceeded: 0,
+        }),
       }
     }
     plan.cameras[camera.id] = {
@@ -315,9 +354,13 @@ pub fn check_rollout(
     results.push(row)
   }
   let passed = ready == ids.length()
-  {
+  let result : Json = {
     "kind": "camera.rollout",
-    "schema_version": 1,
+    "schema_version": if max_p95_ms is Some(_) {
+      2
+    } else {
+      1
+    },
     "baseline_bundle_id": plan.baseline,
     "candidate_bundle_id": plan.candidate,
     "decision": if passed {
@@ -331,4 +374,8 @@ pub fn check_rollout(
     "audits": totals.total,
     "cameras": results,
   }
+  if max_p95_ms is Some(ms) && result is Object(fields) {
+    fields["max_p95_ms"] = @json.to_json(ms)
+  }
+  result
 }

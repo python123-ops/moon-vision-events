@@ -147,6 +147,7 @@ async fn audit(
   path : String,
   references : String,
   occupancy_path : String,
+  confirmations~ : Bool,
 ) -> Int32 {
   let labels = read_text(occupancy_path, 8_388_608L)
   let first = AuditRun::new(@evaluation.RegionAudit::parse(labels, base))
@@ -168,6 +169,7 @@ async fn audit(
     b,
     truth,
     negative~,
+    confirmations~,
     regions=region_verdict(first, second),
   )
 }

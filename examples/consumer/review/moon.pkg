@@ -2,4 +2,5 @@ import {
   "python123-ops/moon-vision-events/annotation",
   "python123-ops/moon-vision-events/engine",
   "python123-ops/moon-vision-events/evaluation",
+  "python123-ops/moon-vision-events/report",
 } for "test"
