@@ -154,6 +154,24 @@ test "one missed crossing on a quiet lane cannot hide behind 60 matches" {
       "cameras": [
         {
           "failed_checks": ["line_limits", "line_regression"],
+          "failed_clips": [
+            {
+              "session_id": "one",
+              "crossings_passed": true,
+              "failed_regions": [],
+              "failed_lines": [
+                {
+                  "rule_id": 2,
+                  "absolute_limits_met": false,
+                  "regression": true,
+                  "baseline": { "tp": 1, .. },
+                  "candidate": { "fn_count": 1, .. },
+                  ..
+                },
+              ],
+              ..
+            },
+          ],
           "lines": [
             { "references": 60, .. },
             { "rule_id": 2, "fn_count": 1, .. },
@@ -183,5 +201,54 @@ test "a failing occupancy clip or a false alarm still blocks a rollout" {
       "cameras": [{ "lines": [{ "fp": 1, .. }], .. }],
       ..
     },
+  )
+}
+
+///|
+test "rollout ties failed regions to the exact media span in deterministic order" {
+  let (a, b) = rollout_pair()
+  let start = bind_audit(a, b, fixture(truth=true, predict=true))
+  let early = bind_audit(a, b, fixture(start=100, span=300, observed=240))
+  let late = bind_audit(a, b, fixture(start=400, span=100, observed=0))
+  let report = check_rollout(a, b, [late, start, early])
+  assert_true(report == check_rollout(a, b, [early, late, start]))
+  assert_true(
+    report
+    is {
+      "cameras": [
+        {
+          "failed_clips": [
+            {
+              "session_id": "one",
+              "start_us": "100",
+              "end_us": "400",
+              "failed_lines": [],
+              "failed_regions": [
+                {
+                  "region_id": 1,
+                  "unobserved_us": "60",
+                  "coverage_fraction": 0.8,
+                  ..
+                },
+              ],
+              ..
+            },
+            {
+              "start_us": "400",
+              "failed_regions": [
+                { "unobserved_us": "100", "error_fraction": Null, .. },
+              ],
+              ..
+            },
+          ],
+          ..
+        },
+      ],
+      ..
+    },
+  )
+  assert_true(
+    check_rollout(a, b, [start])
+    is { "cameras": [{ "failed_clips": [], .. }], .. },
   )
 }

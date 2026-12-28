@@ -59,6 +59,7 @@ async fn replay_reader(
   occupancy : @evaluation.OccupancyEvaluator?,
   review : Bool,
   audit_run : AuditRun?,
+  collect_events : Bool,
 ) -> ReplaySummary {
   let lines = LineReader::new(input)
   let mut fingerprint = ""
@@ -96,7 +97,7 @@ async fn replay_reader(
             for occupancy in result.occupancy {
               write_line({ "kind": "occupancy", "data": occupancy })
             }
-          } else {
+          } else if collect_events {
             fingerprint = @engine.sha256_text(
               "\{fingerprint}/frame/\{frame.camera_id}/\{frame.session_id}/\{frame.seq}/\{frame.pts_us}/\{frame.width}/\{frame.height}",
             )
@@ -131,7 +132,7 @@ async fn replay_reader(
           if audit_run is Some(run) {
             run.record(line, gap.camera_id, gap.session_id)
           }
-          if !emit {
+          if !emit && collect_events {
             fingerprint = @engine.sha256_text(
               "\{fingerprint}/gap/\{gap.camera_id}/\{gap.session_id}/\{gap.reason}",
             )
@@ -184,14 +185,19 @@ async fn replay(
   occupancy? : @evaluation.OccupancyEvaluator,
   review~ : Bool = false,
   audit_run? : AuditRun,
+  collect_events~ : Bool = true,
 ) -> ReplaySummary {
   let runtime = @engine.Engine::new(bundle)
   if path == "-" {
-    replay_reader(runtime, @stdio.stdin, emit, occupancy, review, audit_run)
+    replay_reader(
+      runtime, @stdio.stdin, emit, occupancy, review, audit_run, collect_events,
+    )
   } else {
     let file = @fs.open(path, mode=ReadOnly)
     defer file.close()
-    replay_reader(runtime, file, emit, occupancy, review, audit_run)
+    replay_reader(
+      runtime, file, emit, occupancy, review, audit_run, collect_events,
+    )
   }
 }
 

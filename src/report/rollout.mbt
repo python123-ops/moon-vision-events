@@ -65,6 +65,7 @@ priv struct CameraReview {
   lines : Map[Int32, LineReview]
   regions : Array[Int32]
   filters : Json?
+  failed_clips : Map[(String, Int64), Json]
 }
 
 ///|
@@ -115,21 +116,74 @@ fn Rollout::record(self : Rollout, audit : Audit, source : Json) -> Unit raise {
   }
   let before = audit.baseline.line_scores(view.lines)
   let after = audit.candidate.line_scores(view.lines)
+  let failing_lines : Map[Int32, Json] = Map([])
   for id, line in view.lines {
     let score = after[id]
     line.references += (score.tp + score.fn_count).to_int64()
     line.fp += score.fp.to_int64()
     line.fn_count += score.fn_count.to_int64()
-    if !absolute_crossings(score) {
+    let limits = absolute_crossings(score)
+    let regression = @evaluation.regression(
+      before[id],
+      score,
+      maximum_loss=MAXIMUM_REGRESSION,
+    )
+    if !limits {
       line.outside_limits += 1
     }
-    if @evaluation.regression(
-        before[id],
-        score,
-        maximum_loss=MAXIMUM_REGRESSION,
-      ) {
+    if regression {
       line.regressions += 1
     }
+    if !limits || regression {
+      failing_lines[id] = {
+        "rule_id": id,
+        "absolute_limits_met": limits,
+        "regression": regression,
+        "baseline": before[id].to_json(),
+        "candidate": score.to_json(),
+      }
+    }
+  }
+  if !audit.passed || !failing_lines.is_empty() {
+    view.failed_clips[(area.session_id, area.start_us)] = audit.failure_detail(
+      failing_lines,
+    )
+  }
+}
+
+///|
+/// Report the clip that blocked deployment even if only an individual
+/// line failed. A camera-wide score alone can mask a quiet lane.
+fn Audit::failure_detail(self : Audit, lines : Map[Int32, Json]) -> Json {
+  let area = self.occupancy
+  let line_ids = lines.keys().to_array()
+  line_ids.sort()
+  let failed = area.regions.filter(region => !region.passed)
+  failed.sort_by((a, b) => a.region_id.compare(b.region_id))
+  let regions : Array[Json] = failed.map(region => {
+    let sample = region.candidate
+    {
+      "region_id": region.region_id,
+      "failed_checks": region.failed_checks,
+      "unobserved_us": sample.labelled_us - sample.observed_us,
+      "false_positive_us": sample.false_positive_us,
+      "false_negative_us": sample.false_negative_us,
+      "coverage_fraction": sample.coverage_fraction,
+      "error_fraction": sample.error_fraction,
+      "window_mae": sample.window_mae,
+    }
+  })
+  {
+    "session_id": area.session_id,
+    "start_us": area.start_us,
+    "end_us": area.end_us,
+    "recording_fingerprint": area.recording_fingerprint,
+    "crossings_passed": self.crossings_passed,
+    "occupancy_passed": area.passed,
+    "baseline": self.baseline.score,
+    "candidate": self.candidate.score,
+    "failed_lines": line_ids.map(id => lines[id]),
+    "failed_regions": regions,
   }
 }
 
@@ -179,9 +233,12 @@ fn CameraReview::report(
       "failed_checks": issues,
     })
   }
+  let clips = self.failed_clips.keys().to_array()
+  clips.sort()
   {
     "camera_id": id,
     "audits": totals.total,
+    "failed_clips": clips.map(key => self.failed_clips[key]),
     "passed": failures.is_empty(),
     "failed_checks": failures,
     "lines": lines,
@@ -237,7 +294,12 @@ pub fn check_rollout(
         regressions: 0,
       }
     }
-    plan.cameras[camera.id] = { lines, regions, filters, }
+    plan.cameras[camera.id] = {
+      lines,
+      regions,
+      filters,
+      failed_clips: Map([]),
+    }
   }
   let (totals, cameras) = collect_audits(reports, rollout=plan)
   let ids = plan.cameras.keys().to_array()

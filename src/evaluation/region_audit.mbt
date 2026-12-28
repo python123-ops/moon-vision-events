@@ -37,7 +37,9 @@ pub fn RegionAudit::parse(
     scope = Some(current)
     regions[region] = {
       ..all,
-      tracks: Map([(key, track)]),
+      tracks: Map([
+        (key, { ..track, coverage: Some(CoverageLog::new(start, end)), }),
+      ]),
       labelled_us: end - start,
       errors: { positive: [], negative: [], },
     }

@@ -14,6 +14,7 @@ priv struct LabelTrack {
   labels : Array[OccupancyLabel]
   mut index : Int32
   mut last_end : Int64
+  coverage : CoverageLog?
   mut window_start : Int64
   mut window_observed : Int64
   mut window_fp : Int64
@@ -176,6 +177,7 @@ pub fn OccupancyEvaluator::parse(
           labels: [label],
           index: 0,
           last_end: 0L,
+          coverage: None,
           window_start: 0L,
           window_observed: 0L,
           window_fp: 0L,
@@ -224,6 +226,9 @@ pub fn OccupancyEvaluator::observe(
     raise @engine.Invalid("invalid or overlapping occupancy observation")
   }
   track.last_end = end
+  if track.coverage is Some(log) {
+    log.observe(start, end)
+  }
   if track.window_start != slice.window_start_us {
     if track.window_observed > 0L {
       self.errors.record(track, self.window_us)

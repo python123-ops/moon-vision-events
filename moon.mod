@@ -1,8 +1,8 @@
 name = "python123-ops/moon-vision-events"
 
-version = "0.4.0-rc.3"
+version = "0.4.0-rc.4"
 
-readme = "README.md"
+readme = "PACKAGE.md"
 
 keywords = [ "computer-vision", "tracking", "occupancy", "analytics", "rtsp" ]
 

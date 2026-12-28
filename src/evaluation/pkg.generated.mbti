@@ -38,6 +38,13 @@ pub(all) struct Match {
 }
 pub fn Match::to_json(Self) -> @json.Json
 
+#derive(@json.ToJson)
+pub struct ObservationGap {
+  position : String
+  start_us : Int64
+  end_us : Int64
+}
+
 type OccupancyEvaluator
 pub fn OccupancyEvaluator::observe(Self, @engine.Occupancy, Int64) -> Unit raise @engine.VisionError
 pub fn OccupancyEvaluator::observed_states(Self) -> (Int64, Int64)
@@ -76,7 +83,19 @@ pub struct RegionAudit {
   end_us : Int64
   regions : Map[Int32, OccupancyEvaluator]
 }
+pub fn RegionAudit::coverage(Self) -> Array[RegionCoverage] raise @engine.VisionError
 pub fn RegionAudit::parse(String, @engine.Bundle) -> Self raise
+
+#derive(@json.ToJson)
+pub struct RegionCoverage {
+  region_id : Int32
+  labelled_us : Int64
+  observed_us : Int64
+  unobserved_us : Int64
+  coverage_fraction : Double
+  gap_count : Int32
+  longest_gaps : Array[ObservationGap]
+}
 
 #derive(@json.ToJson)
 pub(all) struct SceneScore {

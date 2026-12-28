@@ -135,3 +135,31 @@ test "review a slow departure without changing the crossing score" {
   assert_eq(result.score.fp, 1)
   assert_eq(result.score.fn_count, 1)
 }
+
+///|
+test "a source frame can close an interval missed by fixed-rate sampling" {
+  let bundle = { ..gate().bundle, schema_version: 16 }
+  let labels =
+    #|[{"camera_id":"gate","session_id":"example","region_id":1,"start_us":0,"end_us":120000,"occupied":false}]
+  let audit = @evaluation.RegionAudit::parse(labels, bundle)
+  let engine = @engine.Engine::new(bundle)
+  for index, time in [0L, 80_000L, 120_000L] {
+    let frame : @engine.DetectionFrame = {
+      schema_version: 1, camera_id: "gate", session_id: "example",
+      seq: index + 1, pts_us: time, model_sha256: bundle.model_sha256,
+      width: 100, height: 100, detections: [],
+    }
+    for interval in engine.apply(frame).occupancy {
+      audit.regions[interval.region_id].observe(interval, frame.pts_us)
+    }
+    let region = audit.coverage()[0]
+    if index == 1 {
+      assert_eq(region.unobserved_us, 40_000L)
+      assert_eq(region.longest_gaps[0].position, "trailing")
+    }
+    if index == 2 {
+      assert_eq(region.observed_us, 120_000L)
+      assert_eq(region.gap_count, 0)
+    }
+  }
+}
