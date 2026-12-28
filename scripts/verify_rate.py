@@ -1,4 +1,4 @@
-"""Compare schemas 14 and 15 on the same night detections at 12.5 and 25 fps."""
+"""Compare crossing schemas on the same night detections at 12.5 and 25 fps."""
 
 import argparse
 import json
@@ -56,8 +56,6 @@ def run(args):
     root = crossings.ROOT / "verification"
     suffix = args.detector.split("-")[-1]
     reference = passage.load_reference(args, root, suffix)
-    if args.base == 15:
-        frozen = crossings.read_json(root / f"rate-{suffix}-v15.json")["scenes"]
     night = crossings.read_json(root / "night-v10.json")
     digest = holdout.MODEL_DIGESTS[args.detector]
     if (night["model_sha256"][args.detector] != digest or set(night["sources"]) != set(ua.LABELS)
@@ -65,6 +63,9 @@ def run(args):
         raise ValueError("unexpected night detector, scene list or frame rate")
     profiles = {k: v for k, v in reference["width_sources"].items() if k in ua.LABELS}
     fits = {k: v for k, v in reference["width_fits"].items() if k in profiles.values()}
+    if args.base >= 15:
+        frozen = passage.read_baseline(root / f"rate-{suffix}-v{args.base}.json", args.detector, args.base,
+                                       source_fps=ua.FPS, width_sources=profiles, width_fits=fits)["scenes"]
     sources, changes, scenes, summary = {}, {}, {}, {}
     path = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as temp:
@@ -83,7 +84,7 @@ def run(args):
                     passage.validate_fit(fits[name], name, work)
                 profile = fits[profiles[name]]["width_filter"] if name in profiles else None
                 pinned = reference["scenes"][name]
-                if args.base == 15 and stride == 1:
+                if args.base >= 15 and stride == 1:
                     previous = frozen[key][name]
                     pinned = previous | {"occupancy": {k: previous["occupancy"][k] for k in pinned["occupancy"]}}
                 row = passage.evaluate(args, work, "night", name, inputs, None, pinned=pinned,
@@ -94,11 +95,14 @@ def run(args):
                 stats = occupancy_stats(report["occupancy"], inputs[1], row["frames"], stride)
                 for field in ("occupancy", "baseline_occupancy"):
                     row[field].update(stats)
-                if args.base == 15 and (row["baseline"] != frozen[key][name]["candidate"]
-                                        or row["baseline_occupancy"] != frozen[key][name]["occupancy"]):
-                    raise ValueError(f"schema 15 {key} baseline changed for {name}")
                 row["audit_sha256"] = live.sha256(audit)
                 row["recording_fingerprint"] = report["occupancy"]["recording_fingerprint"]
+                if args.base >= 15:
+                    previous = frozen[key][name]
+                    if (row["baseline"] != previous["candidate"] or row["baseline_occupancy"] != previous["occupancy"]
+                            or any(row[k] != previous[k] for k in
+                                   ("recording_sha256", "recording_fingerprint", "data_fingerprint", "width_rejected"))):
+                        raise ValueError(f"schema {args.base} {key} baseline changed for {name}")
                 scenes[key][name] = row
                 metadata = source | {"detections_sha256": source["detections_sha256"][args.detector],
                                      "annotations_sha256": live.sha256(work / ua.ANNOTATIONS_FILE),
@@ -113,7 +117,7 @@ def run(args):
                     changes[name] = rate_changes(slow, report)
             totals = passage.summarize(args.exe, work, scenes[key], ua.LABELS)
             if stride == 2 and totals["baseline"] != reference["summary"]["night"]["candidate"]:
-                raise ValueError("schema 14 night summary changed")
+                raise ValueError(f"schema {args.base} night summary changed")
             summary[key] = {"stride": stride, "fps": ua.FPS / stride, **totals}
 
         for key in scenes:
@@ -130,9 +134,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.set_defaults(base=14)
-    parser.add_argument("--opening", dest="base", action="store_const", const=15,
-                        help="compare schemas 15 and 16 against both archived sampling rates")
+    passage.crossing_modes(parser, 14)
     parser.add_argument("--archive", type=Path, required=True, help="UA-DETRAC ZIP, test XML ZIP or directory")
     parser.add_argument("--night-recordings", type=Path, required=True, help="original 25 fps verify_night recordings")
     parser.add_argument("--detector", required=True, choices=tuple(holdout.MODEL_DIGESTS))

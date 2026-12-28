@@ -1,3 +1,4 @@
+import argparse
 import hashlib
 import io
 import json
@@ -18,6 +19,24 @@ EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
 
 
 class PassageChecks(unittest.TestCase):
+    def test_settled_requires_the_archived_schema_16_and_excludes_opening(self):
+        parser = argparse.ArgumentParser(exit_on_error=False)
+        suite.crossing_modes(parser, 11)
+        self.assertEqual(parser.parse_args([]).base, 11)
+        self.assertEqual(parser.parse_args(["--opening"]).base, 15)
+        with self.assertRaises(argparse.ArgumentError):
+            parser.parse_args(["--opening", "--settled"])
+        args = parser.parse_args(["--settled"])
+        self.assertEqual(args.base, 16)
+        for suffix in ("tiny", "s"):
+            args.detector = f"yolox-{suffix}"
+            root = suite.crossings.ROOT / "verification"
+            pinned = suite.load_reference(args, root, suffix)
+            self.assertEqual(pinned, json.loads((root / f"passage-{suffix}-v16.json").read_bytes()))
+            with patch.object(suite.crossings, "read_json", return_value=pinned | {"candidate_schema": 15}):
+                with self.assertRaisesRegex(ValueError, "schema 16 baseline"):
+                    suite.load_reference(args, root, suffix)
+
     def test_refine_requires_the_original_sources_and_scoring_protocol(self):
         args = SimpleNamespace(base=13, detector="yolox-tiny")
         root = suite.crossings.ROOT / "verification"

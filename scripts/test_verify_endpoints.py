@@ -65,17 +65,32 @@ class EndpointChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "weights"):
             suite.load_model(self.args)
 
+    def prepare_interval(self):
+        root, rows, span = scene([[]] * 6), self.original.splitlines(keepends=True), (1, 6, 0)
+        inputs = suite.unseen.interval_inputs(EXE, self.work, root, NAME, rows, *span)
+        original = suite.unseen.evaluate(self.args, self.work, NAME, NAME, inputs, 1, 6)
+        (self.work / "with_endpoint").mkdir()
+        spec = SimpleNamespace(spans=(span,))
+        return (self.args, self.work, NAME, spec, self.archive, root, rows, span, self.detector), original
+
+    @unittest.skipUnless(EXE.is_file(), "requires the native CLI")
+    def test_settled_pins_both_endpoint_phases_including_failed_checks(self):
+        self.args.base = 15
+        args, original = self.prepare_interval()
+        with patch.object(gram, "infer_jpegs", return_value=[[]]):
+            _, frozen = suite.interval(*args, {NAME: original})
+            self.args.base = 16
+            _, candidate = suite.interval(*args, {NAME: frozen})
+            for phase in ("before", "after"):
+                self.assertNotEqual(candidate[phase]["crossings"]["bundle_id"], frozen[phase]["crossings"]["bundle_id"])
+                occupancy = frozen[phase]["occupancy"] | {"failed_checks": ["window_mae"]}
+                changed = frozen | {phase: frozen[phase] | {"occupancy": occupancy}}
+                with self.assertRaisesRegex(ValueError, "schema 16 endpoint baseline"):
+                    suite.interval(*args, {NAME: changed})
+
     @unittest.skipUnless(EXE.is_file(), "requires the native CLI")
     def test_native_replay_measures_the_last_40_ms_without_changing_the_label_interval(self):
-        root = scene([[]] * 6)
-        rows = self.original.splitlines(keepends=True)
-        span = (1, 6, 0)
-        inputs = suite.unseen.interval_inputs(EXE, self.work, root, NAME, rows, *span)
-        previous = suite.unseen.evaluate(self.args, self.work, NAME, NAME, inputs, 1, 6)
-        spec = SimpleNamespace(spans=(span,))
-        enriched = self.work / "with_endpoint"
-        enriched.mkdir()
-        args = (self.args, self.work, NAME, spec, self.archive, root, rows, span, self.detector)
+        args, previous = self.prepare_interval()
         with self.assertRaisesRegex(ValueError, "frozen results"):
             suite.interval(*args, {NAME: previous | {"frames": 4}})
         with patch.object(gram, "infer_jpegs", return_value=[[]]):
@@ -86,7 +101,7 @@ class EndpointChecks(unittest.TestCase):
         self.assertEqual(json.loads((saved / f"{key}-bundle.json").read_bytes())["schema_version"], 14)
         self.assertEqual(json.loads((saved / f"{key}-occupancy.json").read_bytes())[-1]["end_us"], 200000)
         old = suite.summarize(EXE, self.work, {key: result}, "before")
-        new = suite.summarize(EXE, enriched, {key: result}, "after")
+        new = suite.summarize(EXE, self.work / "with_endpoint", {key: result}, "after")
         self.assertEqual((old["audited_frames"], new["audited_frames"]), (3, 4))
         self.assertEqual((old["sources_passed"], new["sources_passed"]), (0, 1))
         self.assertEqual((old["occupancy"]["observed_us"], new["occupancy"]["observed_us"]), (160_000, 200_000))

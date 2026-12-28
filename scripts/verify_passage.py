@@ -25,17 +25,33 @@ def width_sources():
     return {name: source for source, target in WIDTH_PAIRS.items() for name in (source, target)}
 
 
+def crossing_modes(parser, default):
+    parser.set_defaults(base=default)
+    modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--opening", dest="base", action="store_const", const=15,
+                       help="compare schemas 15 and 16")
+    modes.add_argument("--settled", dest="base", action="store_const", const=16,
+                       help="compare schemas 16 and 17 against the archived schema 16 results")
+    return modes
+
+
+def read_baseline(path, detector, version, *, endpoints=False, **settings):
+    reference = crossings.read_json(path)
+    schema = {"schema": version} if endpoints else {"baseline_schema": version - 1, "candidate_schema": version}
+    expected = {"detector": detector, "model_sha256": holdout.MODEL_DIGESTS[detector], "hold_ms": queue.HOLD_MS,
+                "crossing_limits": holdout.LIMITS, "occupancy_limits": live.OCCUPANCY_LIMITS, **schema, **settings}
+    if any(reference[k] != v for k, v in expected.items()):
+        raise ValueError(f"unexpected schema {version} baseline in {path.name}")
+    return reference
+
+
 def load_reference(args, root, suffix):
     # At 80 ms between frames the high-rate path in schema 15 cannot run.
     version = 14 if args.base == 15 else args.base
-    series = {12: "passage", 13: "width", 14: "refine"}[version]
-    reference = crossings.read_json(root / f"{series}-{suffix}-v{version}.json")
-    expected = {"detector": args.detector, "model_sha256": holdout.MODEL_DIGESTS[args.detector],
-                "baseline_schema": version - 1, "candidate_schema": version,
-                "stride": holdout.STRIDE, "hold_ms": queue.HOLD_MS,
-                "crossing_limits": holdout.LIMITS, "occupancy_limits": live.OCCUPANCY_LIMITS}
+    series = {12: "passage", 13: "width", 14: "refine", 16: "passage"}[version]
+    reference = read_baseline(root / f"{series}-{suffix}-v{version}.json", args.detector, version, stride=holdout.STRIDE)
     scenes = {name for names in GROUPS.values() for name in names}
-    if any(reference[k] != v for k, v in expected.items()) or set(reference["scenes"]) != scenes:
+    if set(reference["scenes"]) != scenes:
         raise ValueError(f"unexpected schema {version} baseline")
     if args.base >= 13 and (reference["width_sources"] != width_sources()
                             or set(reference["width_fits"]) != set(WIDTH_PAIRS)):
@@ -193,6 +209,7 @@ def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinn
             if before["bundle_id"] != pinned["candidate"]["bundle_id"] or len(ignored) != pinned["mask_count"]:
                 raise ValueError(f"schema 14 camera changed for {name}")
         elif (before != pinned["candidate"] or original != pinned["occupancy"]
+              or (args.base == 16 and row["occupancy"] != original)
               or any(row[k] != pinned[k] for k in fields)
               or (args.base >= 13 and report["width_rejected"]["baseline"] != str(pinned["width_rejected"]))):
             raise ValueError(f"schema {args.base} baseline changed for {name}")
@@ -282,12 +299,9 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    modes = parser.add_mutually_exclusive_group()
-    parser.set_defaults(base=11)
+    modes = crossing_modes(parser, 11)
     modes.add_argument("--width", dest="base", action="store_const", const=12,
                        help="compare schemas 12 and 13 with two frozen camera pairs")
-    modes.add_argument("--opening", dest="base", action="store_const", const=15,
-                       help="compare schemas 15 and 16 on the original 22 recordings")
     modes.add_argument("--refine", dest="base", action="store_const", const=13,
                        help="compare schemas 13 and 14 without changing camera filters or occupancy")
     parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP, test XML ZIP or directory")

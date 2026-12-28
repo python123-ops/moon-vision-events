@@ -60,16 +60,20 @@ def observe_end(path, images, name, last, detector):
             "image_sha256": hashlib.sha256(data).hexdigest(), "row_sha256": hashlib.sha256(payload).hexdigest()}
 
 
-def metrics(report, recording_sha256):
+def metrics(report, recording_sha256, side):
     area = report["occupancy"]
     region, = area["regions"]
-    sample = region["candidate"]
+    sample = region[side]
     occupancy = {key: int(sample[key]) for key in ("labelled_us", "observed_us", "false_positive_us",
                                                    "false_negative_us")}
     occupancy.update({key: sample[key] for key in ("coverage_fraction", "error_fraction", "window_mae")})
     occupancy.update(passed=region["passed"], failed_checks=region["failed_checks"])
-    return {"recording_sha256": recording_sha256, "frames": report["frames"], "passed": report["passed"],
-            "crossings": passage.score(report, "candidate", occupancy), "crossings_passed": report["crossings_passed"],
+    crossings = passage.score(report, side, occupancy)
+    # Regression flags belong to the candidate. Check the frozen baseline on its own thresholds.
+    candidate = side == "candidate"
+    return {"recording_sha256": recording_sha256, "frames": report["frames"],
+            "passed": report["passed"] if candidate else crossings["joint_absolute"], "crossings": crossings,
+            "crossings_passed": report["crossings_passed"] if candidate else crossings["crossings_absolute"],
             "occupancy": occupancy}
 
 
@@ -79,7 +83,7 @@ def interval(args, work, name, spec, images, root, rows, span, detector, pinned)
     inputs = unseen.interval_inputs(args.exe, work, root, name, rows, first, last, count)
     path, _, truth, _ = inputs
     original = unseen.evaluate(args, work, key, name, inputs, first, last)
-    if original != pinned[key]:
+    if args.base != 16 and original != pinned[key]:
         raise ValueError(f"original audit differs from the frozen results for {key}")
     before = json.loads((work / f"{key}.json").read_bytes())
     save_inputs = args.audit_dir and "coverage_fraction" in original["occupancy"]["failed_checks"]
@@ -107,9 +111,17 @@ def interval(args, work, name, spec, images, root, rows, span, detector, pinned)
             or (endpoint is None and after != before)):
         raise ValueError(f"unexpected endpoint replay for {key}")
     gram.write_json(work / "with_endpoint" / f"{key}.json", after)
-    return key, {"source": name, "first_frame": first, "last_frame": last, "reference_crossings": count,
-                 "endpoint": endpoint, "before": metrics(before, original["recording_sha256"]),
-                 "after": metrics(after, live.sha256(path)), **rate_changes(before, after)["candidate"]}
+    changes = rate_changes(before, after)
+    digest = live.sha256(path)
+
+    def result(side):
+        return {"source": name, "first_frame": first, "last_frame": last, "reference_crossings": count,
+                "endpoint": endpoint, "before": metrics(before, original["recording_sha256"], side),
+                "after": metrics(after, digest, side), **changes[side]}
+
+    if args.base == 16 and result("baseline") != pinned[key]:
+        raise ValueError(f"schema 16 endpoint baseline changed for {key}")
+    return key, result("candidate")
 
 
 def summarize(exe, directory, scenes, phase):
@@ -130,11 +142,17 @@ def summarize(exe, directory, scenes, phase):
 
 
 def run(args):
-    if args.base not in (13, 15) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
+    if args.base not in (13, 15, 16) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
         raise ValueError("changed schema, sampling or queue settings")
     model = args.detector.split("-")[-1]
-    reference = Path(__file__).resolve().parents[1] / "verification" / f"unseen-{model}-v{args.base + 1}.json"
-    frozen = json.loads(reference.read_bytes())
+    root = passage.crossings.ROOT / "verification"
+    if args.base == 16:
+        reference = root / f"endpoints-{model}-v16.json"
+        frozen = passage.read_baseline(reference, args.detector, args.base, endpoints=True,
+                                       stride=holdout.STRIDE, source_fps=ua.FPS)
+    else:
+        reference = root / f"unseen-{model}-v{args.base + 1}.json"
+        frozen = json.loads(reference.read_bytes())
     detector = load_model(args)
     archive_path = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
     scenes = {}
@@ -179,9 +197,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.set_defaults(base=13)
-    parser.add_argument("--opening", dest="base", action="store_const", const=15,
-                        help="check final-frame sampling with schema 16")
+    passage.crossing_modes(parser, 13)
     parser.add_argument("--archive", type=Path, required=True, help="UA-DETRAC ZIP or split directory")
     parser.add_argument("--detector", choices=tuple(holdout.MODEL_DIGESTS), required=True)
     parser.add_argument("--model", type=Path, required=True, help="pinned ONNX model for the extra JPEGs")

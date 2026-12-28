@@ -1,4 +1,4 @@
-"""Check schemas 13 and 14 on every remaining stable UA-DETRAC test recording."""
+"""Check crossing schemas on every remaining stable UA-DETRAC test recording."""
 
 import argparse
 import hashlib
@@ -222,11 +222,13 @@ def evaluate(args, work, key, name, inputs, first, last):
 
 
 def run(args):
-    if args.base not in (13, 15) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
+    if args.base not in (13, 15, 16) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
         raise ValueError("changed schema, sampling or queue settings")
-    if args.base == 15:
+    if args.base >= 15:
         suffix = args.detector.split("-")[-1]
-        frozen = passage.crossings.read_json(passage.crossings.ROOT / "verification" / f"unseen-{suffix}-v14.json")
+        version = 14 if args.base == 15 else args.base
+        path = passage.crossings.ROOT / "verification" / f"unseen-{suffix}-v{version}.json"
+        frozen = passage.read_baseline(path, args.detector, version, stride=holdout.STRIDE, source_fps=ua.FPS)
     model = holdout.MODEL_DIGESTS[args.detector]
     side = ua.INPUT_SIDES[args.detector]
     detector = None
@@ -253,12 +255,18 @@ def run(args):
                 key = name if len(spec.spans) == 1 else f"{name}_{first}-{last}"
                 inputs = interval_inputs(args.exe, work, root, name, rows, first, last, count)
                 scenes[key] = evaluate(args, work, key, name, inputs, first, last)
-                if args.base == 15:
+                if args.base >= 15:
                     row = scenes[key]
-                    old = passage.at_fixed_rate(frozen["scenes"][key], row["baseline"]["bundle_id"])
-                    if (row["baseline"] != old["candidate"] or any(row[k] != old[k] for k in
-                            ("recording_sha256", "data_fingerprint", "occupancy", "mask_count", "frames"))):
+                    old = frozen["scenes"][key]
+                    if args.base == 15:
+                        old = passage.at_fixed_rate(old, row["baseline"]["bundle_id"])
+                    fields = ("source", "first_frame", "last_frame", "reference_crossings", "negative_control",
+                              "recording_sha256", "data_fingerprint", "occupancy", "mask_count", "frames")
+                    if row["baseline"] != old["candidate"] or any(row[k] != old[k] for k in fields):
                         raise ValueError(f"fixed-rate baseline changed for {key}")
+                if args.audit_dir:
+                    shutil.copyfile(work / ua.ANNOTATIONS_FILE, work / f"{key}-tracks.json")
+                    shutil.copyfile(work / "base.json", work / f"{key}-base.json")
                 keys.append(key)
             gaps = [[a[1] + 1, b[0] - 1] for a, b in zip(spec.spans, spec.spans[1:])]
             sources[name] = {"weather": spec.weather, "frames": spec.frames, "unlabelled_ranges": gaps,
@@ -271,7 +279,7 @@ def run(args):
         if args.audit_dir:
             args.audit_dir.mkdir(parents=True, exist_ok=True)
             for key in scenes:
-                for suffix in (".json", "-bundle.json"):
+                for suffix in (".json", "-bundle.json", "-base.json", "-tracks.json"):
                     shutil.copyfile(work / f"{key}{suffix}", args.audit_dir / f"{key}{suffix}")
         if args.save_recordings:
             args.save_recordings.mkdir(parents=True, exist_ok=True)
@@ -290,9 +298,7 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.set_defaults(base=13)
-    parser.add_argument("--opening", dest="base", action="store_const", const=15,
-                        help="compare schemas 15 and 16 with the original sampling policy")
+    passage.crossing_modes(parser, 13)
     parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP or split directory")
     parser.add_argument("--detector", required=True, choices=tuple(holdout.MODEL_DIGESTS))
     source = parser.add_mutually_exclusive_group(required=True)

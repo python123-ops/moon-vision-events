@@ -1,0 +1,176 @@
+[
+  {
+    "kind": "camera.rollout",
+    "schema_version": 1,
+    "baseline_bundle_id": "b6bca991a2e9cc67f8ebe50ee4ad0e5c5996493baa8a1c019e51e36e73112cde",
+    "candidate_bundle_id": "32cf48f46b865a5b6f6793ebd8db575867cecb934604278094f79a6b00e18508",
+    "decision": "review",
+    "passed": false,
+    "ready_cameras": 0,
+    "total_cameras": 1,
+    "audits": 1,
+    "cameras": [
+      {
+        "camera_id": "mvi_40854",
+        "audits": 1,
+        "failed_clips": [
+          {
+            "session_id": "mvi_40854",
+            "start_us": "0",
+            "end_us": "47760000",
+            "recording_fingerprint": "2739221a07e56b5d3ecbf51d876525ff4fe02e279cca185e1d008a1be560098b",
+            "crossings_passed": false,
+            "occupancy_passed": true,
+            "baseline": {
+              "tp": 47,
+              "fp": 0,
+              "fn_count": 7,
+              "precision": 1,
+              "recall": 0.8703703703703703,
+              "f1": 0.9306930693069307,
+              "count_wape": 0.12962962962962962
+            },
+            "candidate": {
+              "tp": 47,
+              "fp": 0,
+              "fn_count": 7,
+              "precision": 1,
+              "recall": 0.8703703703703703,
+              "f1": 0.9306930693069307,
+              "count_wape": 0.12962962962962962
+            },
+            "failed_lines": [
+              {
+                "rule_id": 1,
+                "absolute_limits_met": false,
+                "regression": false,
+                "baseline": {
+                  "tp": 47,
+                  "fp": 0,
+                  "fn_count": 7,
+                  "precision": 1,
+                  "recall": 0.8703703703703703,
+                  "f1": 0.9306930693069307,
+                  "count_wape": 0.12962962962962962
+                },
+                "candidate": {
+                  "tp": 47,
+                  "fp": 0,
+                  "fn_count": 7,
+                  "precision": 1,
+                  "recall": 0.8703703703703703,
+                  "f1": 0.9306930693069307,
+                  "count_wape": 0.12962962962962962
+                }
+              }
+            ],
+            "failed_regions": []
+          }
+        ],
+        "passed": false,
+        "failed_checks": [
+          "crossing_limits",
+          "line_limits"
+        ],
+        "lines": [
+          {
+            "rule_id": 1,
+            "references": 54,
+            "fp": 0,
+            "fn_count": 7,
+            "outside_limits": 1,
+            "regressions": 0,
+            "failed_checks": [
+              "line_limits"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "camera.misses",
+    "schema_version": 1,
+    "camera_id": "mvi_40854",
+    "session_id": "mvi_40854",
+    "start_us": "0",
+    "end_us": "47760000",
+    "recording_fingerprint": "2739221a07e56b5d3ecbf51d876525ff4fe02e279cca185e1d008a1be560098b",
+    "candidate_bundle_id": "32cf48f46b865a5b6f6793ebd8db575867cecb934604278094f79a6b00e18508",
+    "source_sha256": "5444d7dacb7ced50c95cdde1d6f008fa59ecb4f52202d2ee574656a3d8d9473c",
+    "fps": 25,
+    "frame_count": 1195,
+    "reference_count": 54,
+    "missing_count": 7,
+    "ambiguous_count": 0,
+    "tracks": [
+      {
+        "track_id": 47,
+        "events": [
+          {
+            "pts_us": "25000000",
+            "direction": "right_to_left",
+            "first_frame": 625,
+            "last_frame": 626,
+            "near_line_reversal": true,
+            "side_clipped": true
+          },
+          {
+            "pts_us": "25000000",
+            "direction": "left_to_right",
+            "first_frame": 626,
+            "last_frame": 627,
+            "near_line_reversal": true,
+            "side_clipped": true
+          },
+          {
+            "pts_us": "26395417",
+            "direction": "right_to_left",
+            "first_frame": 660,
+            "last_frame": 662,
+            "near_line_reversal": false,
+            "side_clipped": true
+          }
+        ]
+      },
+      {
+        "track_id": 59,
+        "events": [
+          {
+            "pts_us": "29324941",
+            "direction": "right_to_left",
+            "first_frame": 734,
+            "last_frame": 735,
+            "near_line_reversal": true,
+            "side_clipped": true
+          },
+          {
+            "pts_us": "29500000",
+            "direction": "left_to_right",
+            "first_frame": 738,
+            "last_frame": 739,
+            "near_line_reversal": true,
+            "side_clipped": true
+          },
+          {
+            "pts_us": "30538484",
+            "direction": "right_to_left",
+            "first_frame": 764,
+            "last_frame": 765,
+            "near_line_reversal": true,
+            "side_clipped": true
+          },
+          {
+            "pts_us": "30700000",
+            "direction": "left_to_right",
+            "first_frame": 768,
+            "last_frame": 769,
+            "near_line_reversal": true,
+            "side_clipped": true
+          }
+        ]
+      }
+    ],
+    "ambiguous": []
+  }
+]
