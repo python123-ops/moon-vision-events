@@ -15,12 +15,26 @@ fn webhook_target(url : String) -> (String, String) raise @engine.VisionError {
 }
 
 ///|
+/// Honor delay-seconds only on rate limits and temporary outages. Other
+/// forms (including dates) keep the usual event-specific backoff.
+fn retry_after_seconds(code : Int32, value : String?) -> Int32 {
+  guard (code == 429 || code == 503) && value is Some(header) else { return 0 }
+  let mut seconds = 0
+  for c in header.trim(chars=" \t") {
+    guard '0' <= c && c <= '9' else { return 0 }
+    // Saturate before reading another digit, even on oversized headers.
+    seconds = (seconds * 10 + c.to_int() - '0'.to_int()).min(86_400)
+  }
+  seconds
+}
+
+///|
 async fn Gateway::deliver(self : Gateway) -> Unit {
   for ;; {
     try {
       match self.store.claim() {
         Some(delivery) => {
-          let sent = @async.with_timeout(2_000, () => {
+          let (sent, retry_after_s) = @async.with_timeout(2_000, () => {
             let headers : Map[@http.CaseInsensitiveString, String] = Map([
               (CaseInsensitiveString("Content-Type"), "application/json"),
               (
@@ -37,14 +51,18 @@ async fn Gateway::deliver(self : Gateway) -> Unit {
               delivery.payload,
               extra_headers=headers,
             )
-            response.code >= 200 && response.code < 300
+            let delay = retry_after_seconds(
+              response.code,
+              response.headers.get(@http.CaseInsensitiveString("Retry-After")),
+            )
+            (response.code >= 200 && response.code < 300, delay)
           }) catch {
-            _ => false
+            _ => (false, 0)
           }
           if sent {
             self.store.ack(delivery.event_id)
           } else {
-            self.store.retry(delivery)
+            self.store.retry(delivery, retry_after_s~)
           }
           @async.pause()
         }
@@ -91,6 +109,7 @@ fn Gateway::metrics(self : Gateway) -> String raise {
     "vision_events_retained \{c.events}",
     "vision_gaps_retained \{c.gaps}",
     "vision_outbox_pending \{c.pending}",
+    "vision_outbox_throttled \{self.store.throttled_count()}",
     "vision_outbox_deliveries_total \{c.deliveries}",
     "vision_outbox_failures_total \{c.delivery_failures}",
     "vision_sqlite_pages \{c.sqlite_pages}",

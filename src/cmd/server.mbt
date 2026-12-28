@@ -90,6 +90,7 @@ async fn Gateway::request(
           "bundle_id": self.bundle.id(),
           "sources": sources,
           "outbox_pending": self.store.pending_count(),
+          "outbox_throttled": self.store.throttled_count(),
         })
       }
       (Get, "/metrics") =>

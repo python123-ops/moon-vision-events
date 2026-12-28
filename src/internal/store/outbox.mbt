@@ -12,11 +12,26 @@ pub fn Store::pending_count(self : Store) -> Int64 raise {
 }
 
 ///|
+/// Only receiver-requested pauses cover a whole destination. Local retries
+/// for individual failed events continue to use next_s independently.
+let held_destinations =
+  #|SELECT o.destination FROM outbox_holds h JOIN outbox o ON o.event_id=h.event_id
+  #|WHERE h.until_ms > unixepoch('subsec') * 1000
+
+///|
+pub fn Store::throttled_count(self : Store) -> Int64 raise {
+  self.scalar(
+    "SELECT count(*) FROM outbox WHERE destination IN (\{held_destinations})",
+  )
+}
+
+///|
 pub fn Store::claim(self : Store) -> Delivery? raise {
   let stmt = self.statement(
     (
       #|SELECT o.event_id, o.destination, e.payload, o.attempts FROM outbox o
       #|JOIN events e ON e.id=o.event_id WHERE o.next_s<=unixepoch()
+      $|AND o.destination NOT IN (\{held_destinations})
       #|ORDER BY o.next_s,e.cursor LIMIT 1
     ),
     [],
@@ -46,7 +61,11 @@ pub fn Store::ack(self : Store, event_id : String) -> Unit raise {
 }
 
 ///|
-pub fn Store::retry(self : Store, delivery : Delivery) -> Unit raise {
+pub fn Store::retry(
+  self : Store,
+  delivery : Delivery,
+  retry_after_s~ : Int32 = 0,
+) -> Unit raise {
   let delay = (1 << delivery.attempts.min(6)).min(30).to_int64()
   self.transaction(() => {
     self.exec(
@@ -54,6 +73,19 @@ pub fn Store::retry(self : Store, delivery : Delivery) -> Unit raise {
       args=[Integer(delay), Text(delivery.event_id)],
     )
     if self.db.changes() == 1L {
+      if retry_after_s > 0 {
+        self.exec(
+          (
+            #|INSERT INTO outbox_holds(event_id, until_ms)
+            #|VALUES (?, CAST(round(unixepoch('subsec') * 1000) AS INTEGER) + ?)
+            #|ON CONFLICT(event_id) DO UPDATE SET until_ms=max(until_ms,excluded.until_ms)
+          ),
+          args=[
+            Text(delivery.event_id),
+            Integer(retry_after_s.to_int64() * 1000L),
+          ],
+        )
+      }
       self.increase("delivery_failures")
     }
   })

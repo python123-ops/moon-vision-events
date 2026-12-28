@@ -144,6 +144,16 @@ fn Store::prepare_schema(self : Store) -> Unit raise {
     })
   }
   // Existing version 1 databases keep their rows and cursor sequence.
+  // Link each receiver hold to the event that requested it. No URL copy
+  // survives the original outbox row or its acknowledgement.
+  self.exec(
+    (
+      #|CREATE TABLE IF NOT EXISTS outbox_holds (
+      #|  event_id TEXT PRIMARY KEY REFERENCES outbox(event_id) ON DELETE CASCADE,
+      #|  until_ms INTEGER NOT NULL
+      #|) WITHOUT ROWID
+    ),
+  )
   self.exec(
     "CREATE INDEX IF NOT EXISTS events_session_cursor ON events(camera,json_extract(payload,'$.session_id'),cursor)",
   )

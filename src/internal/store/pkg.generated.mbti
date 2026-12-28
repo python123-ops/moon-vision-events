@@ -60,11 +60,12 @@ pub fn Store::open(String) -> Self raise
 pub fn Store::pending_count(Self) -> Int64 raise
 pub fn Store::prune(Self) -> Unit raise
 pub fn Store::register_bundle(Self, @engine.Bundle) -> Unit raise
-pub fn Store::retry(Self, Delivery) -> Unit raise
+pub fn Store::retry(Self, Delivery, retry_after_s? : Int32) -> Unit raise
 pub fn Store::save_frame(Self, @engine.DetectionFrame, String, @engine.FrameResult, String?) -> Unit raise
 pub fn Store::session_summary(Self, String, String) -> @json.Json? raise
 pub fn Store::shift(Self, String, Int64, Int64, after? : Int64, until? : Int64, limit? : Int32) -> @json.Json raise
 pub fn Store::sources(Self) -> Array[@json.Json] raise
+pub fn Store::throttled_count(Self) -> Int64 raise
 
 // Type aliases
 
