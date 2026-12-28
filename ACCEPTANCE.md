@@ -1,16 +1,17 @@
 # Moon Vision Events 验收与复现
 
-当前源码版本为 **0.4.0-rc.5**。它将逐帧检测结果转换为有方向、时间和证据帧的越线事件，按区域统计占用和缺测，保存投递记录，并对比候选配置和基线。已有检测器可以直接提交检测数据。
+当前源码版本为 **0.4.0-rc.6**。它将逐帧检测结果转换为有方向、时间和证据帧的越线事件，按区域统计占用和缺测，保存投递记录，并对比候选配置和基线。已有检测器可以直接提交检测数据。
 
 | 要验证的内容 | 入口与预期结果 |
 | --- | --- |
 | MoonBit 库 | [最小示例](examples/consumer/main.mbt)处理七帧输入，越线时刻为 250,000 微秒，400,000 微秒时确认 |
 | 事件对账 | [工作台](README.md#一条命令体验工作台)提供班次查询、录像定位、区域占用、缺测与 CSV 导出 |
 | 机位配置切换 | [逐线检查](CAMERA-AUDIT.md#切换前逐条检查计数线)给出合成样例的通过判定和真实夜间片段的失败原因 |
+| 确认延迟 | 工作台打开「机位验收」中的「排队起步」，同一片段的 [P95 为 933.760 毫秒](verification/latency-v18.json)，900 毫秒时需复核，1000 毫秒时可切换 |
 | 漏计追溯 | 工作台打开「机位验收」中的「公交车折返」，[两条轨迹](verification/bus-review-v17.json)分别对应 3 次和 4 次漏计 |
 | 输入完整性 | [覆盖率检查](CAMERA-AUDIT.md#定位观测缺口)截去演示的末帧，两个区域均显示 100 毫秒观测缺口 |
-| 崩溃恢复和回滚 | [配置 17 恢复报告](verification/recovery-v17.json)记录 24 条唯一回执、恢复后积压为零。[配置切换报告](verification/switch-v17.json)记录从 17 回滚到 1 后保留的 39 条事件 |
-| 真实录像 | [排队起步与末帧补采](CROSSING-AUDIT.md#配置-17-的排队起步复测)给出两种模型的逐段结果、剩余错误与复现方法 |
+| 崩溃恢复和回滚 | [配置 18 恢复报告](verification/recovery-v18.json)记录 24 条唯一回执、恢复后积压为零。[配置切换报告](verification/switch-v18.json)记录从 18 回滚到 1 后保留的 42 条事件 |
+| 真实录像 | [起步确认和侧边误计](CROSSING-AUDIT.md#配置-18-的起步确认与侧边误计)给出两种模型的逐段结果、剩余错误与复现方法 |
 
 ## 从干净的源码副本验证
 
@@ -28,9 +29,9 @@ bash scripts/verify_consumer.sh --packaged
 bash scripts/verify_acceptance.sh
 ~~~
 
-[验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。脚本会在本机启动短时测试服务，输出写入 `_build/verification/`。配置 1–17 均检查历史回放，配置 8–17 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。
+[验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。脚本会在本机启动短时测试服务，输出写入 `_build/verification/`。配置 1–18 均检查历史回放，配置 8–18 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。
 
-如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装已发布的 0.3.1，验证该版公开 API 和最小示例。新配置 11–17 和 `coverage`、`review-misses` 命令需要当前源码。
+如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装已发布的 0.3.1，验证该版公开 API 和最小示例。新配置 11–18 和 `coverage`、`review-misses` 命令需要当前源码。
 
 ## 在本地预演发布
 
@@ -40,7 +41,7 @@ bash scripts/verify_acceptance.sh
 
 ## 结果适用范围
 
-固定机位测试覆盖 UA-DETRAC 测试集中 31 段标为稳定的录像。原有 22 段按原固定采样方式复测，另 9 段给出额外推理末帧前后的对照。补采后，后者有 7 段通过 Tiny 的联合检查、8 段通过 S 的联合检查。MVI_40851 使用 Tiny 时有 2 次误计。MVI_40854 在两个模型下均有 7 条未匹配参考。新机位还需要独立录像验证统计线、遮挡和排队车道规则。
+固定机位测试覆盖 UA-DETRAC 测试集中 31 段标为稳定的录像。原有 22 段按原固定采样方式复测，另 9 段给出额外推理末帧前后的对照。补采后，后者在两种模型下各有 8 段通过越线与占用联合检查。MVI_40851 使用 Tiny 时误计从 2 次降到 1 次。MVI_40854 在两个模型下均有 7 条未匹配参考。新机位还需要独立录像验证统计线、遮挡和排队车道规则。
 
 现有实时链路证据来自[本地双路 RTSP 回放](verification/rtsp-v10.json)。现场摄像机、现场网络和生产接收端尚未联合实测。项目采用 [Apache-2.0](LICENSE)，依赖、原始数据和模型来源见[第三方声明](THIRD_PARTY.md)。
 

@@ -2,7 +2,7 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.5 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates, high-rate and opening crossings, and confirmation after a queued start (schemas 11–17). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.6 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates, high-rate and opening crossings, and confirmation after a queued start (schemas 11–18). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
 To test the candidate from the [source repository](https://github.com/python123-ops/moon-vision-events), run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
 
@@ -11,6 +11,10 @@ To test the candidate from the [source repository](https://github.com/python123-
 Existing JSON configurations still work with `@engine.parse_bundle`. For direct MoonBit struct literals, add `queue: None` to `RegionRule`, `width_filter: None` to `Camera`, `width_rejected: 0` to `FrameResult` and `raw_contact_us: None` to `VisionEvent`. In schema 13, `@annotation.fit_width` proposes a filter from labelled tracks. Check its effect on a separate recording before enabling it. `FrameResult.width_rejected` counts discarded boxes in one frame, including repeated detections of the same vehicle.
 
 In schema 14 the engine may refine the crossing time when a vehicle pauses on the line. When `event.raw_contact_us` is present it holds the measured contact, `event.pts_us` is the departure estimate and `event.confirmed_pts_us` identifies the confirmation frame. Older events omit the optional field. Use `@annotation.review_line` to compare the annotated line with nearby positions without changing the references used for scoring.
+
+Schema 18 can confirm a steady departure earlier while keeping the measured crossing time. It also filters weak side entries near line endpoints. Use `@report.confirmation_delay_summary` with microsecond delays to get nearest-rank P50, P95 and maximum values. An empty sample returns null percentiles. The input array retains its original order.
+
+For a deployment with a timing requirement, `@report.check_rollout(base, candidate, reports, max_p95_ms=1000)` checks each line of each clip separately and emits a version 2 rollout. Supply audits with confirmation traces. The CLI includes these automatically for schema 18 and on request with `audit ... --with-confirmations` for earlier schemas. Omitting the budget keeps the version 1 rollout.
 
 Schema 17 can confirm a queued vehicle on a horizontal line using sustained motion after the measured crossing. Check confirmation latency on your own footage before switching. Use `@annotation.crossing_sources` to map references to source frame pairs. Given the same annotations and a validated single-line audit, `@report.review_misses` groups missed references by track and lists ambiguous contacts separately.
 
