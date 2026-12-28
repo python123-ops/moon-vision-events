@@ -64,10 +64,27 @@ jobs:
           rc=0
           "$exe" summarize verification/refine-audit-v14.json > _build/verification/refine-summary.json || rc=$?
           test "$rc" -eq 3
+          rc=0
+          "$exe" check-rollout examples/night-v14.json examples/night-v15.json \
+            verification/rate-audit-v15.json > _build/verification/night-rollout.json || rc=$?
+          test "$rc" -eq 3
+          rc=0
+          "$exe" check-rollout examples/night-v15.json examples/night-v14.json \
+            verification/rate-audit-v15.json > /dev/null 2>&1 || rc=$?
+          test "$rc" -eq 2
           python3 - <<'PY'
+          import hashlib
           import json
           from pathlib import Path
           root = Path("_build/verification")
+          rollout = json.loads((root / "night-rollout.json").read_text())
+          assert rollout["decision"] == "review" and rollout["ready_cameras"] == 0
+          camera, = rollout["cameras"]
+          line, = camera["lines"]
+          assert line["references"] == 37 and line["fn_count"] == 5 and line["failed_checks"] == ["line_limits"]
+          scene = json.loads(Path("verification/rate-tiny-v15.json").read_text())["scenes"]["stride_1"]["MVI_40793"]
+          assert scene["audit_sha256"] == hashlib.sha256(Path("verification/rate-audit-v15.json").read_bytes()).hexdigest()
+          assert scene["recovered"] == 1 and scene["lost"] == 0
           lines = json.loads((root / "line-review.json").read_text())
           labels = json.loads((root / "annotation.json").read_text())
           assert len(lines["candidates"]) == 5
@@ -76,7 +93,7 @@ jobs:
           assert not summary["passed"] and summary["transitions"]["recovered"] == 1
           assert summary["transitions"]["lost"] == 0
           PY
-          for schema in {1..14}; do
+          for schema in {1..15}; do
             python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
           done
           python3 scripts/acceptance.py --check --output _build/verification/demo
@@ -88,13 +105,13 @@ jobs:
           python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
           python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
           python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-          for schema in {8..14}; do
+          for schema in {8..15}; do
             for suite in bundle-switch recovery; do
               python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
                 --output "_build/verification/$suite-v$schema"
             done
           done
-          for schema in 12 13 14; do
+          for schema in 12 13 14 15; do
             cmp "_build/verification/bundle-switch-v$schema/bundle-switch.json" "verification/switch-v$schema.json"
             cmp "_build/verification/recovery-v$schema/recovery.json" "verification/recovery-v$schema.json"
           done

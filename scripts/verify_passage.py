@@ -26,7 +26,7 @@ def width_sources():
 
 
 def load_reference(args, root, suffix):
-    series = {12: "passage", 13: "width"}[args.base]
+    series = {12: "passage", 13: "width", 14: "refine"}[args.base]
     reference = crossings.read_json(root / f"{series}-{suffix}-v{args.base}.json")
     expected = {"detector": args.detector, "model_sha256": holdout.MODEL_DIGESTS[args.detector],
                 "baseline_schema": args.base - 1, "candidate_schema": args.base,
@@ -35,7 +35,7 @@ def load_reference(args, root, suffix):
     scenes = {name for names in GROUPS.values() for name in names}
     if any(reference[k] != v for k, v in expected.items()) or set(reference["scenes"]) != scenes:
         raise ValueError(f"unexpected schema {args.base} baseline")
-    if args.base == 13 and (reference["width_sources"] != width_sources()
+    if args.base >= 13 and (reference["width_sources"] != width_sources()
                             or set(reference["width_fits"]) != set(WIDTH_PAIRS)):
         raise ValueError("unexpected width calibration sources")
     return reference
@@ -63,9 +63,9 @@ def fit_widths(args, archive, work):
     return fits
 
 
-def night_input(args, archive, work, name, source):
+def night_input(args, archive, work, name, source, *, stride=holdout.STRIDE):
     tree = ua.read_labels(archive, name)
-    labels, _, ignored = ua.reference_data(tree, name, args.exe, work, holdout.STRIDE)
+    labels, _, ignored = ua.reference_data(tree, name, args.exe, work, stride)
     count = source["annotated_frames"]
     if (len(labels["occupancy"]) != count - 1 or len(labels["crossings"]) != source["reference_crossings"]
             or len(ignored) != source["ignored_regions"]):
@@ -78,11 +78,11 @@ def night_input(args, archive, work, name, source):
     recording = work / "night.ndjson"
     with recording.open("w", encoding="utf-8", newline="\n") as output:
         # Masks apply only to queue occupancy, never to line evidence.
-        ua.resample(output, name, groups, digest, holdout.STRIDE, [])
+        ua.resample(output, name, groups, digest, stride, [])
     return recording, labels["occupancy"], labels["crossings"], ignored
 
 
-def replay(args, work, name, recording, occupancy, truth, ignored, *, width_filter=None):
+def replay(args, work, name, recording, occupancy, truth, ignored, *, width_filter=None, stride=holdout.STRIDE):
     bundle = gram.bundle_for(holdout.MODEL_DIGESTS[args.detector], 0.1, camera=name.lower())
     masks = [[l / ua.WIDTH, t / ua.HEIGHT, r / ua.WIDTH, b / ua.HEIGHT] for l, t, r, b in ignored]
     bundle["cameras"][0]["regions"][0]["queue"] = {"hold_ms": queue.HOLD_MS, "exclude_centers_xyxy": masks}
@@ -97,7 +97,7 @@ def replay(args, work, name, recording, occupancy, truth, ignored, *, width_filt
                                work / "truth.json" if truth else "--no-crossings", work / "occupancy.json")
     area = report["occupancy"]
     region, = area["regions"]
-    if (report["frames"] != len(occupancy) // holdout.STRIDE + 1
+    if (report["frames"] != len(occupancy) // stride + 1
             or report["baseline_gap_count"] or report["candidate_gap_count"]
             or report["baseline_bundle_id"] == report["candidate_bundle_id"]
             or report["negative_control"] != (not truth)
@@ -107,12 +107,12 @@ def replay(args, work, name, recording, occupancy, truth, ignored, *, width_filt
             or any(area[k] != v for k, v in live.OCCUPANCY_LIMITS.items())):
         raise ValueError(f"timeline, limits or queue results changed for {name}")
     if args.base >= 12:
-        baseline_filter = width_filter if args.base == 13 else None
+        baseline_filter = width_filter if args.base >= 13 else None
         if report.get("width_filters") != {"baseline": baseline_filter, "candidate": width_filter}:
             raise ValueError(f"camera width policy changed for {name}")
         rejected = report["width_rejected"]
         count = rejected["candidate"]
-        if (rejected["baseline"] != (count if args.base == 13 else "0")
+        if (rejected["baseline"] != (count if args.base >= 13 else "0")
                 or not isinstance(count, str) or not count.isdecimal()
                 or count != str(int(count)) or int(count) > 128 * report["frames"]):
             raise ValueError(f"invalid rejected counts for {name}")
@@ -144,14 +144,15 @@ def score(report, side, area):
             "crossings_absolute": absolute, "joint_absolute": absolute and area["passed"]}
 
 
-def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinned=None, profile=None):
+def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinned=None, profile=None,
+             stride=holdout.STRIDE):
     recording, _, _, ignored = inputs
     digest = live.sha256(recording)
     if pinned_day:
         full, frozen = pinned_day
         if digest != full["recording_sha256"] or digest != frozen["recording_sha256"]:
             raise ValueError(f"detection digest mismatch for {name}")
-    report = replay(args, work, name, *inputs, width_filter=profile)
+    report = replay(args, work, name, *inputs, width_filter=profile, stride=stride)
     if (args.base == 11 and report["baseline"]["score"] != expected) or live.sha256(recording) != digest:
         raise ValueError(f"crossing baseline or recording changed for {name}")
     region, = report["occupancy"]["regions"]
@@ -176,9 +177,13 @@ def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinn
            "occupancy": current | {"passed": region["passed"], "failed_checks": region["failed_checks"]}}
     if args.base >= 12:
         fields = ("group", "frames", "mask_count", "recording_sha256", "data_fingerprint")
-        if (before != pinned["candidate"] or original != pinned["occupancy"]
-                or any(row[k] != pinned[k] for k in fields)
-                or (args.base == 13 and report["width_rejected"]["baseline"] != str(pinned["width_rejected"]))):
+        if args.base == 14 and stride == 1:
+            # The archived v14 metrics only apply to stride 2. Keep the exact same camera bundle at 25 fps.
+            if before["bundle_id"] != pinned["candidate"]["bundle_id"] or len(ignored) != pinned["mask_count"]:
+                raise ValueError(f"schema 14 camera changed for {name}")
+        elif (before != pinned["candidate"] or original != pinned["occupancy"]
+              or any(row[k] != pinned[k] for k in fields)
+              or (args.base >= 13 and report["width_rejected"]["baseline"] != str(pinned["width_rejected"]))):
             raise ValueError(f"schema {args.base} baseline changed for {name}")
         row.update(baseline_occupancy=original, width_rejected=int(report["width_rejected"]["candidate"]))
     gram.write_json(work / f"{name}.json", report)
