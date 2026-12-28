@@ -2,7 +2,7 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.2 source tree adds queue occupancy, slow crossings, camera width filters and departure time estimates (schemas 11–14). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.3 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates and high-rate edge crossing confirmation (schemas 11–15). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
 To test the candidate from the repository, run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
 
@@ -86,6 +86,6 @@ Save the example as `gate_test.mbt` in the consuming package and run `moon test 
 | `engine` | `Engine::new`, `apply`, `interrupt`, `parse_bundle` and `parse_input` |
 | `evaluation` | `evaluate`, `OccupancyEvaluator::parse` and `RegionAudit::parse` |
 | `annotation` | `annotate` derives reference events and intervals. `diagnose` aligns sampled detections with source labels for frame-by-frame review. |
-| `report` | `summarize` verifies and aggregates camera audit reports |
+| `report` | `summarize` verifies and aggregates camera audit reports. In the current source tree, `check_rollout(base, candidate, reports)` also checks coverage and regression for each configured camera and line. |
 
 Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/THIRD_PARTY.md).

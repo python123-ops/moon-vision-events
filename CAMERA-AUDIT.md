@@ -34,6 +34,34 @@ exe=_build/native/release/build/cmd/cmd.exe
 
 任一项失败，整段判定为未通过。缺测计入覆盖率损失。错误时间占比为误报与漏报时长之和除以实际观测时长。窗口 MAE 比较每个窗口内的占用比例，再对有观测的窗口等权平均。同一窗口的误报和漏报可能相互抵消，可查 `occupancy.regions[].candidate` 中两类错误各自最长的 5 个窗口。
 
+## 切换前逐条检查计数线
+
+在当前源码中，`check-rollout` 用基线和候选两份配置核对送审范围。它只输出判定，不切换运行中的网关。以下两个样例都可离线运行。
+
+~~~sh
+exe=_build/native/release/build/cmd/cmd.exe
+python3 scripts/acceptance.py --check --output _build/demo
+p=_build/demo/pilot
+"$exe" check-rollout "$p/v8.json" "$p/v9.json" "$p/audit.json"
+
+rc=0
+"$exe" check-rollout examples/night-v14.json examples/night-v15.json \
+  verification/rate-audit-v15.json || rc=$?
+test "$rc" -eq 3
+~~~
+
+合成演示返回 `ready`。夜间录像 MVI_40793 返回 `review`，第 1 条线有 37 次参考越线，漏掉 5 次，没有误计。虽然 F1 为 0.9275，计数 WAPE 仍达 13.51%，超过 10% 上限。可以直接用[这份审计报告](verification/rate-audit-v15.json)核对匹配与漏计明细。
+
+多机位部署时，逐段运行 `audit`，每次使用相同的两份完整配置。把产生的 1 至 256 份报告路径按空格追加到 `check-rollout` 的配置路径后，报告总大小上限为 128 MiB。每台相机至少配置一条线、一个区域。相同机位和会话内的标注时间段不能重叠。
+
+| 退出码 | 含义 | 处理 |
+| --- | --- | --- |
+| 0 | `ready` | 所有机位都有报告，每条线至少有一次参考越线，逐段、逐线和逐区域检查均通过 |
+| 3 | `review` | 检查每个机位和计数线的 `failed_checks`。缺少机位报告为 `missing_audit`，没有正例为 `untested_line`，逐线超限或退化分别为 `line_limits`、`line_regression` |
+| 2 | 无有效判定 | 检查配置是否不同、机位与几何是否匹配、报告是否过期或重复、区域与车宽筛选是否一致 |
+
+`summarize` 仍可汇总不同机位各自的配置对。切换前还需要看各条线的结果。例如一条线命中 60 次，另一条线的唯一一次越线漏计，合并计数偏差仅 1/61。`check-rollout` 会单独列出第二条线的漏计并要求复核。某个片段里没有标注越线的线必须没有误计。只有空车道片段时，还要补充有越线的标注片段。
+
 ## 配置变化
 
 在配置 8 中保留 [`motion` 规则](README.md#区域占用配置版本-4)，将 `schema_version` 改为 9，保留原几何参数和检测模型。新配置有独立的 `bundle_id`。
