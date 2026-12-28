@@ -77,13 +77,15 @@ def metrics(report, recording_sha256, side):
             "occupancy": occupancy}
 
 
-def interval(args, work, name, spec, images, root, rows, span, detector, pinned):
+def interval(args, work, name, spec, images, root, rows, span, detector, pinned, fixed=None):
     first, last, count = span
     key = name if len(spec.spans) == 1 else f"{name}_{first}-{last}"
     inputs = unseen.interval_inputs(args.exe, work, root, name, rows, first, last, count)
     path, _, truth, _ = inputs
     original = unseen.evaluate(args, work, key, name, inputs, first, last)
-    if args.base != 16 and original != pinned[key]:
+    if fixed is not None:
+        unseen.check_interval(args.base, key, original, fixed[key])
+    if args.base < 16 and original != pinned[key]:
         raise ValueError(f"original audit differs from the frozen results for {key}")
     before = json.loads((work / f"{key}.json").read_bytes())
     save_inputs = args.audit_dir and "coverage_fraction" in original["occupancy"]["failed_checks"]
@@ -119,8 +121,8 @@ def interval(args, work, name, spec, images, root, rows, span, detector, pinned)
                 "endpoint": endpoint, "before": metrics(before, original["recording_sha256"], side),
                 "after": metrics(after, digest, side), **changes[side]}
 
-    if args.base == 16 and result("baseline") != pinned[key]:
-        raise ValueError(f"schema 16 endpoint baseline changed for {key}")
+    if args.base >= 16 and result("baseline") != pinned[key]:
+        raise ValueError(f"schema {args.base} endpoint baseline changed for {key}")
     return key, result("candidate")
 
 
@@ -142,14 +144,19 @@ def summarize(exe, directory, scenes, phase):
 
 
 def run(args):
-    if args.base not in (13, 15, 16) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
-        raise ValueError("changed schema, sampling or queue settings")
+    unseen.check_sampling(args)
     model = args.detector.split("-")[-1]
     root = passage.crossings.ROOT / "verification"
-    if args.base == 16:
-        reference = root / f"endpoints-{model}-v16.json"
+    fixed = None
+    if args.base >= 16:
+        # Endpoint archives store per-phase metrics. Bind the original audit to its labelled input as well.
+        fixed = unseen.fixed_baseline(args)["scenes"]
+        reference = root / f"endpoints-{model}-v{args.base}.json"
         frozen = passage.read_baseline(reference, args.detector, args.base, endpoints=True,
-                                       stride=holdout.STRIDE, source_fps=ua.FPS)
+                                       stride=holdout.STRIDE, source_fps=ua.FPS,
+                                       input_width=ua.INPUT_SIDES[args.detector])
+        if fixed.keys() != frozen["scenes"].keys():
+            raise ValueError("endpoint and fixed-rate recording sets differ")
     else:
         reference = root / f"unseen-{model}-v{args.base + 1}.json"
         frozen = json.loads(reference.read_bytes())
@@ -170,7 +177,8 @@ def run(args):
                 capture = argparse.Namespace(**(vars(args) | {"archive": image_path}))
                 rows, _ = unseen.recording(capture, work, images, name, spec, None)
                 for span in spec.spans:
-                    key, row = interval(args, work, name, spec, images, root, rows, span, detector, frozen["scenes"])
+                    key, row = interval(args, work, name, spec, images, root, rows, span, detector,
+                                        frozen["scenes"], fixed)
                     scenes[key] = row
         if set(scenes) != set(frozen["scenes"]):
             raise ValueError("changed recording set")

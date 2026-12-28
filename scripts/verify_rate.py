@@ -40,11 +40,21 @@ def occupancy_stats(area, labels, frames, stride):
 def rate_changes(slow, fast):
     """Compare the same labelled events across rates, retaining simultaneous crossings."""
     changes = {}
+    references = None
     for side in ("baseline", "candidate"):
         if slow[f"{side}_bundle_id"] != fast[f"{side}_bundle_id"]:
             raise ValueError("camera bundle changed between rates")
-        old, new = (Counter(tuple(sorted(event.items())) for event in audit[side]["missing"])
-                    for audit in (slow, fast))
+        missing = []
+        for audit in (slow, fast):
+            row = audit[side]
+            missed = Counter(tuple(sorted(event.items())) for event in row["missing"])
+            matched = Counter(tuple(sorted(pair["reference"].items())) for pair in row["matched"])
+            if references is None:
+                references = missed + matched
+            elif missed + matched != references:
+                raise ValueError("reference crossings changed between rates")
+            missing.append(missed)
+        old, new = missing
         recovered, lost = sum((old - new).values()), sum((new - old).values())
         if recovered - lost != fast[side]["score"]["tp"] - slow[side]["score"]["tp"]:
             raise ValueError("reference crossings changed between rates")
@@ -65,7 +75,7 @@ def run(args):
     fits = {k: v for k, v in reference["width_fits"].items() if k in profiles.values()}
     if args.base >= 15:
         frozen = passage.read_baseline(root / f"rate-{suffix}-v{args.base}.json", args.detector, args.base,
-                                       source_fps=ua.FPS, width_sources=profiles, width_fits=fits)["scenes"]
+                                       source_fps=ua.FPS, width_sources=profiles, width_fits=fits)
     sources, changes, scenes, summary = {}, {}, {}, {}
     path = args.archive / "ua-test-xml.zip" if args.archive.is_dir() else args.archive
     with ZipFile(path) as archive, tempfile.TemporaryDirectory() as temp:
@@ -75,6 +85,10 @@ def run(args):
             work = Path(temp) / key
             work.mkdir()
             scenes[key] = {}
+            if args.base >= 15:
+                archived = frozen["scenes"][key]
+                if archived.keys() != ua.LABELS.keys():
+                    raise ValueError("changed night recording set")
             for name, xml_digest in ua.LABELS.items():
                 source = night["sources"][name]
                 if source["xml_sha256"] != xml_digest:
@@ -85,7 +99,7 @@ def run(args):
                 profile = fits[profiles[name]]["width_filter"] if name in profiles else None
                 pinned = reference["scenes"][name]
                 if args.base >= 15 and stride == 1:
-                    previous = frozen[key][name]
+                    previous = archived[name]
                     pinned = previous | {"occupancy": {k: previous["occupancy"][k] for k in pinned["occupancy"]}}
                 row = passage.evaluate(args, work, "night", name, inputs, None, pinned=pinned,
                                        profile=profile, stride=stride)
@@ -98,7 +112,7 @@ def run(args):
                 row["audit_sha256"] = live.sha256(audit)
                 row["recording_fingerprint"] = report["occupancy"]["recording_fingerprint"]
                 if args.base >= 15:
-                    previous = frozen[key][name]
+                    previous = archived[name]
                     if (row["baseline"] != previous["candidate"] or row["baseline_occupancy"] != previous["occupancy"]
                             or any(row[k] != previous[k] for k in
                                    ("recording_sha256", "recording_fingerprint", "data_fingerprint", "width_rejected"))):
@@ -108,6 +122,8 @@ def run(args):
                                      "annotations_sha256": live.sha256(work / ua.ANNOTATIONS_FILE),
                                      "truth_sha256": live.sha256(work / "truth.json"),
                                      "occupancy_sha256": live.sha256(work / "occupancy.json")}
+                if args.base >= 15 and metadata != frozen["sources"][name]:
+                    raise ValueError(f"schema {args.base} reference data changed for {name}")
                 if stride == 2:
                     sources[name] = metadata
                 else:

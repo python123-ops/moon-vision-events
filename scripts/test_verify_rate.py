@@ -40,14 +40,21 @@ class RateChecks(unittest.TestCase):
 
     def test_changes_keep_multiplicity_and_distinguish_loss_from_recovery(self):
         def report(times):
+            matched = [100, 100, 120, 150]
+            for time in times:
+                matched.remove(time)
             row = {"missing": [{"pts_us": t, "direction": "left_to_right"} for t in times],
-                   "score": {"tp": 4 - len(times)}}
+                   "matched": [{"reference": {"pts_us": t, "direction": "left_to_right"}} for t in matched],
+                   "score": {"tp": len(matched)}}
             return {"baseline": row, "candidate": row, "baseline_bundle_id": "a", "candidate_bundle_id": "b"}
 
         slow, fast = report([100, 100, 120]), report([100, 150])
         self.assertEqual(suite.rate_changes(slow, fast)["candidate"], {"recovered": 2, "lost": 1})
         with self.assertRaisesRegex(ValueError, "bundle changed"):
             suite.rate_changes(slow, fast | {"candidate_bundle_id": "c"})
+        with patch.dict(fast["candidate"]["matched"][0]["reference"], {"direction": "right_to_left"}):
+            with self.assertRaisesRegex(ValueError, "reference crossings changed"):
+                suite.rate_changes(slow, fast)
         fast["baseline"]["score"]["tp"] = 1
         with self.assertRaisesRegex(ValueError, "reference crossings changed"):
             suite.rate_changes(slow, fast)

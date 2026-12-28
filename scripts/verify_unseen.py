@@ -221,14 +221,33 @@ def evaluate(args, work, key, name, inputs, first, last):
             "occupancy": current | {"passed": region["passed"], "failed_checks": region["failed_checks"]}}
 
 
-def run(args):
-    if args.base not in (13, 15, 16) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
+def check_sampling(args):
+    if args.base not in (13, 15, 16, 17) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
         raise ValueError("changed schema, sampling or queue settings")
+
+
+def fixed_baseline(args):
+    suffix = args.detector.split("-")[-1]
+    version = 14 if args.base == 15 else args.base
+    path = passage.crossings.ROOT / "verification" / f"unseen-{suffix}-v{version}.json"
+    return passage.read_baseline(path, args.detector, version, stride=holdout.STRIDE, source_fps=ua.FPS,
+                                 input_width=ua.INPUT_SIDES[args.detector], width_filter=None,
+                                 line=list(gram.LINE), region=list(gram.REGION))
+
+
+def check_interval(base, key, row, old):
+    if base == 15:
+        old = passage.at_fixed_rate(old, row["baseline"]["bundle_id"])
+    fields = ("source", "first_frame", "last_frame", "reference_crossings", "negative_control",
+              "recording_sha256", "data_fingerprint", "occupancy", "mask_count", "frames")
+    if row["baseline"] != old["candidate"] or any(row[k] != old[k] for k in fields):
+        raise ValueError(f"fixed-rate baseline changed for {key}")
+
+
+def run(args):
+    check_sampling(args)
     if args.base >= 15:
-        suffix = args.detector.split("-")[-1]
-        version = 14 if args.base == 15 else args.base
-        path = passage.crossings.ROOT / "verification" / f"unseen-{suffix}-v{version}.json"
-        frozen = passage.read_baseline(path, args.detector, version, stride=holdout.STRIDE, source_fps=ua.FPS)
+        frozen = fixed_baseline(args)
     model = holdout.MODEL_DIGESTS[args.detector]
     side = ua.INPUT_SIDES[args.detector]
     detector = None
@@ -256,14 +275,7 @@ def run(args):
                 inputs = interval_inputs(args.exe, work, root, name, rows, first, last, count)
                 scenes[key] = evaluate(args, work, key, name, inputs, first, last)
                 if args.base >= 15:
-                    row = scenes[key]
-                    old = frozen["scenes"][key]
-                    if args.base == 15:
-                        old = passage.at_fixed_rate(old, row["baseline"]["bundle_id"])
-                    fields = ("source", "first_frame", "last_frame", "reference_crossings", "negative_control",
-                              "recording_sha256", "data_fingerprint", "occupancy", "mask_count", "frames")
-                    if row["baseline"] != old["candidate"] or any(row[k] != old[k] for k in fields):
-                        raise ValueError(f"fixed-rate baseline changed for {key}")
+                    check_interval(args.base, key, scenes[key], frozen["scenes"][key])
                 if args.audit_dir:
                     shutil.copyfile(work / ua.ANNOTATIONS_FILE, work / f"{key}-tracks.json")
                     shutil.copyfile(work / "base.json", work / f"{key}-base.json")
@@ -275,6 +287,13 @@ def run(args):
                              "xml_sha256": spec.xml_sha256, "images_sha256": spec.images_sha256,
                              "detections_sha256": digest, "intervals": keys,
                              "passed": all(scenes[k]["passed"] for k in keys)}
+        if args.base >= 15:
+            if scenes.keys() != frozen["scenes"].keys() or sources.keys() != frozen["sources"].keys():
+                raise ValueError("changed recording set")
+            for name, source in sources.items():
+                # Passing depends on the candidate. The inputs and interval boundaries are fixed.
+                if source != frozen["sources"][name] | {"passed": source["passed"]}:
+                    raise ValueError(f"fixed-rate source changed for {name}")
         summary = passage.summarize(args.exe, work, scenes, list(scenes))
         if args.audit_dir:
             args.audit_dir.mkdir(parents=True, exist_ok=True)

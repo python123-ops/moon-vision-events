@@ -112,6 +112,23 @@ class UnseenChecks(unittest.TestCase):
         with patch.object(suite.passage.queue, "HOLD_MS", 320), self.assertRaisesRegex(ValueError, "queue settings"):
             suite.run(self.args)
 
+    def test_departure_pins_original_input_and_confirmation_time(self):
+        self.args.base = 17
+        for detector in suite.holdout.MODEL_DIGESTS:
+            self.args.detector = detector
+            frozen = suite.fixed_baseline(self.args)
+            self.assertEqual(frozen["candidate_schema"], 17)
+            self.assertEqual(len(frozen["scenes"]), 12)
+            key = "MVI_40714"
+            old = frozen["scenes"][key]
+            before = old["candidate"]
+            row = old | {"baseline": before}
+            suite.check_interval(17, key, row, old)
+            for change in ({"data_fingerprint": "0" * 64}, {"recording_sha256": "0" * 64},
+                           {"baseline": before | {"confirmation_p95_us": before["confirmation_p95_us"] + 1}}):
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "fixed-rate baseline"):
+                    suite.check_interval(17, key, row | change, old)
+
     def test_inference_uses_original_media_times_for_sampled_frames(self):
         self.args.recordings = None
         detector = SimpleNamespace(digest=MODEL)

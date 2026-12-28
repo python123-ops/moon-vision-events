@@ -30,8 +30,9 @@ def crossing_modes(parser, default):
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument("--opening", dest="base", action="store_const", const=15,
                        help="compare schemas 15 and 16")
-    modes.add_argument("--settled", dest="base", action="store_const", const=16,
-                       help="compare schemas 16 and 17 against the archived schema 16 results")
+    for flag, base in (("--settled", 16), ("--departure", 17)):
+        modes.add_argument(flag, dest="base", action="store_const", const=base,
+                           help=f"compare schemas {base} and {base + 1} against the archived schema {base} results")
     return modes
 
 
@@ -48,7 +49,7 @@ def read_baseline(path, detector, version, *, endpoints=False, **settings):
 def load_reference(args, root, suffix):
     # At 80 ms between frames the high-rate path in schema 15 cannot run.
     version = 14 if args.base == 15 else args.base
-    series = {12: "passage", 13: "width", 14: "refine", 16: "passage"}[version]
+    series = {13: "width", 14: "refine"}.get(version, "passage")
     reference = read_baseline(root / f"{series}-{suffix}-v{version}.json", args.detector, version, stride=holdout.STRIDE)
     scenes = {name for names in GROUPS.values() for name in names}
     if set(reference["scenes"]) != scenes:
@@ -209,7 +210,7 @@ def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinn
             if before["bundle_id"] != pinned["candidate"]["bundle_id"] or len(ignored) != pinned["mask_count"]:
                 raise ValueError(f"schema 14 camera changed for {name}")
         elif (before != pinned["candidate"] or original != pinned["occupancy"]
-              or (args.base == 16 and row["occupancy"] != original)
+              or (args.base >= 16 and row["occupancy"] != original)
               or any(row[k] != pinned[k] for k in fields)
               or (args.base >= 13 and report["width_rejected"]["baseline"] != str(pinned["width_rejected"]))):
             raise ValueError(f"schema {args.base} baseline changed for {name}")

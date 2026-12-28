@@ -1,0 +1,162 @@
+[
+  {
+    "kind": "camera.rollout",
+    "schema_version": 2,
+    "baseline_bundle_id": "39d933583cda62f027fc9a3bb8621f60aed67ae63638b7a24df43ed096bdc7b5",
+    "candidate_bundle_id": "e5474fded822e87e10569a88d8ba17eeec22c8adace1da2652f30c1f58af0bdb",
+    "decision": "review",
+    "passed": false,
+    "ready_cameras": 0,
+    "total_cameras": 1,
+    "audits": 1,
+    "cameras": [
+      {
+        "camera_id": "mvi_40714",
+        "audits": 1,
+        "failed_clips": [
+          {
+            "session_id": "mvi_40714",
+            "start_us": "0",
+            "end_us": "47160000",
+            "recording_fingerprint": "b6935a05659d3c28fa4deb41c3e09367347bcf1db81e5baa54bf7340365bc280",
+            "crossings_passed": true,
+            "occupancy_passed": true,
+            "baseline": {
+              "tp": 18,
+              "fp": 1,
+              "fn_count": 2,
+              "precision": 0.9473684210526315,
+              "recall": 0.9,
+              "f1": 0.9230769230769231,
+              "count_wape": 0.05
+            },
+            "candidate": {
+              "tp": 18,
+              "fp": 1,
+              "fn_count": 2,
+              "precision": 0.9473684210526315,
+              "recall": 0.9,
+              "f1": 0.9230769230769231,
+              "count_wape": 0.05
+            },
+            "failed_lines": [
+              {
+                "rule_id": 1,
+                "absolute_limits_met": true,
+                "regression": false,
+                "baseline": {
+                  "tp": 18,
+                  "fp": 1,
+                  "fn_count": 2,
+                  "precision": 0.9473684210526315,
+                  "recall": 0.9,
+                  "f1": 0.9230769230769231,
+                  "count_wape": 0.05
+                },
+                "candidate": {
+                  "tp": 18,
+                  "fp": 1,
+                  "fn_count": 2,
+                  "precision": 0.9473684210526315,
+                  "recall": 0.9,
+                  "f1": 0.9230769230769231,
+                  "count_wape": 0.05
+                },
+                "confirmation_delay_us": {
+                  "baseline": {
+                    "samples": 19,
+                    "p50": "287133",
+                    "p95": "1305910",
+                    "max": "1305910"
+                  },
+                  "candidate": {
+                    "samples": 19,
+                    "p50": "287133",
+                    "p95": "933760",
+                    "max": "933760"
+                  },
+                  "over_limit": 2,
+                  "slowest": [
+                    {
+                      "rule_id": 1,
+                      "direction": "right_to_left",
+                      "pts_us": "32746240",
+                      "confirmed_pts_us": "33680000"
+                    },
+                    {
+                      "rule_id": 1,
+                      "direction": "right_to_left",
+                      "pts_us": "30694090",
+                      "confirmed_pts_us": "31600000"
+                    }
+                  ]
+                }
+              }
+            ],
+            "failed_regions": []
+          }
+        ],
+        "passed": false,
+        "failed_checks": [
+          "confirmation_delay"
+        ],
+        "lines": [
+          {
+            "rule_id": 1,
+            "references": 20,
+            "fp": 1,
+            "fn_count": 2,
+            "outside_limits": 0,
+            "regressions": 0,
+            "failed_checks": [
+              "confirmation_delay"
+            ],
+            "confirmation_delay_us": {
+              "measured_clips": 1,
+              "exceeded_clips": 1,
+              "worst_p95": "933760"
+            }
+          }
+        ]
+      }
+    ],
+    "max_p95_ms": 900
+  },
+  {
+    "kind": "camera.rollout",
+    "schema_version": 2,
+    "baseline_bundle_id": "39d933583cda62f027fc9a3bb8621f60aed67ae63638b7a24df43ed096bdc7b5",
+    "candidate_bundle_id": "e5474fded822e87e10569a88d8ba17eeec22c8adace1da2652f30c1f58af0bdb",
+    "decision": "ready",
+    "passed": true,
+    "ready_cameras": 1,
+    "total_cameras": 1,
+    "audits": 1,
+    "cameras": [
+      {
+        "camera_id": "mvi_40714",
+        "audits": 1,
+        "failed_clips": [],
+        "passed": true,
+        "failed_checks": [],
+        "lines": [
+          {
+            "rule_id": 1,
+            "references": 20,
+            "fp": 1,
+            "fn_count": 2,
+            "outside_limits": 0,
+            "regressions": 0,
+            "failed_checks": [],
+            "confirmation_delay_us": {
+              "measured_clips": 1,
+              "exceeded_clips": 0,
+              "worst_p95": "933760"
+            }
+          }
+        ]
+      }
+    ],
+    "max_p95_ms": 1000
+  }
+]

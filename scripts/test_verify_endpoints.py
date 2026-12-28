@@ -74,19 +74,26 @@ class EndpointChecks(unittest.TestCase):
         return (self.args, self.work, NAME, spec, self.archive, root, rows, span, self.detector), original
 
     @unittest.skipUnless(EXE.is_file(), "requires the native CLI")
-    def test_settled_pins_both_endpoint_phases_including_failed_checks(self):
+    def test_pins_both_endpoint_phases_including_failed_checks(self):
         self.args.base = 15
         args, original = self.prepare_interval()
         with patch.object(gram, "infer_jpegs", return_value=[[]]):
             _, frozen = suite.interval(*args, {NAME: original})
-            self.args.base = 16
-            _, candidate = suite.interval(*args, {NAME: frozen})
-            for phase in ("before", "after"):
-                self.assertNotEqual(candidate[phase]["crossings"]["bundle_id"], frozen[phase]["crossings"]["bundle_id"])
-                occupancy = frozen[phase]["occupancy"] | {"failed_checks": ["window_mae"]}
-                changed = frozen | {phase: frozen[phase] | {"occupancy": occupancy}}
-                with self.assertRaisesRegex(ValueError, "schema 16 endpoint baseline"):
-                    suite.interval(*args, {NAME: changed})
+            for base in (16, 17):
+                # Only the crossing scores and bundle ID change between configurations.
+                fixed = original | {"candidate": frozen["before"]["crossings"]}
+                self.args.base = base
+                with self.assertRaisesRegex(ValueError, "fixed-rate baseline"):
+                    suite.interval(*args, {NAME: frozen}, {NAME: fixed | {"data_fingerprint": "0" * 64}})
+                _, candidate = suite.interval(*args, {NAME: frozen}, {NAME: fixed})
+                for phase in ("before", "after"):
+                    self.assertNotEqual(candidate[phase]["crossings"]["bundle_id"],
+                                        frozen[phase]["crossings"]["bundle_id"])
+                    occupancy = frozen[phase]["occupancy"] | {"failed_checks": ["window_mae"]}
+                    changed = frozen | {phase: frozen[phase] | {"occupancy": occupancy}}
+                    with self.assertRaisesRegex(ValueError, f"schema {base} endpoint baseline"):
+                        suite.interval(*args, {NAME: changed}, {NAME: fixed})
+                frozen = candidate
 
     @unittest.skipUnless(EXE.is_file(), "requires the native CLI")
     def test_native_replay_measures_the_last_40_ms_without_changing_the_label_interval(self):
