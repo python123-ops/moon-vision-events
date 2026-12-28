@@ -126,6 +126,15 @@ async fn run(args : ArrayView[String]) -> Int32 {
     }
     ["fit-width", source, .. rest] if rest.length() <= 1 =>
       fit_width(source, rest.get(0))
+    ["review-misses", annotations, report] => {
+      write_line(
+        @report.review_misses(
+          read_text(annotations, 33_554_432L),
+          read_text(report, 134_217_728L),
+        ),
+      )
+      0
+    }
     ["review-line", source] => {
       write_line(@annotation.review_line(read_text(source, 33_554_432L)))
       0
@@ -149,12 +158,12 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.4.0-rc.4\n")
+      @stdio.stdout.write("moon-vision-events 0.4.0-rc.5\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.4.0-rc.4
+        #|moon-vision-events 0.4.0-rc.5
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
@@ -164,6 +173,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  calibrate BUNDLE FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  check-queue BASE PROPOSED FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  fit-width TRACKS_JSON [BASE_BUNDLE]
+        #|  review-misses TRACKS_JSON AUDIT_JSON
         #|  review-line TRACKS_JSON
         #|  annotate TRACKS_JSON
         #|  diagnose TRACKS_JSON DETECTIONS_NDJSON

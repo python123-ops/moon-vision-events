@@ -35,26 +35,14 @@ fn Sequence::review_position(
   let mut clipped = 0
   let mut endpoints = 0
   for id, points in tracks {
-    let mut previous : Anchor? = None
-    let events = []
-    for point in points {
-      if point.y == y {
-        continue
+    let events = track_contacts(points, start, y, end, period)
+    for hit in events {
+      if hit.side_clipped(width) {
+        clipped += 1
       }
-      if previous is Some(a) &&
-        contact(a, point, start, y, end, period) is Some(hit) {
-        events.push(hit)
-        if a.box[0] <= 1.0 ||
-          a.box[2] >= width - 1.0 ||
-          point.box[0] <= 1.0 ||
-          point.box[2] >= width - 1.0 {
-          clipped += 1
-        }
-        if near_endpoint(a, point, start, y, end, width) {
-          endpoints += 1
-        }
+      if near_endpoint(hit.first, hit.last, start, y, end, width) {
+        endpoints += 1
       }
-      previous = Some(point)
     }
     if events.is_empty() {
       continue
@@ -87,16 +75,7 @@ fn Sequence::review_position(
 /// Flags can overlap. The report never changes the references or ranks lines.
 pub fn review_line(text : String) -> Json raise {
   let input = Sequence::parse(text)
-  let width = input.width.to_double()
-  let height = input.height.to_double()
-  let tracks : Map[Int32, Array[Anchor]] = Map([])
-  for index, frame in input.frames {
-    for target in frame.targets {
-      tracks
-      .get_or_init(target.track_id, () => [])
-      .push(target.anchor(index, width, height))
-    }
-  }
+  let tracks = input.tracks()
   let origin = input.line[1]
   let percent = nearest(origin * 100.0)
   let candidates = []

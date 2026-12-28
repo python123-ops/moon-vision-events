@@ -8,6 +8,8 @@ import {
 // Values
 pub fn annotate(String) -> @json.Json raise
 
+pub fn crossing_sources(String) -> SourceTimeline raise
+
 pub fn diagnose(String, String) -> @json.Json raise
 
 pub fn fit_width(String) -> @json.Json raise
@@ -17,6 +19,24 @@ pub fn review_line(String) -> @json.Json raise
 // Errors
 
 // Types and methods
+pub struct CrossingSource {
+  track_id : Int32
+  pts_us : Int64
+  direction : String
+  first_frame : Int32
+  last_frame : Int32
+  near_line_reversal : Bool
+  side_clipped : Bool
+}
+
+pub struct SourceTimeline {
+  camera_id : String
+  session_id : String
+  fps : Int32
+  frame_count : Int32
+  duration_us : Int64
+  crossings : Array[CrossingSource]
+}
 
 // Type aliases
 

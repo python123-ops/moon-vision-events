@@ -71,10 +71,52 @@ test "line review keeps the original reference and counts a shared return once" 
       frame
     }),
   }
+  let timeline = @annotation.crossing_sources(tracks.stringify())
+  assert_eq(timeline.duration_us, 120_000L)
+  assert_eq(timeline.crossings.length(), 3)
+  for i, hit in timeline.crossings {
+    assert_eq(hit.track_id, 1)
+    assert_eq(hit.first_frame, i + 1)
+    assert_eq(hit.last_frame, i + 2)
+    assert_true(hit.near_line_reversal)
+  }
   assert_true(
     @annotation.review_line(tracks.stringify())
     is { "candidates": [{ "crossings": 3, "reversal_crossings": 3, .. }, ..], .. },
   )
+}
+
+///|
+test "schema 17 confirms a queued car upon sustained departure" {
+  let base = gate().bundle
+  let line : @engine.LineRule = { id: 1, start: [0.2, 0.5], end: [0.8, 0.5], }
+  let camera = { ..base.cameras[0], lines: [line], }
+  let config = { ..base, schema_version: 17, cameras: [camera], }
+  let engine = @engine.Engine::new(@engine.parse_bundle(config.to_json().stringify()))
+  let events = []
+  for i in 0..<=38 {
+    let y = 50.5 + (i - 30).max(-6).to_double()
+    let result = engine.apply({
+      schema_version: 1,
+      camera_id: "gate",
+      session_id: "departure",
+      model_sha256: config.model_sha256,
+      seq: i + 1,
+      pts_us: i.to_int64() * 80_000L,
+      width: 100,
+      height: 100,
+      detections: [
+        {
+          xyxy: [35.0, y - 30.0, 65.0, y],
+          score: if i < 35 { 0.4 } else { 0.9 },
+          class_id: 1,
+        },
+      ],
+    })
+    events.append(result.events)
+  }
+  assert_eq(events.length(), 1)
+  assert_eq(events[0].confirmed_pts_us, 3_040_000L)
 }
 
 ///|

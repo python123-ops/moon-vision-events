@@ -38,6 +38,26 @@ priv struct Anchor {
 priv struct Contact {
   at : Double
   upward : Bool
+  first : Anchor
+  last : Anchor
+  mut reversal : Bool
+}
+
+///|
+fn Contact::direction(self : Contact) -> String {
+  if self.upward {
+    "left_to_right"
+  } else {
+    "right_to_left"
+  }
+}
+
+///|
+fn Contact::side_clipped(self : Contact, width : Double) -> Bool {
+  self.first.box[0] <= 1.0 ||
+  self.first.box[2] >= width - 1.0 ||
+  self.last.box[0] <= 1.0 ||
+  self.last.box[2] >= width - 1.0
 }
 
 ///|
@@ -76,6 +96,9 @@ fn contact(
       (previous.index.to_double() + fraction * steps.to_double()) * period,
     ),
     upward: previous.y > line,
+    first: previous,
+    last: current,
+    reversal: false,
   })
 }
 
@@ -126,6 +149,8 @@ fn flag_returns(
       // Adjacent return pairs share a contact, even when times round alike.
       involved += if last_flagged == i - 1 { 1 } else { 2 }
       last_flagged = i
+      a.reversal = true
+      b.reversal = true
       result.push({
         "track_id": id,
         "first_us": a.at,
@@ -261,11 +286,7 @@ pub fn annotate(text : String) -> Json raise {
           "camera_id": input.camera_id,
           "session_id": input.session_id,
           "rule_id": 1,
-          "direction": if hit.upward {
-            "left_to_right"
-          } else {
-            "right_to_left"
-          },
+          "direction": hit.direction(),
           "pts_us": hit.at,
         })
       }

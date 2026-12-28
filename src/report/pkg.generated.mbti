@@ -28,6 +28,8 @@ pub fn check_rollout(@engine.Bundle, @engine.Bundle, Array[String]) -> @json.Jso
 
 pub fn occupancy_failures(@evaluation.OccupancyScore, @evaluation.OccupancyScore) -> Array[String]
 
+pub fn review_misses(String, String) -> @json.Json raise
+
 pub fn summarize(Array[String]) -> @json.Json raise
 
 // Errors
