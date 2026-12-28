@@ -30,6 +30,7 @@ priv struct PassageLine {
   approach : PassageSample?
   first_exit : PassageSample?
   crop_start : PassageSample?
+  opening : OpeningExit?
   clock : DepartureClock
   origin : (Bool, PassageSample)?
   pending : Crossing?
@@ -295,6 +296,14 @@ fn LineRule::advance_passage(
   let span = dx.abs() * sample.h + dy.abs() * sample.w
   let left = point.side > 0.0
   let clear = point.clear_of_line(span, dx, dy)
+  let opening = if version >= 16 &&
+    last is Some(track) &&
+    prior is Some(state) &&
+    (state.opening is Some(_) || track.latest.seq == first_seq) {
+    self.opening_exit(state, track, sample, hit, first_seq)
+  } else {
+    None
+  }
   let fresh : PassageLine = {
     path,
     origin: if clear {
@@ -312,11 +321,15 @@ fn LineRule::advance_passage(
     },
     first_exit: None,
     crop_start: None,
+    opening,
     clock: Near,
     pending: None,
     lateral: None,
     turn: None,
     samples: 0,
+  }
+  if clear && opening is Some(exit) && exit.confirmed(sample, stable) {
+    return ({ ..fresh, opening: None, }, Some(exit.hit))
   }
   guard last is Some(track) &&
     prior is Some(state) &&
@@ -336,6 +349,7 @@ fn LineRule::advance_passage(
         approach,
         first_exit: None,
         crop_start: None,
+        opening: None,
         clock: Original,
         samples: 0,
       },
@@ -406,6 +420,7 @@ fn LineRule::advance_passage(
   let waiting = {
     ..state,
     crop_start,
+    opening: None,
     clock,
     path,
     pending,

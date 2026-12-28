@@ -16,7 +16,7 @@ fn width_candidate(
       ..
     } else {
     raise @engine.Invalid(
-      "width fit requires a valid proposal and a schema 12–15 baseline",
+      "width fit requires a valid proposal and a schema 12–16 baseline",
     )
   }
   let camera = @report.audit_camera(base, id)
