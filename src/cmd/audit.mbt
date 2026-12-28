@@ -70,55 +70,13 @@ fn AuditRun::observe(
 }
 
 ///|
-fn audit_camera(
-  bundle : @engine.Bundle,
-  id : String,
-) -> @engine.Camera raise @engine.VisionError {
-  for camera in bundle.cameras {
-    if camera.id == id {
-      return camera
-    }
-  }
-  raise @engine.Invalid("unknown audit camera")
-}
-
-///|
 fn check_audit_config(
   base : @engine.Bundle,
   candidate : @engine.Bundle,
   labels : @evaluation.RegionAudit,
   truth : Array[@evaluation.ReferenceEvent],
 ) -> Unit raise @engine.VisionError {
-  let camera = audit_camera(base, labels.camera_id)
-  let other = audit_camera(candidate, labels.camera_id)
-  guard !camera.lines.is_empty() else {
-    raise @engine.Invalid("camera audit requires at least one counting line")
-  }
-  guard base.model_sha256 == candidate.model_sha256 &&
-    base.window_us == candidate.window_us &&
-    base.max_gap_us == candidate.max_gap_us &&
-    camera.lines.length() == other.lines.length() &&
-    camera.regions.length() == other.regions.length() &&
-    camera.lines
-    .iter()
-    .all(line => {
-      other.lines
-      .iter()
-      .any(next => {
-        line.id == next.id && line.start == next.start && line.end == next.end
-      })
-    }) &&
-    camera.regions
-    .iter()
-    .all(region => {
-      other.regions
-      .iter()
-      .any(next => region.id == next.id && region.vertices == next.vertices)
-    }) else {
-    raise @engine.Invalid(
-      "audit requires matching models, geometry, gap limits and windows",
-    )
-  }
+  let (camera, _) = @report.check_camera_pair(base, candidate, labels.camera_id)
   for event in truth {
     guard event.camera_id == labels.camera_id &&
       event.session_id == labels.session_id &&

@@ -16,10 +16,10 @@ fn width_candidate(
       ..
     } else {
     raise @engine.Invalid(
-      "width fit requires a valid proposal and a schema 12–14 baseline",
+      "width fit requires a valid proposal and a schema 12–15 baseline",
     )
   }
-  let camera = audit_camera(base, id)
+  let camera = @report.audit_camera(base, id)
   let left = [x0, y]
   let right = [x1, y]
   guard camera.lines
@@ -44,7 +44,7 @@ fn width_candidate(
 
 ///|
 fn camera_width(bundle : @engine.Bundle, id : String) -> Json raise {
-  let camera = audit_camera(bundle, id)
+  let camera = @report.audit_camera(bundle, id)
   camera.width_filter.map(rule => rule.to_json()).unwrap_or(Json::null())
 }
 

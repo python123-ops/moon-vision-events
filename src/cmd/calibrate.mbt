@@ -6,7 +6,7 @@ fn presence_bundle(
   camera_id : String,
   regions : Array[Int32],
 ) -> @engine.Bundle raise {
-  let camera = audit_camera(base, camera_id)
+  let camera = @report.audit_camera(base, camera_id)
   let chosen = Map([])
   for id in regions {
     guard !chosen.contains(id) &&
@@ -185,7 +185,7 @@ fn queue_edits(
       "queue comparison requires matching schemas from v11 or an upgrade from v10 to v11",
     )
   }
-  let other = audit_camera(proposed, camera_id)
+  let other = @report.audit_camera(proposed, camera_id)
   let changed = []
   let cameras = base.cameras.map(camera => {
     if camera.id != camera_id {
@@ -225,7 +225,7 @@ async fn calibrate(
 ) -> Int32 {
   let labels = read_text(training_labels, 8_388_608L)
   let first = @evaluation.RegionAudit::parse(labels, base)
-  let camera = audit_camera(base, first.camera_id)
+  let camera = @report.audit_camera(base, first.camera_id)
   let fixed = queue is Some(_)
   let ids = match queue {
     Some(proposal) => queue_edits(base, proposal, camera.id)

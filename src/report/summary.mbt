@@ -242,6 +242,21 @@ fn Camera::report(self : Camera, camera_id : String) -> Json {
 /// compares one bundle pair over disjoint media intervals per session.
 /// Aggregate ratios describe the batch. Every clip must independently pass.
 pub fn summarize(reports : Array[String]) -> Json raise {
+  let (totals, cameras) = collect_audits(reports)
+  let ids = cameras.keys().to_array()
+  ids.sort()
+  totals.report({
+    "kind": Json::string("camera.summary"),
+    "schema_version": Json::number(1),
+    "cameras": @json.to_json(ids.map(id => cameras[id].report(id))),
+  })
+}
+
+///|
+fn collect_audits(
+  reports : Array[String],
+  rollout? : Rollout,
+) -> (Totals, Map[String, Camera]) raise {
   guard reports.length() >= 1 && reports.length() <= 256 else {
     raise @engine.Invalid("expected 1 to 256 camera audits")
   }
@@ -264,6 +279,9 @@ pub fn summarize(reports : Array[String]) -> Json raise {
       }
       let camera = cameras[id]
       camera.record(audit)
+      if rollout is Some(plan) {
+        plan.record(audit, source)
+      }
       camera.totals.add(audit, checked)
       totals.add(audit, checked)
     } catch {
@@ -272,11 +290,5 @@ pub fn summarize(reports : Array[String]) -> Json raise {
       err => raise @engine.Invalid("audit \{index + 1}: \{err}")
     }
   }
-  let ids = cameras.keys().to_array()
-  ids.sort()
-  totals.report({
-    "kind": Json::string("camera.summary"),
-    "schema_version": Json::number(1),
-    "cameras": @json.to_json(ids.map(id => cameras[id].report(id))),
-  })
+  (totals, cameras)
 }

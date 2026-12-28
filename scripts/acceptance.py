@@ -109,6 +109,10 @@ def prepare_audit(exe, output):
     assert second["region_id"] == 2 and int(second["baseline"]["false_positive_us"]) == 200_000
     assert all(row["candidate"]["error_fraction"] == 0.0 for row in [first, second])
     verify.write_json(output / "audit.json", audit)
+    rollout = json.loads(subprocess.check_output(
+        [exe, "check-rollout", output / "v8.json", output / "v9.json", output / "audit.json"]))
+    assert rollout["decision"] == "ready" and rollout["ready_cameras"] == rollout["total_cameras"] == 1
+    verify.write_json(output / "rollout.json", rollout)
     current = config | {"schema_version": 10}
     verify.write_json(output / "v10.json", current)
     labels = json.loads((output / "occupancy.json").read_bytes())

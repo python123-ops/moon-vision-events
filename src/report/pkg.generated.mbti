@@ -3,6 +3,7 @@ package "python123-ops/moon-vision-events/report"
 
 import {
   "moonbitlang/core/json",
+  "python123-ops/moon-vision-events/engine",
   "python123-ops/moon-vision-events/evaluation",
 }
 
@@ -18,6 +19,12 @@ pub const MAXIMUM_WINDOW_MAE : Double = 0.10
 pub const MINIMUM_COVERAGE : Double = 0.99
 
 pub const MINIMUM_F1 : Double = 0.90
+
+pub fn audit_camera(@engine.Bundle, String) -> @engine.Camera raise @engine.VisionError
+
+pub fn check_camera_pair(@engine.Bundle, @engine.Bundle, String) -> (@engine.Camera, @engine.Camera) raise @engine.VisionError
+
+pub fn check_rollout(@engine.Bundle, @engine.Bundle, Array[String]) -> @json.Json raise
 
 pub fn occupancy_failures(@evaluation.OccupancyScore, @evaluation.OccupancyScore) -> Array[String]
 

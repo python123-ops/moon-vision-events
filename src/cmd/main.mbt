@@ -28,6 +28,33 @@ fn optional_argument(args : ArrayView[String], index : Int32) -> String? {
 }
 
 ///|
+async fn audit_batch(
+  paths : ArrayView[String],
+  bundles? : (@engine.Bundle, @engine.Bundle),
+) -> Int32 {
+  guard paths.length() > 0 && paths.length() <= 256 else {
+    raise @engine.Invalid("expected 1 to 256 camera audits")
+  }
+  let reports = []
+  let mut remaining = 134_217_728L
+  for path in paths {
+    let text = read_text(path, remaining)
+    remaining -= @utf8.encode(text).length().to_int64()
+    reports.push(text)
+  }
+  let report = match bundles {
+    None => @report.summarize(reports)
+    Some((base, candidate)) => @report.check_rollout(base, candidate, reports)
+  }
+  write_line(report)
+  if report is { "passed": true, .. } {
+    0
+  } else {
+    3
+  }
+}
+
+///|
 async fn run(args : ArrayView[String]) -> Int32 {
   match args {
     ["serve", bundle_path, db, .. rest] if rest.length() <= 3 => {
@@ -105,22 +132,9 @@ async fn run(args : ArrayView[String]) -> Int32 {
       write_line(@annotation.annotate(read_text(source, 33_554_432L)))
       0
     }
-    ["summarize", .. paths] if paths.length() > 0 && paths.length() <= 256 => {
-      let reports = []
-      let mut remaining = 134_217_728L
-      for path in paths {
-        let text = read_text(path, remaining)
-        remaining -= @utf8.encode(text).length().to_int64()
-        reports.push(text)
-      }
-      let report = @report.summarize(reports)
-      write_line(report)
-      if report is { "passed": true, .. } {
-        0
-      } else {
-        3
-      }
-    }
+    ["check-rollout", base, candidate, .. paths] =>
+      audit_batch(paths, bundles=(load_bundle(base), load_bundle(candidate)))
+    ["summarize", .. paths] => audit_batch(paths)
     ["bbox", annotations, detections] => {
       let dataset = @moondeteval.parse_coco_dataset(
         read_text(annotations, 134_217_728L),
@@ -133,12 +147,12 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.4.0-rc.2\n")
+      @stdio.stdout.write("moon-vision-events 0.4.0-rc.3\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.4.0-rc.2
+        #|moon-vision-events 0.4.0-rc.3
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
@@ -151,6 +165,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  annotate TRACKS_JSON
         #|  diagnose TRACKS_JSON DETECTIONS_NDJSON
         #|  summarize AUDIT_JSON [AUDIT_JSON ...]
+        #|  check-rollout BASE_BUNDLE CANDIDATE_BUNDLE AUDIT_JSON [AUDIT_JSON ...]
         #|  bbox COCO_ANNOTATIONS COCO_PREDICTIONS
         #|
       @stdio.stderr.write(usage)
