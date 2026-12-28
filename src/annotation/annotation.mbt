@@ -91,7 +91,9 @@ fn flag_returns(
   line : Double,
   height : Double,
   result : Array[Json],
-) -> Unit {
+) -> Int32 {
+  let mut involved = 0
+  let mut last_flagged = -1
   let mut cursor = 0
   for i = 1; i < events.length(); i = i + 1 {
     let a = events[i - 1]
@@ -121,6 +123,9 @@ fn flag_returns(
       last = point.index
     }
     if valid && last >= 0 {
+      // Adjacent return pairs share a contact, even when times round alike.
+      involved += if last_flagged == i - 1 { 1 } else { 2 }
+      last_flagged = i
       result.push({
         "track_id": id,
         "first_us": a.at,
@@ -129,6 +134,7 @@ fn flag_returns(
       })
     }
   }
+  involved
 }
 
 ///|
@@ -277,7 +283,7 @@ pub fn annotate(text : String) -> Json raise {
   }
   let flags = []
   for id, events in contacts {
-    flag_returns(id, tracks[id], events, period, line, height, flags)
+    ignore(flag_returns(id, tracks[id], events, period, line, height, flags))
   }
   {
     "occupancy": occupancy,
