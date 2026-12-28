@@ -222,8 +222,11 @@ def evaluate(args, work, key, name, inputs, first, last):
 
 
 def run(args):
-    if (args.base, ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (13, 25, 2, 480):
+    if args.base not in (13, 15) or (ua.FPS, holdout.STRIDE, passage.queue.HOLD_MS) != (25, 2, 480):
         raise ValueError("changed schema, sampling or queue settings")
+    if args.base == 15:
+        suffix = args.detector.split("-")[-1]
+        frozen = passage.crossings.read_json(passage.crossings.ROOT / "verification" / f"unseen-{suffix}-v14.json")
     model = holdout.MODEL_DIGESTS[args.detector]
     side = ua.INPUT_SIDES[args.detector]
     detector = None
@@ -250,6 +253,12 @@ def run(args):
                 key = name if len(spec.spans) == 1 else f"{name}_{first}-{last}"
                 inputs = interval_inputs(args.exe, work, root, name, rows, first, last, count)
                 scenes[key] = evaluate(args, work, key, name, inputs, first, last)
+                if args.base == 15:
+                    row = scenes[key]
+                    old = passage.at_fixed_rate(frozen["scenes"][key], row["baseline"]["bundle_id"])
+                    if (row["baseline"] != old["candidate"] or any(row[k] != old[k] for k in
+                            ("recording_sha256", "data_fingerprint", "occupancy", "mask_count", "frames"))):
+                        raise ValueError(f"fixed-rate baseline changed for {key}")
                 keys.append(key)
             gaps = [[a[1] + 1, b[0] - 1] for a, b in zip(spec.spans, spec.spans[1:])]
             sources[name] = {"weather": spec.weather, "frames": spec.frames, "unlabelled_ranges": gaps,
@@ -282,6 +291,8 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.set_defaults(base=13)
+    parser.add_argument("--opening", dest="base", action="store_const", const=15,
+                        help="compare schemas 15 and 16 with the original sampling policy")
     parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP or split directory")
     parser.add_argument("--detector", required=True, choices=tuple(holdout.MODEL_DIGESTS))
     source = parser.add_mutually_exclusive_group(required=True)

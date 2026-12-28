@@ -1,0 +1,937 @@
+{
+  "detector": "yolox-tiny",
+  "model_sha256": "427cc366d34e27ff7a03e2899b5e3671425c262ea2291f88bb942bc1cc70b0f7",
+  "input_width": 416,
+  "source_fps": 25,
+  "stride": 2,
+  "hold_ms": 480,
+  "schema": 16,
+  "crossing_limits": {
+    "minimum_f1": 0.9,
+    "maximum_count_wape": 0.1,
+    "event_tolerance_us": 500000,
+    "max_metric_regression": 0.02
+  },
+  "occupancy_limits": {
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1
+  },
+  "reference_sha256": "cb37493a843e980c9db5e4de1d8f90b9dcdbc271e192c610b3e7f382edf2e689",
+  "summary": {
+    "before": {
+      "audited_frames": 6420,
+      "crossings": {
+        "tp": 197,
+        "fp": 4,
+        "fn_count": 17,
+        "f1": 0.9493975903614458,
+        "count_wape": 0.0794392523364486,
+        "crossings_absolute": 9,
+        "joint_absolute": 7
+      },
+      "total": 12,
+      "crossings_passed": 9,
+      "occupancy_passed": 10,
+      "passed_count": 7,
+      "passed": false,
+      "sources": 9,
+      "sources_passed": 4,
+      "occupancy": {
+        "observed_us": 512640000,
+        "labelled_us": 513040000,
+        "false_positive_us": 10440000,
+        "false_negative_us": 11720000,
+        "coverage_fraction": 0.9992203336971776
+      }
+    },
+    "after": {
+      "audited_frames": 6430,
+      "crossings": {
+        "tp": 197,
+        "fp": 4,
+        "fn_count": 17,
+        "f1": 0.9493975903614458,
+        "count_wape": 0.0794392523364486,
+        "crossings_absolute": 9,
+        "joint_absolute": 9
+      },
+      "total": 12,
+      "crossings_passed": 9,
+      "occupancy_passed": 12,
+      "passed_count": 9,
+      "passed": false,
+      "sources": 9,
+      "sources_passed": 6,
+      "occupancy": {
+        "observed_us": 513040000,
+        "labelled_us": 513040000,
+        "false_positive_us": 10440000,
+        "false_negative_us": 11720000,
+        "coverage_fraction": 1.0
+      }
+    },
+    "additional_frames": 10,
+    "additional_observed_us": 400000,
+    "reference_crossings": 214,
+    "recovered": 0,
+    "lost": 0
+  },
+  "scenes": {
+    "MVI_39051_1-991": {
+      "source": "MVI_39051",
+      "first_frame": 1,
+      "last_frame": 991,
+      "reference_crossings": 0,
+      "endpoint": null,
+      "before": {
+        "recording_sha256": "bddc8449e73970b8046a9428270709c9dfcacd70581401efa01537ebcf3b00c8",
+        "frames": 496,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "7f9e4e1ea218efca48613a802bd31d199eb1fed97533ec19494db5eb157e908b",
+          "tp": 0,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 0,
+          "count_wape": null,
+          "confirmation_p95_us": null,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 39600000,
+          "observed_us": 39600000,
+          "false_positive_us": 1120000,
+          "false_negative_us": 2360000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.08787878787878788,
+          "window_mae": 0.031166666666666665,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "bddc8449e73970b8046a9428270709c9dfcacd70581401efa01537ebcf3b00c8",
+        "frames": 496,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "7f9e4e1ea218efca48613a802bd31d199eb1fed97533ec19494db5eb157e908b",
+          "tp": 0,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 0,
+          "count_wape": null,
+          "confirmation_p95_us": null,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 39600000,
+          "observed_us": 39600000,
+          "false_positive_us": 1120000,
+          "false_negative_us": 2360000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.08787878787878788,
+          "window_mae": 0.031166666666666665,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_39051_1061-1120": {
+      "source": "MVI_39051",
+      "first_frame": 1061,
+      "last_frame": 1120,
+      "reference_crossings": 0,
+      "endpoint": {
+        "frame": 1120,
+        "seq": 561,
+        "pts_us": 44760000,
+        "boxes": 2,
+        "image_sha256": "b4f16a3d3a72a5aeab6b3b312fd02cd8a828dc1a070902b28312027bcf1e6fbd",
+        "row_sha256": "b6e1aa5e0bbb341e008086d1cfca41b9c9945de4f747a4f91772139e904c256b"
+      },
+      "before": {
+        "recording_sha256": "e8eaac0ece5710dbeaaa4d3453ce034a7895ae9b24a996078f304c4728733dd3",
+        "frames": 30,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "7f9e4e1ea218efca48613a802bd31d199eb1fed97533ec19494db5eb157e908b",
+          "tp": 0,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 0,
+          "count_wape": null,
+          "confirmation_p95_us": null,
+          "crossings_absolute": true,
+          "joint_absolute": false
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 2360000,
+          "observed_us": 2320000,
+          "false_positive_us": 0,
+          "false_negative_us": 120000,
+          "coverage_fraction": 0.9830508474576272,
+          "error_fraction": 0.05172413793103448,
+          "window_mae": 0.05172413793103448,
+          "passed": false,
+          "failed_checks": [
+            "coverage_fraction"
+          ]
+        }
+      },
+      "after": {
+        "recording_sha256": "2bbfd56648a95a83702a5b91a5589cbd49595f72fd0036b0b8798f89a40708f3",
+        "frames": 31,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "7f9e4e1ea218efca48613a802bd31d199eb1fed97533ec19494db5eb157e908b",
+          "tp": 0,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 0,
+          "count_wape": null,
+          "confirmation_p95_us": null,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 2360000,
+          "observed_us": 2360000,
+          "false_positive_us": 0,
+          "false_negative_us": 120000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.05084745762711865,
+          "window_mae": 0.05084745762711865,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_39211_1-476": {
+      "source": "MVI_39211",
+      "first_frame": 1,
+      "last_frame": 476,
+      "reference_crossings": 7,
+      "endpoint": {
+        "frame": 476,
+        "seq": 239,
+        "pts_us": 19000000,
+        "boxes": 7,
+        "image_sha256": "c2097f34816336f5711e26b42937082e1883e607a4730f9c59324c2a180dc93f",
+        "row_sha256": "67af9bdfcde43f1a1b27b85dc2a901a2f43cf3d02a3247e6e7e07e669bb198b1"
+      },
+      "before": {
+        "recording_sha256": "b1fce06e1422c63ac66d9f0ac817db28fa2d28ffb4b3f45c562a4282db2eac06",
+        "frames": 238,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "9c696efcd14674bb533f96597c33ef314cfaf908a826086fc568a260e21aab24",
+          "tp": 7,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 505001,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 19000000,
+          "observed_us": 18960000,
+          "false_positive_us": 320000,
+          "false_negative_us": 280000,
+          "coverage_fraction": 0.9978947368421053,
+          "error_fraction": 0.03164556962025317,
+          "window_mae": 0.002232142857142857,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "30480f997e61984f5f0a9119e886051f631c9bfef28cb54d140b036782fb6339",
+        "frames": 239,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "9c696efcd14674bb533f96597c33ef314cfaf908a826086fc568a260e21aab24",
+          "tp": 7,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 505001,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 19000000,
+          "observed_us": 19000000,
+          "false_positive_us": 320000,
+          "false_negative_us": 280000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.031578947368421054,
+          "window_mae": 0.0022222222222222222,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_39211_571-1660": {
+      "source": "MVI_39211",
+      "first_frame": 571,
+      "last_frame": 1660,
+      "reference_crossings": 9,
+      "endpoint": {
+        "frame": 1660,
+        "seq": 831,
+        "pts_us": 66360000,
+        "boxes": 3,
+        "image_sha256": "1b555c79489ceaba5eaf52c51a8673519c40409f9b797b2e28721f8371ea02be",
+        "row_sha256": "dc13fe40e42283fd316f88b0f60235ac2913ef2d88becc27a5fb713e6c11e96e"
+      },
+      "before": {
+        "recording_sha256": "751daba6671f49b8a8063d6231e68e7b720de5b8c8a1a8809903f43efd8443c1",
+        "frames": 545,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "9c696efcd14674bb533f96597c33ef314cfaf908a826086fc568a260e21aab24",
+          "tp": 9,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 587277,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 43560000,
+          "observed_us": 43520000,
+          "false_positive_us": 880000,
+          "false_negative_us": 360000,
+          "coverage_fraction": 0.9990817263544536,
+          "error_fraction": 0.02849264705882353,
+          "window_mae": 0.014174402250351617,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "1b26bfbc2fce76066d62b54d9d2a4b8e831209c0a4df2d8d78a69cabf5b0f1b4",
+        "frames": 546,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "9c696efcd14674bb533f96597c33ef314cfaf908a826086fc568a260e21aab24",
+          "tp": 9,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 587277,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 43560000,
+          "observed_us": 43560000,
+          "false_positive_us": 880000,
+          "false_negative_us": 360000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.028466483011937556,
+          "window_mae": 0.014142557651991617,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_39271_1-76": {
+      "source": "MVI_39271",
+      "first_frame": 1,
+      "last_frame": 76,
+      "reference_crossings": 1,
+      "endpoint": {
+        "frame": 76,
+        "seq": 39,
+        "pts_us": 3000000,
+        "boxes": 6,
+        "image_sha256": "f23bf738be33311cae01a5196b8225e6c848c56679f9167ed2ee3603836cecca",
+        "row_sha256": "252fd609fa1b68d5068b71bac18d856c03cccc1f454e76f53d4bf4aefc5c5e9f"
+      },
+      "before": {
+        "recording_sha256": "aa687476499119875f89fa35c01045eb5faa438f27d2229836d7b9b0c690f9eb",
+        "frames": 38,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "54c49a0f966b9e333ca9f3c24e052631486b6bbd1a8f4da74a959800867fd698",
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 153137,
+          "crossings_absolute": true,
+          "joint_absolute": false
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 3000000,
+          "observed_us": 2960000,
+          "false_positive_us": 0,
+          "false_negative_us": 120000,
+          "coverage_fraction": 0.9866666666666667,
+          "error_fraction": 0.04054054054054054,
+          "window_mae": 0.04054054054054054,
+          "passed": false,
+          "failed_checks": [
+            "coverage_fraction"
+          ]
+        }
+      },
+      "after": {
+        "recording_sha256": "2a7b295e4c53f84d32bd5990d5a2ddf7046f36a56336c835ba7f4d42032169ac",
+        "frames": 39,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "54c49a0f966b9e333ca9f3c24e052631486b6bbd1a8f4da74a959800867fd698",
+          "tp": 1,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 153137,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 3000000,
+          "observed_us": 3000000,
+          "false_positive_us": 0,
+          "false_negative_us": 120000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.04,
+          "window_mae": 0.04,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_39271_81-1570": {
+      "source": "MVI_39271",
+      "first_frame": 81,
+      "last_frame": 1570,
+      "reference_crossings": 46,
+      "endpoint": {
+        "frame": 1570,
+        "seq": 786,
+        "pts_us": 62760000,
+        "boxes": 11,
+        "image_sha256": "1b32eabacb6d8564686ebe4629fa71f05f6153eaf6ab8a7bbaf5e2492e3c590a",
+        "row_sha256": "c0111fbcdf74b5bb485318ef130822ced5af4c0de15cf933a949b91c2e727228"
+      },
+      "before": {
+        "recording_sha256": "95b91baec1aa91217103ff9aaaeac2989b357d3b2e66c1cabbdf2fcbbbcd3ecb",
+        "frames": 745,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "54c49a0f966b9e333ca9f3c24e052631486b6bbd1a8f4da74a959800867fd698",
+          "tp": 42,
+          "fp": 1,
+          "fn_count": 4,
+          "f1": 0.9438202247191011,
+          "count_wape": 0.06521739130434782,
+          "confirmation_p95_us": 383441,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 59560000,
+          "observed_us": 59520000,
+          "false_positive_us": 560000,
+          "false_negative_us": 320000,
+          "coverage_fraction": 0.9993284083277367,
+          "error_fraction": 0.01478494623655914,
+          "window_mae": 0.0077815126050420165,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "09bb14aab307d0c89157965480ab74f23f30244e06b2d1f8b111f00c5c0a4755",
+        "frames": 746,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "54c49a0f966b9e333ca9f3c24e052631486b6bbd1a8f4da74a959800867fd698",
+          "tp": 42,
+          "fp": 1,
+          "fn_count": 4,
+          "f1": 0.9438202247191011,
+          "count_wape": 0.06521739130434782,
+          "confirmation_p95_us": 383441,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 59560000,
+          "observed_us": 59560000,
+          "false_positive_us": 560000,
+          "false_negative_us": 320000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.014775016789791807,
+          "window_mae": 0.007751065643648765,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40712": {
+      "source": "MVI_40712",
+      "first_frame": 1,
+      "last_frame": 2400,
+      "reference_crossings": 27,
+      "endpoint": {
+        "frame": 2400,
+        "seq": 1201,
+        "pts_us": 95960000,
+        "boxes": 29,
+        "image_sha256": "2d646f83d847df3c5ef9e23d0715fc1561f387732606e1c62aec4ad09308b31a",
+        "row_sha256": "b4df27a1e64da10610a18444f27538341a253476fc393371b5e498446a78c7fd"
+      },
+      "before": {
+        "recording_sha256": "25cb038686ba8425430a1808c40a1f07d9bfc684fddae5d77184448f76bfceec",
+        "frames": 1200,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "45d04a67a61e751e607a4706e2b059de758eefeb19199f195b88535638786fe3",
+          "tp": 25,
+          "fp": 0,
+          "fn_count": 2,
+          "f1": 0.9615384615384616,
+          "count_wape": 0.07407407407407407,
+          "confirmation_p95_us": 397357,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 95960000,
+          "observed_us": 95920000,
+          "false_positive_us": 440000,
+          "false_negative_us": 680000,
+          "coverage_fraction": 0.9995831596498541,
+          "error_fraction": 0.011676396997497914,
+          "window_mae": 0.0024000000000000002,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "6a30775ea2c04cf9975573e7b5ff4c7de29adbf08862dfbafaf4146a83b31347",
+        "frames": 1201,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "45d04a67a61e751e607a4706e2b059de758eefeb19199f195b88535638786fe3",
+          "tp": 25,
+          "fp": 0,
+          "fn_count": 2,
+          "f1": 0.9615384615384616,
+          "count_wape": 0.07407407407407407,
+          "confirmation_p95_us": 397357,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 95960000,
+          "observed_us": 95960000,
+          "false_positive_us": 440000,
+          "false_negative_us": 680000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.011671529804085035,
+          "window_mae": 0.0024000000000000002,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40714": {
+      "source": "MVI_40714",
+      "first_frame": 1,
+      "last_frame": 1180,
+      "reference_crossings": 20,
+      "endpoint": {
+        "frame": 1180,
+        "seq": 591,
+        "pts_us": 47160000,
+        "boxes": 20,
+        "image_sha256": "87e37ff66d5e86c982f33861d3865320ff10fc9799e8ad479e7890c8faa8d191",
+        "row_sha256": "7bd7a4df4a251f593be2ac434a1419f5aad6d34958f42a871433e7391eac2660"
+      },
+      "before": {
+        "recording_sha256": "b591fad5dd9219a4c4f5dccb2f869b529a2a39ff5ee2b30d007da55fa3bc54e7",
+        "frames": 590,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "d548d3c349cc356f7db5c060f5b4171f1464b1df8e8560f834cc6f61b259679b",
+          "tp": 16,
+          "fp": 1,
+          "fn_count": 4,
+          "f1": 0.8648648648648649,
+          "count_wape": 0.15,
+          "confirmation_p95_us": 879457,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 47160000,
+          "observed_us": 47120000,
+          "false_positive_us": 200000,
+          "false_negative_us": 80000,
+          "coverage_fraction": 0.9991518235793045,
+          "error_fraction": 0.005942275042444821,
+          "window_mae": 0.007217977528089887,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "1fa089f63058c9714ace6a046fdf3ca0b153050d30bc6df9c07de1f24e6ac9dd",
+        "frames": 591,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "d548d3c349cc356f7db5c060f5b4171f1464b1df8e8560f834cc6f61b259679b",
+          "tp": 16,
+          "fp": 1,
+          "fn_count": 4,
+          "f1": 0.8648648648648649,
+          "count_wape": 0.15,
+          "confirmation_p95_us": 879457,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 47160000,
+          "observed_us": 47160000,
+          "false_positive_us": 200000,
+          "false_negative_us": 80000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.005937234944868533,
+          "window_mae": 0.00718659217877095,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40851": {
+      "source": "MVI_40851",
+      "first_frame": 1,
+      "last_frame": 1140,
+      "reference_crossings": 16,
+      "endpoint": {
+        "frame": 1140,
+        "seq": 571,
+        "pts_us": 45560000,
+        "boxes": 17,
+        "image_sha256": "e4d6b6aeda4f56f34d252efc9b139d64ea3ba324b4d3417bd4e7f1486492f215",
+        "row_sha256": "2a3403f832a58a28432a0a3e91f35aead63e2e65c64bb8412046cb0e205d63be"
+      },
+      "before": {
+        "recording_sha256": "bfed92c5f53bf8229f0b39669d31d08243e9687c39456671ecb85ecdbffc3ee3",
+        "frames": 570,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "2d47119ca7e65fb88adee2a32d9d59d995291179ba573aaea5fc8894640c9e92",
+          "tp": 16,
+          "fp": 2,
+          "fn_count": 0,
+          "f1": 0.9411764705882353,
+          "count_wape": 0.125,
+          "confirmation_p95_us": 239328,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 45560000,
+          "observed_us": 45520000,
+          "false_positive_us": 2760000,
+          "false_negative_us": 920000,
+          "coverage_fraction": 0.9991220368744512,
+          "error_fraction": 0.08084358523725835,
+          "window_mae": 0.039049275362318836,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "5664379a57844f10af7a4524ce18cd714ab5ba2317dfacd07dd80c18b689f3e4",
+        "frames": 571,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "2d47119ca7e65fb88adee2a32d9d59d995291179ba573aaea5fc8894640c9e92",
+          "tp": 16,
+          "fp": 2,
+          "fn_count": 0,
+          "f1": 0.9411764705882353,
+          "count_wape": 0.125,
+          "confirmation_p95_us": 239328,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 45560000,
+          "observed_us": 45560000,
+          "false_positive_us": 2760000,
+          "false_negative_us": 920000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.08077260755048288,
+          "window_mae": 0.0390388489208633,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40852": {
+      "source": "MVI_40852",
+      "first_frame": 1,
+      "last_frame": 1150,
+      "reference_crossings": 24,
+      "endpoint": {
+        "frame": 1150,
+        "seq": 576,
+        "pts_us": 45960000,
+        "boxes": 24,
+        "image_sha256": "a396a695c94de5031d5deb4a4e74870f204da8b6938ba7ae08afa3526eae54cb",
+        "row_sha256": "701b28a20f6a035d97f336a8c7a1df580a98c3c47f6bc0a2a2faac930f3c0554"
+      },
+      "before": {
+        "recording_sha256": "bb58515d097ac2dfe97a880224ff3b5984cc433517e50cee53b13a48c5d93b45",
+        "frames": 575,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "16719968018a554abee684570c61e97381a458d3e4c21ec4b5dfdf2f63eb7c93",
+          "tp": 24,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 525940,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 45960000,
+          "observed_us": 45920000,
+          "false_positive_us": 1320000,
+          "false_negative_us": 1160000,
+          "coverage_fraction": 0.999129677980853,
+          "error_fraction": 0.05400696864111498,
+          "window_mae": 0.008,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "06b662e97b7dc740ed91caad8790d8b7e1e3b8c1c818dd65251470a8e312b5a2",
+        "frames": 576,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "16719968018a554abee684570c61e97381a458d3e4c21ec4b5dfdf2f63eb7c93",
+          "tp": 24,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 525940,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 45960000,
+          "observed_us": 45960000,
+          "false_positive_us": 1320000,
+          "false_negative_us": 1160000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.053959965187119235,
+          "window_mae": 0.008,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40853": {
+      "source": "MVI_40853",
+      "first_frame": 1,
+      "last_frame": 1590,
+      "reference_crossings": 10,
+      "endpoint": {
+        "frame": 1590,
+        "seq": 796,
+        "pts_us": 63560000,
+        "boxes": 28,
+        "image_sha256": "8975164276a73bee7f4062e4d99be5bccc54031f7fcd79bc3863f97ae12402c1",
+        "row_sha256": "bb712b46547ad0a9c74297fb4ae2265baaf5b6150e7452d3b88e6ddde53ff0a3"
+      },
+      "before": {
+        "recording_sha256": "5ccfe3cb9c96bb017adbf631cd7399972abb5922166b77f25b94a5bf2b39b55e",
+        "frames": 795,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "ca6b91aca5532fcf603f6b066be688ba8ee7d6851d29813cc0c6697166c0f301",
+          "tp": 10,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 485137,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 63560000,
+          "observed_us": 63520000,
+          "false_positive_us": 640000,
+          "false_negative_us": 3880000,
+          "coverage_fraction": 0.9993706733794839,
+          "error_fraction": 0.07115869017632241,
+          "window_mae": 0.04848051948051948,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "986b03ac068454324ad7bfffc8b73fa9bd1861098da9d39f1398e1c6816ee356",
+        "frames": 796,
+        "passed": true,
+        "crossings": {
+          "bundle_id": "ca6b91aca5532fcf603f6b066be688ba8ee7d6851d29813cc0c6697166c0f301",
+          "tp": 10,
+          "fp": 0,
+          "fn_count": 0,
+          "f1": 1,
+          "count_wape": 0,
+          "confirmation_p95_us": 485137,
+          "crossings_absolute": true,
+          "joint_absolute": true
+        },
+        "crossings_passed": true,
+        "occupancy": {
+          "labelled_us": 63560000,
+          "observed_us": 63560000,
+          "false_positive_us": 640000,
+          "false_negative_us": 3880000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.0711139081183134,
+          "window_mae": 0.04846227929373997,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    },
+    "MVI_40854": {
+      "source": "MVI_40854",
+      "first_frame": 1,
+      "last_frame": 1195,
+      "reference_crossings": 54,
+      "endpoint": null,
+      "before": {
+        "recording_sha256": "570afab787be07de29f4cbe9f176dbefb08fd0584a754a14076ba828cf80f812",
+        "frames": 598,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "b6bca991a2e9cc67f8ebe50ee4ad0e5c5996493baa8a1c019e51e36e73112cde",
+          "tp": 47,
+          "fp": 0,
+          "fn_count": 7,
+          "f1": 0.9306930693069307,
+          "count_wape": 0.12962962962962962,
+          "confirmation_p95_us": 244804,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 47760000,
+          "observed_us": 47760000,
+          "false_positive_us": 2200000,
+          "false_negative_us": 1440000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.076214405360134,
+          "window_mae": 0.01703092783505155,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "after": {
+        "recording_sha256": "570afab787be07de29f4cbe9f176dbefb08fd0584a754a14076ba828cf80f812",
+        "frames": 598,
+        "passed": false,
+        "crossings": {
+          "bundle_id": "b6bca991a2e9cc67f8ebe50ee4ad0e5c5996493baa8a1c019e51e36e73112cde",
+          "tp": 47,
+          "fp": 0,
+          "fn_count": 7,
+          "f1": 0.9306930693069307,
+          "count_wape": 0.12962962962962962,
+          "confirmation_p95_us": 244804,
+          "crossings_absolute": false,
+          "joint_absolute": false
+        },
+        "crossings_passed": false,
+        "occupancy": {
+          "labelled_us": 47760000,
+          "observed_us": 47760000,
+          "false_positive_us": 2200000,
+          "false_negative_us": 1440000,
+          "coverage_fraction": 1,
+          "error_fraction": 0.076214405360134,
+          "window_mae": 0.01703092783505155,
+          "passed": true,
+          "failed_checks": []
+        }
+      },
+      "recovered": 0,
+      "lost": 0
+    }
+  },
+  "passed": false
+}

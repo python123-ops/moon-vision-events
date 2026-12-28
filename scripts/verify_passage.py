@@ -26,15 +26,17 @@ def width_sources():
 
 
 def load_reference(args, root, suffix):
-    series = {12: "passage", 13: "width", 14: "refine"}[args.base]
-    reference = crossings.read_json(root / f"{series}-{suffix}-v{args.base}.json")
+    # At 80 ms between frames the high-rate path in schema 15 cannot run.
+    version = 14 if args.base == 15 else args.base
+    series = {12: "passage", 13: "width", 14: "refine"}[version]
+    reference = crossings.read_json(root / f"{series}-{suffix}-v{version}.json")
     expected = {"detector": args.detector, "model_sha256": holdout.MODEL_DIGESTS[args.detector],
-                "baseline_schema": args.base - 1, "candidate_schema": args.base,
+                "baseline_schema": version - 1, "candidate_schema": version,
                 "stride": holdout.STRIDE, "hold_ms": queue.HOLD_MS,
                 "crossing_limits": holdout.LIMITS, "occupancy_limits": live.OCCUPANCY_LIMITS}
     scenes = {name for names in GROUPS.values() for name in names}
     if any(reference[k] != v for k, v in expected.items()) or set(reference["scenes"]) != scenes:
-        raise ValueError(f"unexpected schema {args.base} baseline")
+        raise ValueError(f"unexpected schema {version} baseline")
     if args.base >= 13 and (reference["width_sources"] != width_sources()
                             or set(reference["width_fits"]) != set(WIDTH_PAIRS)):
         raise ValueError("unexpected width calibration sources")
@@ -144,6 +146,13 @@ def score(report, side, area):
             "crossings_absolute": absolute, "joint_absolute": absolute and area["passed"]}
 
 
+def at_fixed_rate(pinned, bundle_id):
+    """Keep the v14 measurements and compare v15 with its own configuration ID."""
+    if holdout.STRIDE != 2 or ua.FPS != 25 or pinned["candidate"]["bundle_id"] == bundle_id:
+        raise ValueError("expected a distinct bundle on the frozen 12.5 fps timeline")
+    return pinned | {"candidate": pinned["candidate"] | {"bundle_id": bundle_id}}
+
+
 def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinned=None, profile=None,
              stride=holdout.STRIDE):
     recording, _, _, ignored = inputs
@@ -177,6 +186,8 @@ def evaluate(args, work, group, name, inputs, expected, *, pinned_day=None, pinn
            "occupancy": current | {"passed": region["passed"], "failed_checks": region["failed_checks"]}}
     if args.base >= 12:
         fields = ("group", "frames", "mask_count", "recording_sha256", "data_fingerprint")
+        if args.base == 15 and stride == 2:
+            pinned = at_fixed_rate(pinned, before["bundle_id"])
         if args.base == 14 and stride == 1:
             # The archived v14 metrics only apply to stride 2. Keep the exact same camera bundle at 25 fps.
             if before["bundle_id"] != pinned["candidate"]["bundle_id"] or len(ignored) != pinned["mask_count"]:
@@ -236,7 +247,7 @@ def run(args):
             reference = load_reference(args, root, suffix)
             profiles = width_sources()
             # Keep schema 13's calibration fixed when only the crossing algorithm changes.
-            fits = reference["width_fits"] if base == 13 else fit_widths(args, archive, work)
+            fits = reference["width_fits"] if base >= 13 else fit_widths(args, archive, work)
             options = {"width_fits": fits, "width_sources": profiles}
         for group, names in GROUPS.items():
             for name, spec in names.items():
@@ -251,7 +262,7 @@ def run(args):
                     inputs = recording, labels, truth, ignored
                     pinned_day = full, prior["scenes"][name]
                     expected = full["v10"]["crossings"]
-                if base == 13 and name in WIDTH_PAIRS:
+                if base >= 13 and name in WIDTH_PAIRS:
                     validate_fit(fits[name], name, work)
                 scenes[name] = evaluate(args, work, group, name, inputs, expected, pinned_day=pinned_day,
                                         pinned=reference["scenes"][name] if base >= 12 else None,
@@ -275,6 +286,8 @@ def main():
     parser.set_defaults(base=11)
     modes.add_argument("--width", dest="base", action="store_const", const=12,
                        help="compare schemas 12 and 13 with two frozen camera pairs")
+    modes.add_argument("--opening", dest="base", action="store_const", const=15,
+                       help="compare schemas 15 and 16 on the original 22 recordings")
     modes.add_argument("--refine", dest="base", action="store_const", const=13,
                        help="compare schemas 13 and 14 without changing camera filters or occupancy")
     parser.add_argument("--archive", required=True, type=Path, help="UA-DETRAC original ZIP, test XML ZIP or directory")

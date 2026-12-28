@@ -1,0 +1,1623 @@
+{
+  "schema_version": 1,
+  "data_fingerprint": "08b311621d6dd4149fcc289c7b5f3257252358d10fe1485e98ea35d7d314d2c5",
+  "frames": 1200,
+  "baseline_bundle_id": "c3dd35687ac72dc19760ed96c7763db9d9c953fbaa0c0e82b158ff01eebf254e",
+  "candidate_bundle_id": "45d04a67a61e751e607a4706e2b059de758eefeb19199f195b88535638786fe3",
+  "baseline_gap_count": 0,
+  "candidate_gap_count": 0,
+  "event_tolerance_us": 500000,
+  "minimum_f1": 0.9,
+  "maximum_count_wape": 0.1,
+  "absolute_limits_met": true,
+  "max_metric_regression": 0.02,
+  "passed": true,
+  "overall_regression": false,
+  "regressed_scenes": [],
+  "baseline_confirmation_delay_us": {
+    "samples": 24,
+    "p50": "158326",
+    "p95": "397357",
+    "max": "410563"
+  },
+  "candidate_confirmation_delay_us": {
+    "samples": 25,
+    "p50": "158592",
+    "p95": "397357",
+    "max": "410563"
+  },
+  "baseline": {
+    "score": {
+      "tp": 24,
+      "fp": 0,
+      "fn_count": 3,
+      "precision": 1,
+      "recall": 0.8888888888888888,
+      "f1": 0.9411764705882353,
+      "count_wape": 0.1111111111111111
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "metrics": {
+          "tp": 24,
+          "fp": 0,
+          "fn_count": 3,
+          "precision": 1,
+          "recall": 0.8888888888888888,
+          "f1": 0.9411764705882353,
+          "count_wape": 0.1111111111111111
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2866625"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2841282"
+        },
+        "offset_us": "-25343"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10000000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "9963309"
+        },
+        "offset_us": "-36691"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10569225"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10561674"
+        },
+        "offset_us": "-7551"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11648015"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11654228"
+        },
+        "offset_us": "6213"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14600000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14609407"
+        },
+        "offset_us": "9407"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16280000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16259699"
+        },
+        "offset_us": "-20301"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18760000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18738691"
+        },
+        "offset_us": "-21309"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22593525"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22582034"
+        },
+        "offset_us": "-11491"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23888854"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23860035"
+        },
+        "offset_us": "-28819"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24666719"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24653054"
+        },
+        "offset_us": "-13665"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26700000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26690800"
+        },
+        "offset_us": "-9200"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27857124"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27841408"
+        },
+        "offset_us": "-15716"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28400000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28367236"
+        },
+        "offset_us": "-32764"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29720000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29682609"
+        },
+        "offset_us": "-37391"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30416719"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30404077"
+        },
+        "offset_us": "-12642"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "35033281"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "34979889"
+        },
+        "offset_us": "-53392"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39080000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39029437"
+        },
+        "offset_us": "-50563"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41133333"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41087487"
+        },
+        "offset_us": "-45846"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41200000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41153354"
+        },
+        "offset_us": "-46646"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48100000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48126563"
+        },
+        "offset_us": "26563"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50777708"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50757225"
+        },
+        "offset_us": "-20483"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61883281"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61762643"
+        },
+        "offset_us": "-120638"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71174971"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71117632"
+        },
+        "offset_us": "-57339"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87028533"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87007146"
+        },
+        "offset_us": "-21387"
+      }
+    ],
+    "missing": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "55985"
+      },
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "67233438"
+      },
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "94200000"
+      }
+    ],
+    "added": []
+  },
+  "candidate": {
+    "score": {
+      "tp": 25,
+      "fp": 0,
+      "fn_count": 2,
+      "precision": 1,
+      "recall": 0.9259259259259259,
+      "f1": 0.9615384615384616,
+      "count_wape": 0.07407407407407407
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "metrics": {
+          "tp": 25,
+          "fp": 0,
+          "fn_count": 2,
+          "precision": 1,
+          "recall": 0.9259259259259259,
+          "f1": 0.9615384615384616,
+          "count_wape": 0.07407407407407407
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "55985"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "31425"
+        },
+        "offset_us": "-24560"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2866625"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2841282"
+        },
+        "offset_us": "-25343"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10000000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "9963309"
+        },
+        "offset_us": "-36691"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10569225"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10561674"
+        },
+        "offset_us": "-7551"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11648015"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11654228"
+        },
+        "offset_us": "6213"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14600000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14609407"
+        },
+        "offset_us": "9407"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16280000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16259699"
+        },
+        "offset_us": "-20301"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18760000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18738691"
+        },
+        "offset_us": "-21309"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22593525"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22582034"
+        },
+        "offset_us": "-11491"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23888854"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23860035"
+        },
+        "offset_us": "-28819"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24666719"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24653054"
+        },
+        "offset_us": "-13665"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26700000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26690800"
+        },
+        "offset_us": "-9200"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27857124"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27841408"
+        },
+        "offset_us": "-15716"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28400000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28367236"
+        },
+        "offset_us": "-32764"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29720000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29682609"
+        },
+        "offset_us": "-37391"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30416719"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30404077"
+        },
+        "offset_us": "-12642"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "35033281"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "34979889"
+        },
+        "offset_us": "-53392"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39080000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39029437"
+        },
+        "offset_us": "-50563"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41133333"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41087487"
+        },
+        "offset_us": "-45846"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41200000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41153354"
+        },
+        "offset_us": "-46646"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48100000"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48126563"
+        },
+        "offset_us": "26563"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50777708"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50757225"
+        },
+        "offset_us": "-20483"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61883281"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61762643"
+        },
+        "offset_us": "-120638"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71174971"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71117632"
+        },
+        "offset_us": "-57339"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87028533"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87007146"
+        },
+        "offset_us": "-21387"
+      }
+    ],
+    "missing": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "67233438"
+      },
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "94200000"
+      }
+    ],
+    "added": []
+  },
+  "changes": {
+    "score": {
+      "tp": 24,
+      "fp": 1,
+      "fn_count": 0,
+      "precision": 0.96,
+      "recall": 1,
+      "f1": 0.9795918367346939,
+      "count_wape": 0.041666666666666664
+    },
+    "scenes": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "metrics": {
+          "tp": 24,
+          "fp": 1,
+          "fn_count": 0,
+          "precision": 0.96,
+          "recall": 1,
+          "f1": 0.9795918367346939,
+          "count_wape": 0.041666666666666664
+        }
+      }
+    ],
+    "matched": [
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2841282"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "2841282"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "9963309"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "9963309"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10561674"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "10561674"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11654228"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "11654228"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14609407"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "14609407"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16259699"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "16259699"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18738691"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "18738691"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22582034"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "22582034"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23860035"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "23860035"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24653054"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "24653054"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26690800"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "26690800"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27841408"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "27841408"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28367236"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "28367236"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29682609"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "29682609"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30404077"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "30404077"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "34979889"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "34979889"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39029437"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "39029437"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41087487"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41087487"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41153354"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "41153354"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48126563"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "48126563"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50757225"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "50757225"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61762643"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "61762643"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71117632"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "71117632"
+        },
+        "offset_us": "0"
+      },
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87007146"
+        },
+        "candidate": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "87007146"
+        },
+        "offset_us": "0"
+      }
+    ],
+    "missing": [],
+    "added": [
+      {
+        "camera_id": "mvi_40712",
+        "session_id": "mvi_40712",
+        "rule_id": 1,
+        "direction": "right_to_left",
+        "pts_us": "31425"
+      }
+    ]
+  },
+  "reference_changes": {
+    "matched_by_both": 24,
+    "missed_by_both": 2,
+    "lost": [],
+    "recovered": [
+      {
+        "reference": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "55985"
+        },
+        "observed": {
+          "camera_id": "mvi_40712",
+          "session_id": "mvi_40712",
+          "rule_id": 1,
+          "direction": "right_to_left",
+          "pts_us": "31425"
+        },
+        "offset_us": "-24560",
+        "evidence": {
+          "event_id": "37f13df327d9498e6ac450de844b7c2fd3421e6304c509a729a01122e35508e3",
+          "track_id": 1,
+          "segment_first_seq": 1,
+          "evidence_from_seq": 1,
+          "evidence_to_seq": 6,
+          "confirmation_xyxy": [
+            48.234561920166016,
+            298.8073425292969,
+            172.41998291015625,
+            390.6045227050781
+          ]
+        }
+      }
+    ],
+    "baseline_unmatched": [],
+    "candidate_unmatched": []
+  },
+  "width_rejected": {
+    "baseline": "0",
+    "candidate": "0"
+  },
+  "width_filters": {
+    "baseline": null,
+    "candidate": null
+  },
+  "timing_review": [],
+  "kind": "camera.audit",
+  "negative_control": false,
+  "crossings_passed": true,
+  "occupancy": {
+    "camera_id": "mvi_40712",
+    "session_id": "mvi_40712",
+    "start_us": "0",
+    "end_us": "95960000",
+    "recording_fingerprint": "45d290dd089ab35f4894606c2f5645aa106a122c0d5c5951fda0d47dec191523",
+    "minimum_coverage_fraction": 0.99,
+    "maximum_error_fraction": 0.1,
+    "maximum_window_mae": 0.1,
+    "max_metric_regression": 0.02,
+    "regions": [
+      {
+        "region_id": 1,
+        "baseline": {
+          "labelled_us": "95960000",
+          "observed_us": "95920000",
+          "false_positive_us": "440000",
+          "false_negative_us": "680000",
+          "coverage_fraction": 0.9995831596498541,
+          "error_fraction": 0.011676396997497914,
+          "observed_windows": 10,
+          "window_mae": 0.0024000000000000002,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "200000",
+              "false_negative_us": "360000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "160000",
+              "false_negative_us": "160000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "80000",
+              "false_negative_us": "160000"
+            }
+          ],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "200000",
+              "false_negative_us": "360000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "80000",
+              "false_negative_us": "160000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "160000",
+              "false_negative_us": "160000"
+            }
+          ]
+        },
+        "candidate": {
+          "labelled_us": "95960000",
+          "observed_us": "95920000",
+          "false_positive_us": "440000",
+          "false_negative_us": "680000",
+          "coverage_fraction": 0.9995831596498541,
+          "error_fraction": 0.011676396997497914,
+          "observed_windows": 10,
+          "window_mae": 0.0024000000000000002,
+          "worst_false_positive_windows": [
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "200000",
+              "false_negative_us": "360000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "160000",
+              "false_negative_us": "160000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "80000",
+              "false_negative_us": "160000"
+            }
+          ],
+          "worst_false_negative_windows": [
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "10000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "200000",
+              "false_negative_us": "360000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "0",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "80000",
+              "false_negative_us": "160000"
+            },
+            {
+              "camera_id": "mvi_40712",
+              "session_id": "mvi_40712",
+              "region_id": 1,
+              "window_start_us": "20000000",
+              "window_us": "10000000",
+              "observed_us": "10000000",
+              "false_positive_us": "160000",
+              "false_negative_us": "160000"
+            }
+          ]
+        },
+        "failed_checks": [],
+        "passed": true
+      }
+    ],
+    "passed": true
+  }
+}

@@ -54,7 +54,10 @@ def rate_changes(slow, fast):
 
 def run(args):
     root = crossings.ROOT / "verification"
-    reference = passage.load_reference(args, root, args.detector.split("-")[-1])
+    suffix = args.detector.split("-")[-1]
+    reference = passage.load_reference(args, root, suffix)
+    if args.base == 15:
+        frozen = crossings.read_json(root / f"rate-{suffix}-v15.json")["scenes"]
     night = crossings.read_json(root / "night-v10.json")
     digest = holdout.MODEL_DIGESTS[args.detector]
     if (night["model_sha256"][args.detector] != digest or set(night["sources"]) != set(ua.LABELS)
@@ -79,7 +82,11 @@ def run(args):
                 if name in fits:
                     passage.validate_fit(fits[name], name, work)
                 profile = fits[profiles[name]]["width_filter"] if name in profiles else None
-                row = passage.evaluate(args, work, "night", name, inputs, None, pinned=reference["scenes"][name],
+                pinned = reference["scenes"][name]
+                if args.base == 15 and stride == 1:
+                    previous = frozen[key][name]
+                    pinned = previous | {"occupancy": {k: previous["occupancy"][k] for k in pinned["occupancy"]}}
+                row = passage.evaluate(args, work, "night", name, inputs, None, pinned=pinned,
                                        profile=profile, stride=stride)
                 audit = work / f"{name}.json"
                 report = crossings.read_json(audit)
@@ -87,6 +94,9 @@ def run(args):
                 stats = occupancy_stats(report["occupancy"], inputs[1], row["frames"], stride)
                 for field in ("occupancy", "baseline_occupancy"):
                     row[field].update(stats)
+                if args.base == 15 and (row["baseline"] != frozen[key][name]["candidate"]
+                                        or row["baseline_occupancy"] != frozen[key][name]["occupancy"]):
+                    raise ValueError(f"schema 15 {key} baseline changed for {name}")
                 row["audit_sha256"] = live.sha256(audit)
                 row["recording_fingerprint"] = report["occupancy"]["recording_fingerprint"]
                 scenes[key][name] = row
@@ -112,7 +122,7 @@ def run(args):
             for name in ua.LABELS:
                 shutil.copyfile(Path(temp) / key / f"{name}.json", dest / f"{name}.json")
     return {"detector": args.detector, "model_sha256": digest, "source_fps": ua.FPS, "hold_ms": queue.HOLD_MS,
-            "baseline_schema": 14, "candidate_schema": 15, "crossing_limits": holdout.LIMITS,
+            "baseline_schema": args.base, "candidate_schema": args.base + 1, "crossing_limits": holdout.LIMITS,
             "occupancy_limits": live.OCCUPANCY_LIMITS, "width_sources": profiles, "width_fits": fits,
             "sources": sources, "summary": summary, "scenes": scenes, "rate_changes": changes,
             "passed": all(row["passed"] for row in summary.values())}
@@ -121,6 +131,8 @@ def run(args):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.set_defaults(base=14)
+    parser.add_argument("--opening", dest="base", action="store_const", const=15,
+                        help="compare schemas 15 and 16 against both archived sampling rates")
     parser.add_argument("--archive", type=Path, required=True, help="UA-DETRAC ZIP, test XML ZIP or directory")
     parser.add_argument("--night-recordings", type=Path, required=True, help="original 25 fps verify_night recordings")
     parser.add_argument("--detector", required=True, choices=tuple(holdout.MODEL_DIGESTS))
