@@ -31,7 +31,8 @@ COPY scripts scripts/
 COPY examples examples/
 COPY web web/
 COPY verification/negative-v10.json verification/queue-audit-v11.json verification/slow-audit-v12.json \
-     verification/width-audit-v13.json verification/refine-audit-v14.json verification/bus-review-v17.json verification/
+     verification/width-audit-v13.json verification/refine-audit-v14.json verification/bus-review-v17.json \
+     verification/latency-v18.json verification/
 USER 10001:10001
 EXPOSE 8787
 ENTRYPOINT ["/usr/local/bin/moon-vision-events"]

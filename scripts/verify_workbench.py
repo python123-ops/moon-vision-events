@@ -175,6 +175,10 @@ def check(page, args):
                                          "buffer": json.dumps(broken).encode()})
     page.wait_for_selector("#compare-notice:not(:empty)")
     assert not page.locator("#report").is_visible()
+    page.set_input_files("#comparison", Path("verification/entry-audit-v18.json"))
+    page.wait_for_function("document.querySelector('#change-rows').innerText.includes('00:35.680')")
+    assert page.locator("#verdict").text_content() == "候选版本通过"
+    assert page.locator("#change-rows tr").count() == 3
     for kind, change, passed in (("occupied", "88.99% → 0.12%", True), ("empty", "2.19% → 99.80%", False)):
         page.set_input_files("#comparison", Path(f"verification/presence-{kind}-v10.json"))
         page.wait_for_function("text => document.querySelector('#audit-regions').innerText.includes(text)", arg=change)
@@ -249,6 +253,31 @@ def check(page, args):
     page.wait_for_selector("#inspect-body")
     assert "0/1 台机位通过" in page.locator("#inspect-verdict").inner_text()
     assert detail.locator("td button").count() == 7
+    page.click("#inspect-latency")
+    page.wait_for_selector("#inspect-budget")
+    assert "确认超时" in page.locator("#inspect-checks").inner_text()
+    assert "933.760 ms" in page.locator("#inspect-line-rows").inner_text()
+    assert "1305.910 ms" in detail.inner_text() and "超过时限 2 次" in detail.inner_text()
+    assert "越线通过" in page.locator("#inspect-tags").inner_text()
+    assert "延迟未通过" in page.locator("#inspect-tags").inner_text()
+    detail.locator("td button").nth(1).click()
+    assert "00:33.680000" in page.locator("#inspect-video-note").inner_text()
+    if args.output:
+        page.screenshot(path=args.output / "departure.png", full_page=True, animations="disabled")
+    page.select_option("#inspect-threshold", "1")
+    page.wait_for_function("document.querySelector('#inspect-verdict').innerText.includes('可切换')")
+    assert not page.locator("#inspect-grid").is_visible()
+    assert "1000 ms" in page.locator("#inspect-limit").inner_text()
+    assert "0 / 1" in page.locator("#inspect-line-rows").inner_text()
+    strict, normal = json.loads(page.locator("#example-latency").text_content())
+    for altered in [dict(strict, max_p95_ms=1000), dict(normal, max_p95_ms=900)]:
+        inspection_files(altered)
+        page.wait_for_selector("#inspect-notice:not(:empty)")
+        assert not page.locator("#inspect-body").is_visible()
+    inspection_files(strict)
+    page.wait_for_selector("#inspect-grid")
+    assert not page.locator("#inspect-budget").is_visible()
+    assert "933.760 ms" in detail.inner_text()
     page.set_viewport_size({"width": 390, "height": 844})
     for view in ("shift", "live", "coverage", "inspection", "compare"):
         page.click(f"button[aria-controls={view}]")

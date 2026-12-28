@@ -64,11 +64,46 @@ summary = json.loads((root / "refine-summary.json").read_text())
 assert not summary["passed"] and summary["transitions"]["recovered"] == 1
 assert summary["transitions"]["lost"] == 0
 PY
-for schema in {1..17}; do
+for schema in {1..18}; do
   python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
 done
 python3 scripts/acceptance.py --check --output _build/verification/demo
 pilot=_build/verification/demo/pilot
+"$exe" audit "$pilot/v8.json" "$pilot/v9.json" "$pilot/pilot.ndjson" "$pilot/truth.json" \
+  "$pilot/occupancy.json" --with-confirmations > "$pilot/traced.json"
+"$exe" check-rollout --max-p95-ms 138 "$pilot/v8.json" "$pilot/v9.json" "$pilot/traced.json" > "$pilot/budget.json"
+for limit in 0 -1 1.5 2147483648; do
+  rc=0
+  "$exe" check-rollout --max-p95-ms "$limit" "$pilot/v8.json" "$pilot/v9.json" "$pilot/traced.json" \
+    > /dev/null 2>&1 || rc=$?
+  test "$rc" -eq 2
+done
+rc=0
+"$exe" check-rollout --max-p95-ms 138 "$pilot/v8.json" "$pilot/v9.json" "$pilot/audit.json" \
+  > /dev/null 2>&1 || rc=$?
+test "$rc" -eq 2
+for limit in 900 1000; do
+  rc=0
+  "$exe" check-rollout --max-p95-ms "$limit" examples/departure-v17.json examples/departure-v18.json \
+    verification/departure-audit-v18.json > "_build/verification/budget-$limit.json" || rc=$?
+  if [ "$limit" -eq 900 ]; then test "$rc" -eq 3; else test "$rc" -eq 0; fi
+done
+python3 - <<'PY'
+import json
+from pathlib import Path
+
+root = Path("_build/verification")
+pilot = json.loads((root / "demo/pilot/budget.json").read_bytes())
+assert pilot["cameras"][0]["lines"][0]["confirmation_delay_us"]["worst_p95"] == "137501"
+strict, normal = [json.loads((root / f"budget-{n}.json").read_bytes()) for n in (900, 1000)]
+assert [strict, normal] == json.loads(Path("verification/latency-v18.json").read_bytes())
+assert not strict["passed"] and normal["passed"]
+assert strict["cameras"][0]["failed_checks"] == ["confirmation_delay"]
+line, = strict["cameras"][0]["failed_clips"][0]["failed_lines"]
+delay = line["confirmation_delay_us"]
+assert delay["baseline"]["p95"] == "1305910" and delay["candidate"]["p95"] == "933760"
+PY
+"$exe" summarize verification/entry-audit-v18.json > _build/verification/entry-summary.json
 "$exe" summarize verification/settled-audit-v17.json > _build/verification/settled-summary.json
 python3 - "$pilot" <<'PY'
 import json
@@ -98,6 +133,9 @@ import json
 from pathlib import Path
 
 root = Path("_build/verification")
+entry = json.loads((root / "entry-summary.json").read_text())
+assert entry["passed"] and entry["transitions"]["lost"] == 0
+assert entry["baseline"]["fp"] == 2 and entry["candidate"]["fp"] == 1 and entry["candidate"]["tp"] == 16
 settled = json.loads((root / "settled-summary.json").read_text())
 assert settled["passed"] and settled["transitions"]["recovered"] == 2
 assert settled["transitions"]["lost"] == 0 and settled["candidate"]["tp"] == 18
@@ -123,7 +161,7 @@ cmp _build/verification/demo/acceptance.json verification/acceptance-v7.json
 python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
 python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
 python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-for schema in {8..17}; do
+for schema in {8..18}; do
   for suite in bundle-switch recovery; do
     python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
       --output "_build/verification/$suite-v$schema"
@@ -135,7 +173,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 
-for schema in range(12, 18):
+for schema in range(12, 19):
     for suite, archive in [("bundle-switch", "switch"), ("recovery", "recovery")]:
         current = json.loads(Path(f"_build/verification/{suite}-v{schema}/{suite}.json").read_text())
         original = json.loads(Path(f"verification/{archive}-v{schema}.json").read_text())
@@ -143,4 +181,4 @@ for schema in range(12, 18):
             assert 1 <= report.pop("logical_cpus_available") <= 4
         assert current == original, (suite, schema)
 PY
-echo "Acceptance checks passed for schemas 1 through 17."
+echo "Acceptance checks passed for schemas 1 through 18."

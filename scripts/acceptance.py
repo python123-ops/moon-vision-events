@@ -207,6 +207,7 @@ def demo_page(workspace, comparison, audit, include_clips, inspections):
     for tag, value in ((MARKER, comparison), (MARKER.replace("comparison", "audit"), audit),
                        (MARKER.replace("comparison", "inspection"), inspections),
                        (MARKER.replace("comparison", "bus"), json.loads(Path("verification/bus-review-v17.json").read_bytes())),
+                       (MARKER.replace("comparison", "latency"), json.loads(Path("verification/latency-v18.json").read_bytes())),
                        (MARKER.replace("comparison", "rain"), rain),
                        (MARKER.replace("comparison", "queue"), queue),
                        (MARKER.replace("comparison", "slow"), slow),

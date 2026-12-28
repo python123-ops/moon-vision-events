@@ -456,6 +456,7 @@
         <div class="tools action">
           <button id="inspect-demo" hidden>缺测样例</button>
           <button id="inspect-bus" hidden>公交车折返</button>
+          <button id="inspect-latency" hidden>排队起步</button>
           <label class="pick primary">导入验收 JSON<input type="file" id="inspect-files" accept=".json,application/json" multiple></label>
         </div>
       </div>
@@ -467,17 +468,22 @@
       <div class="report" id="inspect-body" hidden>
         <section class="panel">
           <div class="bar row">
-            <div class="tools"><h2 id="inspect-verdict"></h2><span class="muted" id="inspect-origin"></span></div>
+            <div class="tools"><h2 id="inspect-verdict"></h2><span class="muted" id="inspect-origin"></span>
+              <label id="inspect-budget" hidden>确认时限
+                <select id="inspect-threshold"><option value="0">900 ms</option><option value="1">1000 ms</option></select>
+              </label>
+            </div>
             <small class="mono" id="inspect-versions"></small>
           </div>
           <div class="body">
             <div class="row"><label class="tools">机位<select id="inspect-camera" aria-label="验收机位"></select></label>
             <p id="inspect-stat"></p></div>
             <p class="hint" id="inspect-checks"></p>
+            <p class="hint muted" id="inspect-limit" hidden></p>
           </div>
           <div class="table" id="inspect-lines">
             <table aria-label="逐线验收">
-              <thead><tr><th>计数线</th><th>参考越线</th><th>误计</th><th>漏计</th><th>超限片段</th><th>退化片段</th><th>判定</th></tr></thead>
+              <thead><tr><th>计数线</th><th>参考越线</th><th>误计</th><th>漏计</th><th>计数超限</th><th>退化片段</th><th id="inspect-worst" hidden>最慢片段 P95</th><th id="inspect-late" hidden>超时 / 有事件</th><th>判定</th></tr></thead>
               <tbody id="inspect-line-rows"></tbody>
             </table>
           </div>
@@ -545,6 +551,7 @@
   <script type="application/json" id="example-refine">null</script>
   <script type="application/json" id="example-inspection">null</script>
   <script type="application/json" id="example-bus">null</script>
+  <script type="application/json" id="example-latency">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -1556,7 +1563,7 @@
     // Pair locally imported evidence only with the exact camera, clip and candidate.
     function setupInspection() {
       const reasons = {
-        missing_audit: "缺少报告", untested_line: "缺少越线正例", crossing_limits: "越线未通过",
+        confirmation_delay: "确认超时", missing_audit: "缺少报告", untested_line: "缺少越线正例", crossing_limits: "越线未通过",
         occupancy_limits: "占用未通过", line_limits: "单线超限", line_regression: "单线退化"
       };
       const regionReasons = {
@@ -1591,7 +1598,46 @@
       const inLimits = s => s.tp + s.fn_count ? s.f1 >= .9 && s.count_wape <= .1 : !s.fp;
       const regressed = (a, b) => b.f1 + .02 < a.f1 || (a.count_wape != null && b.count_wape > a.count_wape + .02);
 
+      function validateDelay(line, clip, limit) {
+        const report = line.confirmation_delay_us;
+        if (report === undefined) return;
+        flag(limit && positive(report.over_limit) && list(report.slowest, 5) &&
+          report.slowest.length === Math.min(5, report.over_limit));
+        for (const side of ["baseline", "candidate"]) {
+          const s = report[side], times = [s.p50, s.p95, s.max];
+          flag(s.samples === line[side].tp + line[side].fp && (s.samples ?
+            times.every(microseconds) && Number(s.p50) <= Number(s.p95) && Number(s.p95) <= Number(s.max) &&
+              Number(s.max) <= span(clip) : times.every(t => t === null)));
+        }
+        const s = report.candidate;
+        flag(Number(s.p95) > limit && report.over_limit > Math.floor(s.samples / 20) && report.over_limit <= s.samples);
+        let last = Number(s.max);
+        for (const [i, e] of report.slowest.entries()) {
+          const delay = Number(e.confirmed_pts_us) - Number(e.pts_us);
+          flag(e.rule_id === line.rule_id && ["left_to_right", "right_to_left"].includes(e.direction) &&
+            microseconds(e.pts_us) && microseconds(e.confirmed_pts_us) && Number(e.pts_us) >= Number(clip.start_us) &&
+            Number(e.confirmed_pts_us) <= Number(clip.end_us) && delay > limit && delay <= last &&
+            (i !== 0 || delay === last) && (i !== Math.floor(s.samples / 20) || delay === Number(s.p95)));
+          last = delay;
+        }
+      }
+      function validateLineDelays(line, failed, audits, limit) {
+        const summary = line.confirmation_delay_us;
+        if (!limit) {
+          flag(summary === undefined);
+          return false;
+        }
+        const delays = failed.filter(l => l.confirmation_delay_us).map(l => Number(l.confirmation_delay_us.candidate.p95));
+        flag(count(summary.measured_clips) && summary.measured_clips <= audits &&
+          summary.exceeded_clips === delays.length && delays.length <= summary.measured_clips &&
+          (summary.measured_clips ? microseconds(summary.worst_p95) : summary.worst_p95 === null) &&
+          (delays.length ? Math.max(...delays) === Number(summary.worst_p95) : Number(summary.worst_p95) <= limit));
+        return delays.length > 0;
+      }
+
       function validateBatch(r) {
+        flag(r.schema_version === 2 ? positive(r.max_p95_ms) && r.max_p95_ms <= 2147483647 : r.max_p95_ms === undefined);
+        const limit = (r.max_p95_ms || 0) * 1000;
         flag(hash(r.baseline_bundle_id) && hash(r.candidate_bundle_id) && r.baseline_bundle_id !== r.candidate_bundle_id &&
           list(r.cameras, 16) && r.cameras.length && keys(r.cameras, "camera_id") &&
           positive(r.audits) && r.audits <= 256 && r.total_cameras === r.cameras.length);
@@ -1615,7 +1661,8 @@
             for (const l of clip.failed_lines) {
               flag(c.lines.some(x => x.rule_id === l.rule_id) && paired(l.baseline, l.candidate) &&
                 l.absolute_limits_met === inLimits(l.candidate) && l.regression === regressed(l.baseline, l.candidate) &&
-                (l.regression || !l.absolute_limits_met));
+                (l.regression || !l.absolute_limits_met || l.confirmation_delay_us));
+              validateDelay(l, clip, limit);
             }
             for (const a of clip.failed_regions) {
               flag(positive(a.region_id) && list(a.failed_checks, 6) && a.failed_checks.length &&
@@ -1633,6 +1680,7 @@
             if (!line.references) checks.push("untested_line");
             if (line.outside_limits) checks.push("line_limits");
             if (line.regressions) checks.push("line_regression");
+            if (validateLineDelays(line, bad, c.audits, limit)) checks.push("confirmation_delay");
             flag(same(line.failed_checks, checks));
             checks.forEach(k => failures.add(k));
           }
@@ -1696,7 +1744,8 @@
       }
 
       function collect(reports) {
-        flag(list(reports, 513) && reports.length && reports.every(r => r.schema_version === 1));
+        flag(list(reports, 513) && reports.length && reports.every(r => r.schema_version === 1 ||
+          (r.kind === "camera.rollout" && r.schema_version === 2)));
         const batches = reports.filter(r => r.kind === "camera.rollout");
         flag(batches.length <= 1);
         const batch = batches[0];
@@ -1849,6 +1898,27 @@
         }
       }
 
+      const delayText = us => us == null ? "无样本" : (Number(us) / 1000).toFixed(3) + " ms";
+      function drawDelay(line) {
+        const timing = line.confirmation_delay_us;
+        const stats = table("计数线 " + line.rule_id + " · 确认延迟", ["配置", "事件数", "P50", "P95", "最长"]);
+        for (const side of ["baseline", "candidate"]) {
+          const row = stats.insertRow(), s = timing[side];
+          cell(row, side === "baseline" ? "基线" : "候选");
+          cell(row, s.samples);
+          for (const us of [s.p50, s.p95, s.max]) cell(row, delayText(us), "mono");
+        }
+        const rows = table("超过时限 " + timing.over_limit + " 次 · 最慢 " + timing.slowest.length + " 次",
+          ["越线时刻", "确认时刻", "等待", "方向"]);
+        for (const e of timing.slowest) {
+          const row = rows.insertRow();
+          stamp(row, e.pts_us);
+          stamp(row, e.confirmed_pts_us);
+          cell(row, delayText(Number(e.confirmed_pts_us) - Number(e.pts_us)), "warning mono");
+          direction(row, e.direction);
+        }
+      }
+
       function openClip(batch, {clip, area, misses}) {
         releaseFilm();
         targetUs = clip.start_us;
@@ -1866,9 +1936,13 @@
           const s = clip.candidate;
           text("inspect-issue", "候选命中 " + s.tp + " 次，误计 " + s.fp + " 次，漏计 " + s.fn_count +
             " 次。F1 " + s.f1.toFixed(4) + "，计数 WAPE " + percent(s.count_wape) + "。");
-          if (clip.failed_lines.length) {
+          const delayed = clip.failed_lines.filter(l => l.confirmation_delay_us);
+          if (delayed.length) badge("延迟", false);
+          for (const line of delayed) drawDelay(line);
+          const counts = clip.failed_lines.filter(l => !l.absolute_limits_met || l.regression);
+          if (counts.length) {
             const rows = table("未通过的计数线", ["计数线", "误计", "漏计", "F1", "计数 WAPE", "退化"]);
-            for (const l of clip.failed_lines) {
+            for (const l of counts) {
               const row = rows.insertRow();
               cell(row, l.rule_id);
               for (const k of ["fp", "fn_count", "f1", "count_wape"]) {
@@ -1904,10 +1978,19 @@
         text("inspect-stat", batch ? "已检查 " + c.audits + " 段 · " + entries.length + " 段待复核" : "仅查看证据");
         text("inspect-checks", batch ? c.failed_checks.map(k => reasons[k]).join(" · ") || "全部计数线与区域通过检查" : "");
         $("inspect-checks").className = "hint " + (c.passed ? "positive" : "warning");
+        const limit = batch?.max_p95_ms;
+        for (const id of ["inspect-worst", "inspect-late", "inspect-limit"]) $(id).hidden = !limit;
+        if (limit) text("inspect-limit", "每条计数线、每段录像分别检查 P95 ≤ " + limit +
+          " ms。延迟按越线到确认的录像时间计算，不含网络与投递耗时。");
         $("inspect-line-rows").replaceChildren();
         if (batch) for (const l of c.lines) {
           const row = $("inspect-line-rows").insertRow();
           for (const n of [l.rule_id, l.references, l.fp, l.fn_count, l.outside_limits, l.regressions]) cell(row, n);
+          if (limit) {
+            const s = l.confirmation_delay_us;
+            cell(row, delayText(s.worst_p95), "mono");
+            cell(row, s.exceeded_clips + " / " + s.measured_clips);
+          }
           label(row, l.failed_checks.map(k => reasons[k]).join(" · ") || "通过", l.failed_checks.length ? "warning" : "positive");
         }
         for (const entry of entries) {
@@ -1915,7 +1998,8 @@
           const button = node(list, "button");
           const top = node(button, "span", null, "row");
           node(top, "strong", c.session_id);
-          if (batch) node(top, "small", [!c.crossings_passed && "越线", !c.occupancy_passed && "占用"].filter(Boolean).join(" / ") || "单线", "warning");
+          if (batch) node(top, "small", [!c.crossings_passed && "越线", !c.occupancy_passed && "占用",
+            c.failed_lines.some(l => l.confirmation_delay_us) && "超时"].filter(Boolean).join(" / ") || "单线", "warning");
           node(button, "small", clock(c.start_us) + " – " + clock(c.end_us), "mono");
           button.onclick = () => {
             for (const b of list.children) b.setAttribute("aria-pressed", String(b === button));
@@ -1927,8 +2011,9 @@
       }
 
       let pending = 0;
-      async function display(read, origin) {
+      async function display(read, origin, latencyDemo = false) {
         const request = ++pending;
+        $("inspect-budget").hidden = !latencyDemo;
         releaseFilm();
         $("inspect-body").hidden = true;
         $("inspect-empty").hidden = false;
@@ -1980,6 +2065,14 @@
         btn.hidden = raw.trim() === "null";
         btn.onclick = () => display(() => JSON.parse(raw), key === "demo" ? "合成轨迹" : "UA-DETRAC · MVI_40854");
       }
+      const presets = $("example-latency").textContent;
+      const budget = $("inspect-threshold");
+      $("inspect-latency").hidden = presets.trim() === "null";
+      budget.onchange = () => display(() => [JSON.parse(presets)[Number(budget.value)]], "UA-DETRAC · MVI_40714", true);
+      $("inspect-latency").onclick = () => {
+        budget.selectedIndex = 0;
+        budget.onchange();
+      };
       if (!$("inspect-demo").hidden) $("inspect-demo").click();
     }
     setupInspection();
