@@ -34,6 +34,29 @@ exe=_build/native/release/build/cmd/cmd.exe
 
 任一项失败，整段判定为未通过。缺测计入覆盖率损失。错误时间占比为误报与漏报时长之和除以实际观测时长。窗口 MAE 比较每个窗口内的占用比例，再对有观测的窗口等权平均。同一窗口的误报和漏报可能相互抵消，可查 `occupancy.regions[].candidate` 中两类错误各自最长的 5 个窗口。
 
+## 定位观测缺口
+
+`coverage` 对照一份配置、检测记录和连续占用标注，检查每个区域的观测时间是否至少覆盖标注时段的 99%。这里不检查越线或占用判断是否正确。完成[原生构建](README.md#原生构建和回放)后，下例先检查完整的六帧记录，再去掉最后一帧。
+
+~~~sh
+python3 scripts/acceptance.py --check --output _build/demo
+p=_build/demo/pilot
+exe=_build/native/release/build/cmd/cmd.exe
+"$exe" coverage "$p/v9.json" "$p/pilot.ndjson" "$p/occupancy.json"
+rc=0
+head -n 5 "$p/pilot.ndjson" | "$exe" coverage "$p/v9.json" - "$p/occupancy.json" || rc=$?
+test "$rc" -eq 3
+~~~
+
+完整输入返回 0。截短后两个区域都只观察到 400,000 微秒，覆盖率 80%，返回 3。输入或执行错误返回 2。报告按区域列出 `unobserved_us` 和 `gap_count`。`longest_gaps` 保留最长的五个缺口，时间相同时优先列出较早的一段。所有区间含起点、排除终点。
+
+| 位置 | 如何复查 |
+| --- | --- |
+| `leading` | 核对标注开始时间与最早观测时间 |
+| `interior` | 查看缺口前后的帧号、时间戳和断流记录 |
+| `trailing` | 检查最后一帧是否落在采样网格外，本地录像可用 `--include-last` 重放 |
+| `whole` | 整个标注时段都没有观测区间，一帧孤立画面不能确定持续时间 |
+
 ## 切换前逐条检查计数线
 
 在当前源码中，`check-rollout` 用基线和候选两份配置核对送审范围。它只输出判定，不切换运行中的网关。以下两个样例都可离线运行。
@@ -51,6 +74,8 @@ test "$rc" -eq 3
 ~~~
 
 合成演示返回 `ready`。夜间录像 MVI_40793 返回 `review`，第 1 条线有 37 次参考越线，漏掉 5 次，没有误计。虽然 F1 为 0.9275，计数 WAPE 仍达 13.51%，超过 10% 上限。可以直接用[这份审计报告](verification/rate-audit-v15.json)核对匹配与漏计明细。
+
+每个机位的 `failed_clips` 按会话和开始时间排列。可用 `recording_fingerprint` 找回原报告，再用 `failed_lines` 定位计数退化，或从 `failed_regions` 查看漏观测、误占用和漏占用时长。机位没有报告或计数线缺少正例时，请同时查看机位级 `failed_checks`。
 
 多机位部署时，逐段运行 `audit`，每次使用相同的两份完整配置。把产生的 1 至 256 份报告路径按空格追加到 `check-rollout` 的配置路径后，报告总大小上限为 128 MiB。每台相机至少配置一条线、一个区域。相同机位和会话内的标注时间段不能重叠。
 

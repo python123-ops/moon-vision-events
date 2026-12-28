@@ -2,15 +2,17 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.3 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates and high-rate edge crossing confirmation (schemas 11–15). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.4 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates and high-rate and opening crossings (schemas 11–16). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
-To test the candidate from the repository, run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
+To test the candidate from the [source repository](https://github.com/python123-ops/moon-vision-events), run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
 
 ### Migrating to 0.4
 
 Existing JSON configurations still work with `@engine.parse_bundle`. For direct MoonBit struct literals, add `queue: None` to `RegionRule`, `width_filter: None` to `Camera`, `width_rejected: 0` to `FrameResult` and `raw_contact_us: None` to `VisionEvent`. In schema 13, `@annotation.fit_width` proposes a filter from labelled tracks. Check its effect on a separate recording before enabling it. `FrameResult.width_rejected` counts discarded boxes in one frame, including repeated detections of the same vehicle.
 
 In schema 14 the engine may refine the crossing time when a vehicle pauses on the line. When `event.raw_contact_us` is present it holds the measured contact, `event.pts_us` is the departure estimate and `event.confirmed_pts_us` identifies the confirmation frame. Older events omit the optional field. Use `@annotation.review_line` to compare the annotated line with nearby positions without changing the references used for scoring.
+
+Schema 16 checks for a measured crossing between the first two frames of a continuous segment. Use `@evaluation.RegionAudit::coverage` after feeding the observed intervals to locate missing time at the beginning, within or at the end of a clip. The [consumer tests](https://github.com/python123-ops/moon-vision-events/blob/main/examples/consumer/review/review_test.mbt) show how an additional source frame closes a gap.
 
 ## Install
 

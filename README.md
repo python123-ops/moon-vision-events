@@ -1,18 +1,18 @@
 # Moon Vision Events
 
-[MoonBit API 示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md) · [完整源码与运行环境](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1) · [逐机位验收说明](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/CAMERA-AUDIT.md)
+[当前源码验收步骤](ACCEPTANCE.md) · [逐机位检查](CAMERA-AUDIT.md) · [录像复测](CROSSING-AUDIT.md) · [Mooncakes 稳定包](https://mooncakes.io/docs/python123-ops/moon-vision-events) · [稳定版示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md)
 
 固定机位视觉事件网关。将 RTSP、录像或已有检测框转为车辆越线和区域占用数据。事件可以按录像时间复核，通过 Webhook 投递，并用于评估检测模型或规则的改动。
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**主分支 0.4.0-rc.3** 增加[逐机位、逐线切换检查](CAMERA-AUDIT.md#切换前逐条检查计数线)。[配置 15](CROSSING-AUDIT.md#配置-15-的夜间双帧率复测)改进高帧率下画面边缘车辆的越线确认。8 段夜间录像中，25 fps 下两个模型各找回 1 次越线，均有 6 段同时通过越线和占用检查。配置 11–15 需从当前源码构建。Mooncakes 上的 0.3.1 支持到配置 10。
+**主分支 0.4.0-rc.4** 支持配置 1–16。新增的 [配置 16](CROSSING-AUDIT.md#配置-16-的开场越线复测)处理录像开头两帧之间的越线。`coverage` 可[定位标注时段内的观测缺口](CAMERA-AUDIT.md#定位观测缺口)，`check-rollout` 可以列出阻碍切换的片段、计数线和区域。Mooncakes 的 0.3.1 支持配置 1–10，复现新功能请使用本仓库源码。
 
-在[原有 22 段录像](CROSSING-AUDIT.md#配置-14-的越线复测)中，配置 14 相对 13 让 YOLOX-Tiny 和 YOLOX-S 各多匹配 3 次越线，分别有 16 段和 17 段同时通过越线和占用检查。[另外 9 段固定机位录像](CROSSING-AUDIT.md#新增-9-段固定机位录像)中，两版的匹配数相同，两个模型分别通过 3 段和 5 段。
+在 9 段 UA-DETRAC 固定机位录像中，沿用原采样时，配置 16 让 YOLOX-Tiny 和 YOLOX-S 各找回 1 次开场越线，整段达标数分别从 3 和 5 提升到 4 和 6。进一步[补采标注区间的真实末帧](CROSSING-AUDIT.md#补采真实末帧)后，分别有 6 段和 8 段通过越线与占用检查。另 22 段录像的原采样结果保持不变。
 
 **v0.3.1** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
-[v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
+[v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md#v020-历史验收报告)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
 
 ## 先运行一个纯 MoonBit 示例
 
@@ -89,6 +89,10 @@ python scripts/video.py _build/data/street.webm \
   --endpoint http://127.0.0.1:8787/v1/frames \
   --record _build/street.ndjson --summary _build/street-adapter.json
 ~~~
+
+处理本地短片时，可给上例加 `--fps 12.5 --include-last`。如果抽帧跳过了片尾，适配器会用最后一帧的原始时间戳补做一次推理。`--seconds` 指定结束时间时，只使用该时间之前的帧。已采到末帧时不会重复发送。`--summary` 中的 `last_frame_added` 表示是否发生补采。
+
+该选项适用于本地普通文件和数值帧率，与 RTSP、`--live-replay` 和 `--fps source` 互斥。自动生成的会话号会区分补采、帧率和时限。手动指定 `--session-id` 时，改变采样方式后应换用新的会话号。
 
 如需限定观测范围，给 `scripts/video.py` 增加 `--roi-mask gate.png`。区域图使用与视频同尺寸的 PNG 或 JPEG。检测框中心落在纯黑像素上时，适配器在发送前剔除该框。建议使用黑白 PNG，避免 JPEG 压缩使边界出现非黑像素。尺寸不匹配时停止处理。过滤同时影响越线和占用，空帧仍按原时间戳发送。
 
@@ -281,7 +285,7 @@ Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导�
 - Webhook 接收端离线 600 秒，期间强制终止网关。网关重启后补发同一个事件 ID，接收端仅保存一条记录，积压归零。
 - 演示录像 `night.webm` 已验证解码、推理、事件生成和 RTSP 接入。这段录像还缺少独立的越线标注。配置 6 的[夜间复测](#夜间独立标注复测)使用另一组带标注录像。
 
-[完整验证结果及复现命令](verification.json)
+[v0.1.0 历史验证结果及复现命令](verification.json)
 
 ## 越线配置版本 2
 
