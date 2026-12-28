@@ -158,7 +158,36 @@ def clips():
     return result
 
 
-def demo_page(workspace, comparison, audit, include_clips):
+def inspection_reports(exe, pilot):
+    """Use the same CLI files an operator would import, including failed clips."""
+    def review(name, *command):
+        result = subprocess.run([exe, *command], stdout=subprocess.PIPE, timeout=20)
+        if result.returncode != 3:
+            raise ValueError(f"{name} should require review, got {result.returncode}")
+        report = json.loads(result.stdout)
+        verify.write_json(pilot / f"{name}.json", report)
+        return report
+
+    rows = (pilot / "pilot.ndjson").read_text(encoding="utf-8").splitlines()
+    pair = [pilot / "v8.json", pilot / "v9.json"]
+    coverage, audits = [], []
+    for session, clip in [("end", rows[:-1]), ("gap", rows[:2] + rows[3:])]:
+        path = pilot / f"{session}.ndjson"
+        path.write_text("\n".join(clip).replace('"pilot"', f'"{session}"') + "\n", encoding="utf-8")
+        labels = []
+        for item in ("truth", "occupancy"):
+            source = (pilot / f"{item}.json").read_text(encoding="utf-8")
+            target = pilot / f"{session}-{item}.json"
+            target.write_text(source.replace('"pilot"', f'"{session}"'), encoding="utf-8")
+            labels.append(target)
+        review(session, "audit", *pair, path, *labels)
+        audits.append(pilot / f"{session}.json")
+        coverage.append(review(f"{session}-coverage", "coverage", pair[1], path, labels[1]))
+    batch = review("inspect", "check-rollout", *pair, pilot / "audit.json", *audits)
+    return [batch, *coverage]
+
+
+def demo_page(workspace, comparison, audit, include_clips, inspections):
     html = verify.REVIEW.read_text(encoding="utf-8")
     rain = json.loads(Path("verification/negative-v10.json").read_bytes())
     queue = json.loads(Path("verification/queue-audit-v11.json").read_bytes())
@@ -176,6 +205,8 @@ def demo_page(workspace, comparison, audit, include_clips):
     assert rain["negative_control"] and rain["baseline"]["score"]["fp"] == 1
     assert rain["candidate"]["score"]["fp"] == 0 and rain["passed"]
     for tag, value in ((MARKER, comparison), (MARKER.replace("comparison", "audit"), audit),
+                       (MARKER.replace("comparison", "inspection"), inspections),
+                       (MARKER.replace("comparison", "bus"), json.loads(Path("verification/bus-review-v17.json").read_bytes())),
                        (MARKER.replace("comparison", "rain"), rain),
                        (MARKER.replace("comparison", "queue"), queue),
                        (MARKER.replace("comparison", "slow"), slow),
@@ -224,7 +255,7 @@ def verify_shift(base, start, database, bundle_id, output):
 def exercise(stack, args, workspace):
     rows, comparison = prepare(args.exe, workspace, args.output)
     audit = prepare_audit(args.exe, args.output / "pilot")
-    page = demo_page(workspace, comparison, audit, args.clips)
+    page = demo_page(workspace, comparison, audit, args.clips, inspection_reports(args.exe, args.output / "pilot"))
     port = args.port or verify.free_port()
     base = verify.base_url(port)
     receiver_port = verify.free_port()

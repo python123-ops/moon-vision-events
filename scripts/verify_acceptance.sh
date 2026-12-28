@@ -64,11 +64,29 @@ summary = json.loads((root / "refine-summary.json").read_text())
 assert not summary["passed"] and summary["transitions"]["recovered"] == 1
 assert summary["transitions"]["lost"] == 0
 PY
-for schema in {1..16}; do
+for schema in {1..17}; do
   python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
 done
 python3 scripts/acceptance.py --check --output _build/verification/demo
 pilot=_build/verification/demo/pilot
+"$exe" summarize verification/settled-audit-v17.json > _build/verification/settled-summary.json
+python3 - "$pilot" <<'PY'
+import json
+from pathlib import Path
+import sys
+
+frames = [
+    {"frame_no": n, "targets": [{"track_id": 2, "xyxy": [15, y-20, 35, y]}]}
+    for n, y in enumerate([35, 40, 45, 53, 58, 63], 1)
+]
+labels = {"camera_id": "gate", "session_id": "gap", "width": 100, "height": 100,
+          "fps": 10, "line": [0.1, 0.5, 0.9], "region": [0.1, 0.5, 0.9, 0.8], "frames": frames}
+(Path(sys.argv[1]) / "gap-tracks.json").write_text(json.dumps(labels))
+PY
+"$exe" review-misses "$pilot/gap-tracks.json" "$pilot/gap.json" > _build/verification/misses.json
+rc=0
+"$exe" review-misses "$pilot/gap-tracks.json" "$pilot/end.json" > /dev/null 2>&1 || rc=$?
+test "$rc" -eq 2
 "$exe" summarize verification/opening-audit-v16.json > _build/verification/opening-summary.json
 "$exe" coverage "$pilot/v9.json" "$pilot/pilot.ndjson" "$pilot/occupancy.json" > _build/verification/full.json
 rc=0
@@ -80,6 +98,13 @@ import json
 from pathlib import Path
 
 root = Path("_build/verification")
+settled = json.loads((root / "settled-summary.json").read_text())
+assert settled["passed"] and settled["transitions"]["recovered"] == 2
+assert settled["transitions"]["lost"] == 0 and settled["candidate"]["tp"] == 18
+review = json.loads((root / "misses.json").read_text())
+assert review["missing_count"] == 1 and review["ambiguous_count"] == 0
+event, = review["tracks"][0]["events"]
+assert (event["pts_us"], event["first_frame"], event["last_frame"]) == ("262500", 3, 4)
 opening = json.loads((root / "opening-summary.json").read_text())
 assert opening["passed"] and opening["transitions"]["recovered"] == 1
 assert opening["transitions"]["lost"] == 0 and opening["candidate"]["tp"] == 25
@@ -98,7 +123,7 @@ cmp _build/verification/demo/acceptance.json verification/acceptance-v7.json
 python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
 python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
 python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-for schema in {8..16}; do
+for schema in {8..17}; do
   for suite in bundle-switch recovery; do
     python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
       --output "_build/verification/$suite-v$schema"
@@ -110,7 +135,7 @@ python3 - <<'PY'
 import json
 from pathlib import Path
 
-for schema in range(12, 17):
+for schema in range(12, 18):
     for suite, archive in [("bundle-switch", "switch"), ("recovery", "recovery")]:
         current = json.loads(Path(f"_build/verification/{suite}-v{schema}/{suite}.json").read_text())
         original = json.loads(Path(f"verification/{archive}-v{schema}.json").read_text())
@@ -118,4 +143,4 @@ for schema in range(12, 17):
             assert 1 <= report.pop("logical_cpus_available") <= 4
         assert current == original, (suite, schema)
 PY
-echo "Acceptance checks passed for schemas 1 through 16."
+echo "Acceptance checks passed for schemas 1 through 17."

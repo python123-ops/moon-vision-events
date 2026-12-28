@@ -1,6 +1,7 @@
 """Exercise the acceptance demo in a local browser. Requires Playwright and Chrome."""
 
 import argparse
+import base64
 import csv
 import io
 import json
@@ -189,8 +190,67 @@ def check(page, args):
     page.wait_for_selector("#compare-notice:not(:empty)")
     assert not page.locator("#report").is_visible()
     page.click("#rain-example")
+    page.click("button[aria-controls=inspection]")
+    page.wait_for_selector("#inspect-body")
+    detail = page.locator("#inspect-detail")
+    assert "2 段待复核" in page.locator("#inspect-stat").inner_text()
+    assert "80.00%" in detail.inner_text() and "末尾" in detail.inner_text()
+    page.click("#inspect-detail button")
+    assert "00:00.400000" in page.locator("#inspect-video-note").inner_text()
+    video = json.loads(page.locator("#example-clips").text_content())["edge"]
+    page.set_input_files("#inspect-media", {
+        "name": "sample.mp4", "mimeType": "video/mp4", "buffer": base64.b64decode(video.split(",", 1)[1], validate=True),
+    })
+    page.wait_for_function("Math.abs(document.querySelector('#inspect-video').currentTime - 0.4) < 0.001")
+    page.locator("#inspect-list button").last.click()
+    assert "60.00%" in detail.inner_text() and "中间" in detail.inner_text()
+    assert not page.locator("#inspect-video").is_visible()
+    capture("inspection")
+
+    page.click("#inspect-bus")
+    page.wait_for_selector("#inspect-detail td button")
+    assert "漏计 7 次" in detail.inner_text() and "6 次近线折返" in detail.inner_text()
+    assert "625–626" in detail.inner_text() and "626–627" in detail.inner_text()
+    assert detail.locator("td button").count() == 7
+    capture("misses")
+
+    def inspection_files(*items):
+        page.set_input_files("#inspect-files", [
+            {"name": f"{i}.json", "mimeType": "application/json", "buffer": json.dumps(item).encode()}
+            for i, item in enumerate(items)
+        ])
+
+    batch, misses = json.loads(page.locator("#example-bus").text_content())
+    inspection_files(misses)
+    page.wait_for_function("document.querySelector('#inspect-verdict').textContent === '单段复核'")
+    assert not page.locator("#inspect-lines").is_visible()
+    for evidence in [
+        [dict(misses, recording_fingerprint="0" * 64)],
+        [dict(misses, candidate_bundle_id="0" * 64)],
+        [dict(misses, missing_count=6)],
+        [misses, misses],
+    ]:
+        inspection_files(batch, *evidence)
+        page.wait_for_selector("#inspect-notice:not(:empty)")
+        assert not page.locator("#inspect-body").is_visible()
+    camera = dict(batch["cameras"][0], camera_id="second", passed=True, failed_checks=[], failed_clips=[])
+    camera["lines"] = [dict(camera["lines"][0], outside_limits=0, fn_count=0, failed_checks=[])]
+    inspection_files(dict(batch, cameras=[camera], passed=True, ready_cameras=1, decision="ready"))
+    page.wait_for_selector("#inspect-body")
+    assert "可切换" in page.locator("#inspect-verdict").inner_text()
+    assert not page.locator("#inspect-grid").is_visible()
+    inspection_files(dict(batch, cameras=[camera, *batch["cameras"]], total_cameras=2, audits=2, ready_cameras=1))
+    page.wait_for_function("document.querySelector('#inspect-camera').value === '1'")
+    assert "1/2 台机位通过" in page.locator("#inspect-verdict").inner_text()
+    page.select_option("#inspect-camera", "0")
+    assert not page.locator("#inspect-grid").is_visible()
+    inspection_files(misses, batch)
+    page.wait_for_function("document.querySelector('#inspect-camera').options.length === 1")
+    page.wait_for_selector("#inspect-body")
+    assert "0/1 台机位通过" in page.locator("#inspect-verdict").inner_text()
+    assert detail.locator("td button").count() == 7
     page.set_viewport_size({"width": 390, "height": 844})
-    for view in ("shift", "live", "coverage", "compare"):
+    for view in ("shift", "live", "coverage", "inspection", "compare"):
         page.click(f"button[aria-controls={view}]")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), view
         if view == "shift":
