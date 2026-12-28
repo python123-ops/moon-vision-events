@@ -182,6 +182,7 @@ pub(all) struct VisionEvent {
   rule_id : Int32
   direction : String
   pts_us : Int64
+  raw_contact_us : Int64?
   confirmed_pts_us : Int64
   track_id : Int32
   evidence_from_seq : Int32

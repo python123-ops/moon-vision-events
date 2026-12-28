@@ -11,6 +11,7 @@ priv struct ReviewEvidence {
   event_id : String
   track_id : Int32
   segment_first_seq : Int32
+  raw_contact_us : Int64?
   evidence_from_seq : Int32
   evidence_to_seq : Int32
   confirmation_xyxy : Array[Double]

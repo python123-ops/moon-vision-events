@@ -16,7 +16,7 @@ fn width_candidate(
       ..
     } else {
     raise @engine.Invalid(
-      "width fit requires a valid proposal and a schema 12 or 13 baseline",
+      "width fit requires a valid proposal and a schema 12–14 baseline",
     )
   }
   let camera = audit_camera(base, id)
@@ -38,7 +38,7 @@ fn width_candidate(
       item
     }
   })
-  let next = { ..base, schema_version: 13, cameras, }
+  let next = { ..base, schema_version: base.schema_version.max(13), cameras, }
   @engine.parse_bundle(next.to_json().stringify())
 }
 

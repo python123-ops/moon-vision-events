@@ -57,6 +57,18 @@ class PassageGatewayTest(unittest.TestCase):
         self.assertEqual(int(expected["confirmed_pts_us"]), 1_840_000)
         self.assertEqual(self.restart_after(expected["evidence_to_seq"]), [expected])
 
+    def test_raw_contact_and_departure_survive_gateway_restart(self):
+        bundle = verify.read_bundle(14)
+        positions = [45] * 14 + [49.75] + [50.25] * 6 + [51.2, 52, 52.4, 52.8, 53.2, 53.6, 54, 55, 56]
+        self.rows = [verify.frame(bundle, "external", "slow", n, x, interval=100_000)
+                     for n, x in enumerate(positions, 1)]
+        verify.write_json(self.config, bundle)
+        expected, = self.replay(self.rows)
+        self.assertEqual(expected["raw_contact_us"], "1450000")
+        self.assertLessEqual(abs(int(expected["pts_us"]) - 1_731_250), 2)
+        self.assertEqual(expected["confirmed_pts_us"], "2800000")
+        self.assertEqual(self.restart_after(expected["evidence_to_seq"]), [expected])
+
     def test_width_filter_is_local_to_the_camera_and_preserves_observed_time(self):
         bundle = verify.read_bundle(13)
         verify.write_json(self.config, bundle)

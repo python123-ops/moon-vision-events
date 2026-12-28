@@ -9,6 +9,7 @@ priv struct Anchor {
 
 ///|
 priv struct Crossing {
+  raw_contact_us : Int64?
   before_seq : Int32
   after_seq : Int32
   pts_us : Int64
@@ -87,6 +88,7 @@ fn LineRule::intersection(
   }
   Some({
     before_seq: before.seq,
+    raw_contact_us: None,
     after_seq: after.seq,
     pts_us: before.interpolate_time(after, fraction),
     direction: before.direction(),
@@ -202,6 +204,7 @@ fn LineRule::advance(
   } else if previous.latest.on_line() {
     previous.contact_us.map(pts_us => {
       before_seq: before.seq,
+      raw_contact_us: None,
       after_seq: point.seq,
       pts_us,
       direction: before.direction(),

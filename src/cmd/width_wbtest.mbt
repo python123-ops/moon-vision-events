@@ -46,6 +46,8 @@ test "candidate targets one camera and preserves the directed line" {
     camera_width(changed, "gate") is { "min_width_at_bottom": 0.25, .. },
   )
   assert_eq(width_candidate(changed, proposal).id(), changed.id())
+  let latest = { ..base, schema_version: 14, }
+  assert_eq(width_candidate(latest, proposal).schema_version, 14)
   for id in ["unknown", "other"] {
     guard proposal is Object(fields) else { fail("fixture") }
     fields["camera_id"] = Json::string(id)

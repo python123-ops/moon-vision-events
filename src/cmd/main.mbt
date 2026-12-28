@@ -97,6 +97,10 @@ async fn run(args : ArrayView[String]) -> Int32 {
     }
     ["fit-width", source, .. rest] if rest.length() <= 1 =>
       fit_width(source, rest.get(0))
+    ["review-line", source] => {
+      write_line(@annotation.review_line(read_text(source, 33_554_432L)))
+      0
+    }
     ["annotate", source] => {
       write_line(@annotation.annotate(read_text(source, 33_554_432L)))
       0
@@ -129,12 +133,12 @@ async fn run(args : ArrayView[String]) -> Int32 {
       0
     }
     ["--version"] => {
-      @stdio.stdout.write("moon-vision-events 0.4.0-rc.1\n")
+      @stdio.stdout.write("moon-vision-events 0.4.0-rc.2\n")
       0
     }
     _ => {
       let usage =
-        #|moon-vision-events 0.4.0-rc.1
+        #|moon-vision-events 0.4.0-rc.2
         #|  serve BUNDLE DB [LISTEN [WEBHOOK_OR_DASH [REVIEW_HTML]]]
         #|  replay BUNDLE DETECTIONS_OR_DASH
         #|  score BUNDLE DETECTIONS_OR_DASH TRUTH_JSON [OCCUPANCY_JSON]
@@ -143,6 +147,7 @@ async fn run(args : ArrayView[String]) -> Int32 {
         #|  calibrate BUNDLE FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  check-queue BASE PROPOSED FRAMES LABELS CHECK_FRAMES CHECK_LABELS
         #|  fit-width TRACKS_JSON [BASE_BUNDLE]
+        #|  review-line TRACKS_JSON
         #|  annotate TRACKS_JSON
         #|  diagnose TRACKS_JSON DETECTIONS_NDJSON
         #|  summarize AUDIT_JSON [AUDIT_JSON ...]

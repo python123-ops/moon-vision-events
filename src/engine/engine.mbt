@@ -19,6 +19,7 @@ priv struct CameraSession {
   mut line_evidence : Map[(Int32, Int32), LineEvidence]
   mut finite_lines : Map[(Int32, Int32), CrossingState]
   mut passages : Array[Passage]
+  recent_hits : Array[Array[ConfirmedPassage]]
   mut next_passage_id : Int32
 }
 
@@ -196,6 +197,7 @@ pub fn Engine::apply(
         line_evidence: Map([]),
         finite_lines: Map([]),
         passages: [],
+        recent_hits: state.config.lines.map(_ => []),
         next_passage_id: 1,
       }
       state.current = Some(active)
@@ -374,6 +376,7 @@ fn Engine::line_event(
     rule_id: line_id,
     direction,
     pts_us: crossing.pts_us,
+    raw_contact_us: crossing.raw_contact_us,
     confirmed_pts_us: frame.pts_us,
     track_id,
     evidence_from_seq: crossing.before_seq,

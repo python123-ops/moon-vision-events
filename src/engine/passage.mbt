@@ -29,6 +29,7 @@ priv struct PassageLine {
   path : FiniteLineState
   approach : PassageSample?
   first_exit : PassageSample?
+  clock : DepartureClock
   origin : (Bool, PassageSample)?
   pending : Crossing?
   lateral : PassageSample?
@@ -123,6 +124,11 @@ fn associate_passages(
     let predicted = path.prediction(pts_us)
     let first = path.previous is None
     let weak = first && path.latest.score < 0.25
+    let provisional = version >= 14 &&
+      path.verify_motion &&
+      path.latest.score < 0.25 &&
+      path.previous is Some(seed) &&
+      seed.score < 0.25
     let dt = pts_us - path.latest.pts_us
     // With no velocity estimate, the wider search is valid only while
     // eight box lengths per second fits the two-length displacement cap.
@@ -131,14 +137,19 @@ fn associate_passages(
     let radius = if wider_search { dt.to_double() / 125_000.0 } else { 1.0 }
     for j, sample in observations {
       if path.latest.cost(sample, predicted, radius) is Some(cost) {
-        // A weak seed may use only an otherwise unmatched strong detection.
+        // Weak seeds have last priority. A second weak box stays provisional.
         if weak &&
           !(dense && path.dense_seed(sample, cost)) &&
+          !(version >= 14 && dense && path.weak_pair(sample, cost)) &&
           (
             !wider_search ||
             sample.score < 0.25 ||
             path.latest.distance2(sample) < 0.25
           ) {
+          continue
+        }
+        if provisional &&
+          (!dense || sample.score < 0.4 || sample.clipped || cost >= 0.0625) {
           continue
         }
         if path.verify_motion && !path.consistent_step(sample, version) {
@@ -156,7 +167,7 @@ fn associate_passages(
         } else {
           cost
         }
-        pairs.push((if weak { 1 } else { 0 }, priority, i, j))
+        pairs.push((if weak || provisional { 1 } else { 0 }, priority, i, j))
       }
     }
   }
@@ -273,6 +284,7 @@ fn LineRule::advance_passage(
   stable : Int32,
   deadline_us : Int64,
   version : Int32,
+  first_seq : Int32,
 ) -> (PassageLine, Crossing?) {
   let point = self.anchor(frame, sample.box)
   let prior = last.map(track => track.lines[index])
@@ -298,6 +310,7 @@ fn LineRule::advance_passage(
       None
     },
     first_exit: None,
+    clock: Near,
     pending: None,
     lateral: None,
     turn: None,
@@ -314,7 +327,17 @@ fn LineRule::advance_passage(
     None
   }
   if point.on_line() {
-    return ({ ..state, path, approach, first_exit: None, samples: 0, }, None)
+    return (
+      {
+        ..state,
+        path,
+        approach,
+        first_exit: None,
+        clock: Original,
+        samples: 0,
+      },
+      None,
+    )
   }
   if left == from_left {
     // An unverified crop that returned across the line cannot establish
@@ -333,6 +356,11 @@ fn LineRule::advance_passage(
     }
     let seed = if approach is Some(_) { approach } else { fresh.approach }
     return ({ ..fresh, origin: state.origin, approach: seed, turn, }, None)
+  }
+  if version >= 14 &&
+    hit is Some(contact) &&
+    self.ambiguous_end(frame, start, track, sample, contact) {
+    return (fresh, None)
   }
   let (pending, lateral) = match hit {
     Some(_) if !(sample.clipped && track.latest.clipped) => (hit, None)
@@ -353,14 +381,35 @@ fn LineRule::advance_passage(
   } else {
     state.first_exit
   }
+  let clock = if version >= 14 &&
+    approach is Some(seed) &&
+    pending is Some(contact) &&
+    contact.pts_us - seed.pts_us >= 1_000_000L {
+    state.clock.advance(
+      state.path.latest,
+      point,
+      contact,
+      dx.abs() * track.latest.h + dy.abs() * track.latest.w,
+      span,
+    )
+  } else {
+    Original
+  }
   let waiting = {
     ..state,
+    clock,
     path,
     pending,
     lateral,
     samples,
     approach,
     first_exit,
+  }
+  if version >= 14 &&
+    samples >= stable.max(2) &&
+    pending is Some(contact) &&
+    self.cropped_exit(frame, start, track, sample, contact) {
+    return (fresh, Some(contact))
   }
   if !clear {
     return (waiting, None)
@@ -386,7 +435,17 @@ fn LineRule::advance_passage(
   let sustained = version >= 10 &&
     start.score < 0.25 &&
     track.sustained_exit(
-      start, sample, samples, alignment, progress, mean_span, deadline_us,
+      start,
+      sample,
+      samples,
+      alignment,
+      progress,
+      mean_span,
+      deadline_us,
+      paired_motion=version >= 14 &&
+        samples == 2 &&
+        progress - dx.abs() * (sample.h - start.h).abs() * 0.5 >=
+        0.4 * mean_span,
     )
   // Weak evidence before the line requires substantial motion across it.
   // Travel parallel to the line is insufficient even on a long track.
@@ -432,8 +491,20 @@ fn LineRule::advance_passage(
         dx,
         dy,
       ) &&
-      waiting.slow_departure(sample, crossing, alignment, left, dx, dy) {
-      return (fresh, Some(crossing))
+      (
+        waiting.slow_departure(sample, crossing, alignment, left, dx, dy) ||
+        (
+          version >= 14 &&
+          waiting.approaching_camera(
+            sample,
+            crossing,
+            dy == 0.0,
+            alignment,
+            first_seq,
+          )
+        )
+      ) {
+      return (fresh, Some(clock.apply(crossing)))
     }
     guard lateral is None &&
       state.turn is Some(turn) &&
@@ -452,7 +523,7 @@ fn LineRule::advance_passage(
       return (waiting, None)
     }
   }
-  (fresh, Some(crossing))
+  (fresh, Some(clock.apply(crossing)))
 }
 
 ///|
@@ -474,6 +545,17 @@ fn Engine::passage_events(
   })
   let events = []
   let next = []
+  let refine = self.bundle.schema_version >= 14
+  if refine {
+    for index, recent in session.recent_hits {
+      if !recent.is_empty() {
+        session.recent_hits[index] = recent.filter(entry => {
+          frame.seq - entry.sample.seq <= 2 &&
+          frame.pts_us - entry.sample.pts_us <= 2L * DENSE_STEP_US
+        })
+      }
+    }
+  }
   let deadline_us = (self.bundle.max_gap_us *
   self.bundle.stable_frames.to_int64()).max(1_000_000L)
   let tentative = self.bundle.schema_version >= 6
@@ -503,9 +585,17 @@ fn Engine::passage_events(
         self.bundle.stable_frames,
         deadline_us,
         self.bundle.schema_version,
+        session.first_seq,
       )
       states.push(state)
       if crossing is Some(hit) {
+        if refine {
+          let recent = session.recent_hits[index]
+          if recent.iter().any(entry => entry.overlaps(id, hit, sample)) {
+            continue
+          }
+          recent.push({ id, hit, sample, })
+        }
         events.push(
           self.line_event(session, frame, line.id, id, sample.box, hit),
         )

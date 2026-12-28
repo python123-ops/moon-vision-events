@@ -40,7 +40,8 @@ fn Passage::dense_seed(
 
 ///|
 /// Six or more observed samples can support a slow approach. Require three
-/// strong exit observations and aligned motion on both final steps.
+/// strong observations and aligned motion on both final steps. Schema 14
+/// can use two exits when both box edges show substantial normal motion.
 fn Passage::sustained_exit(
   self : Passage,
   start : PassageSample,
@@ -50,11 +51,12 @@ fn Passage::sustained_exit(
   progress : Double,
   span : Double,
   deadline_us : Int64,
+  paired_motion~ : Bool,
 ) -> Bool {
   let steps = sample.seq - start.seq
   let elapsed = sample.pts_us - start.pts_us
   steps >= 5 &&
-  samples >= 3 &&
+  (samples >= 3 || paired_motion) &&
   elapsed <= deadline_us &&
   elapsed <= DENSE_STEP_US * steps.to_int64() &&
   progress >= 0.4 * span &&

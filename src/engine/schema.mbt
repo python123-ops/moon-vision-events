@@ -179,6 +179,7 @@ pub(all) struct VisionEvent {
   rule_id : Int32
   direction : String
   pts_us : Int64
+  raw_contact_us : Int64?
   confirmed_pts_us : Int64
   track_id : Int32
   evidence_from_seq : Int32
@@ -257,6 +258,7 @@ fn is_sha256(value : String) -> Bool {
 pub fn Bundle::id(self : Bundle) -> String {
   let algorithm = match self.schema_version {
     1 => "moon-vision-events/0.1:mbmot/0.3.1"
+    14 => "moon-vision-events/refine-v14:mbmot/0.3.1"
     13 => "moon-vision-events/width-v13:mbmot/0.3.1"
     12 => "moon-vision-events/passage-v12:mbmot/0.3.1"
     11 => "moon-vision-events/queue-v11:mbmot/0.3.1"
@@ -442,7 +444,7 @@ pub fn parse_bundle(text : String) -> Bundle raise {
 ///|
 fn Bundle::validate(self : Bundle) -> Unit raise {
   guard 1 <= self.schema_version &&
-    self.schema_version <= 13 &&
+    self.schema_version <= 14 &&
     is_sha256(self.model_sha256) &&
     0.0 <= self.minimum_score &&
     self.minimum_score <= 1.0 &&

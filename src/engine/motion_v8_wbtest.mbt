@@ -96,7 +96,7 @@ test "v8 has a distinct identity and inherits v7 lateral crossing evidence" {
   let config = { ..motion_bundle(motion_fixture()), schema_version: 8, }
   assert_eq(parse_bundle(config.to_json().stringify()).id(), config.id())
   assert_true(config.id() != { ..config, schema_version: 7, }.id())
-  try Engine::new({ ..config, schema_version: 14, }) catch {
+  try Engine::new({ ..config, schema_version: 15, }) catch {
     Invalid(_) => ()
     error => raise error
   } noraise {

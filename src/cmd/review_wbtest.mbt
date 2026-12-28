@@ -15,6 +15,7 @@ fn review_evidence(track : Int32) -> ReviewEvidence {
     event_id: "event-\{track}",
     track_id: track,
     segment_first_seq: 1,
+    raw_contact_us: None,
     evidence_from_seq: 5,
     evidence_to_seq: 7,
     confirmation_xyxy: [12.0, 12.0, 26.0, 32.0],

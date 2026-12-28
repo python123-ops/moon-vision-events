@@ -111,6 +111,7 @@ async fn replay_reader(
                   event_id: event.event_id,
                   track_id: event.track_id,
                   segment_first_seq: event.segment_first_seq,
+                  raw_contact_us: event.raw_contact_us,
                   evidence_from_seq: event.evidence_from_seq,
                   evidence_to_seq: event.evidence_to_seq,
                   confirmation_xyxy: event.xyxy,
