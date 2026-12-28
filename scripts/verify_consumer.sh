@@ -3,8 +3,14 @@ set -euo pipefail
 unset CDPATH
 
 mode=${1:-}
-if [[ $# -gt 1 || ( $# == 1 && $mode != --published && $mode != --packaged ) ]]; then
-  echo "usage: bash scripts/verify_consumer.sh [--packaged|--published]" >&2
+if [[ $mode == --archive ]]; then
+  if [[ $# != 2 || ! -f ${2:-} ]]; then
+    echo "expected a local MoonBit ZIP after --archive" >&2
+    exit 2
+  fi
+  archive=$2
+elif [[ $# -gt 1 || ( $# == 1 && $mode != --published && $mode != --packaged ) ]]; then
+  echo "usage: bash scripts/verify_consumer.sh [--packaged|--published|--archive ZIP]" >&2
   exit 2
 fi
 
@@ -21,10 +27,16 @@ if [[ $mode == --packaged ]]; then
     echo "expected a single module archive" >&2
     exit 1
   fi
+  archive=${archives[0]}
+fi
+if [[ $mode == --packaged || $mode == --archive ]]; then
   source_dir="$work/gateway"
-  python3 -m zipfile -e "${archives[0]}" "$source_dir"
+  python3 -m zipfile -e "$archive" "$source_dir"
   for file in moon.mod README.md PACKAGE.md LICENSE THIRD_PARTY.md; do
-    cmp "$repo/$file" "$source_dir/$file"
+    test -s "$source_dir/$file"
+    if [[ $mode == --packaged ]]; then
+      cmp "$repo/$file" "$source_dir/$file"
+    fi
   done
 fi
 
@@ -32,6 +44,7 @@ mkdir "$work/consumer"
 cp "$source_dir/examples/consumer/"{main.mbt,moon.pkg} "$work/consumer/"
 cd "$work/consumer"
 module=python123-ops/moon-vision-events
+grep -Fxq "name = \"$module\"" "$source_dir/moon.mod"
 source_version=$(awk -F'"' '/^version = / {print $2}' "$source_dir/moon.mod")
 version=$source_version
 if [[ $mode == --published ]]; then
@@ -54,7 +67,7 @@ EOF
 if [[ $mode == --published ]]; then
   moon update
 else
-  if [[ $mode != --packaged ]]; then
+  if [[ $source_dir == "$repo" ]]; then
     ln -s "$repo" ../gateway
   fi
   echo 'members = ["consumer", "gateway"]' > ../moon.work
