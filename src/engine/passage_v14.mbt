@@ -94,8 +94,24 @@ fn LineRule::cropped_exit(
     track.previous is Some(a) &&
     a.seq == hit.before_seq &&
     sample.pts_us - b.pts_us <= DENSE_STEP_US &&
-    b.pts_us - a.pts_us <= DENSE_STEP_US &&
-    a.score >= 0.5 &&
+    b.pts_us - a.pts_us <= DENSE_STEP_US else {
+    return false
+  }
+  self.crop_clearance(frame, start, a, b, sample)
+}
+
+///|
+/// The same geometry applies to a two-step exit and a longer observed
+/// exit at a higher frame rate. The last two boxes must both be beyond.
+fn LineRule::crop_clearance(
+  self : LineRule,
+  frame : DetectionFrame,
+  start : PassageSample,
+  a : PassageSample,
+  b : PassageSample,
+  sample : PassageSample,
+) -> Bool {
+  guard a.score >= 0.5 &&
     b.score >= 0.5 &&
     sample.score >= 0.5 &&
     start.score >= 0.25 &&

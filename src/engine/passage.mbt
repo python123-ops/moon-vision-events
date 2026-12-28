@@ -29,6 +29,7 @@ priv struct PassageLine {
   path : FiniteLineState
   approach : PassageSample?
   first_exit : PassageSample?
+  crop_start : PassageSample?
   clock : DepartureClock
   origin : (Bool, PassageSample)?
   pending : Crossing?
@@ -310,6 +311,7 @@ fn LineRule::advance_passage(
       None
     },
     first_exit: None,
+    crop_start: None,
     clock: Near,
     pending: None,
     lateral: None,
@@ -333,6 +335,7 @@ fn LineRule::advance_passage(
         path,
         approach,
         first_exit: None,
+        crop_start: None,
         clock: Original,
         samples: 0,
       },
@@ -395,8 +398,14 @@ fn LineRule::advance_passage(
   } else {
     Original
   }
+  let crop_start = if version >= 15 && pending is Some(contact) {
+    self.advance_crop(frame, state.crop_start, track.latest, sample, contact)
+  } else {
+    None
+  }
   let waiting = {
     ..state,
+    crop_start,
     clock,
     path,
     pending,
@@ -408,7 +417,14 @@ fn LineRule::advance_passage(
   if version >= 14 &&
     samples >= stable.max(2) &&
     pending is Some(contact) &&
-    self.cropped_exit(frame, start, track, sample, contact) {
+    (
+      self.cropped_exit(frame, start, track, sample, contact) ||
+      (
+        crop_start is Some(before) &&
+        before.seq + 1 < track.latest.seq &&
+        self.crop_clearance(frame, start, before, track.latest, sample)
+      )
+    ) {
     return (fresh, Some(contact))
   }
   if !clear {
