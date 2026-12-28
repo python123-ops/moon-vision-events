@@ -28,6 +28,7 @@ fn LineRule::ambiguous_end(
   track : Passage,
   sample : PassageSample,
   hit : Crossing,
+  version : Int32,
 ) -> Bool {
   let a = track.latest
   guard self.start[1] == self.end[1] &&
@@ -50,6 +51,29 @@ fn LineRule::ambiguous_end(
     }
   }
   let margin = inside(x)
+  // A weak detection entering from a side can more than double in
+  // visible width before it reaches the endpoint. Its centre may enter
+  // the segment mainly because the rest of the box becomes visible.
+  if version >= 18 &&
+    start.score < 0.5 &&
+    track.previous is Some(prior) &&
+    prior.seq + 1 == a.seq &&
+    a.seq + 1 == sample.seq &&
+    prior.score < 0.5 &&
+    a.score < 0.5 &&
+    sample.score < 0.75 &&
+    inside(start.cx) < 0.0 &&
+    inside(sample.cx) > inside(a.cx) &&
+    margin <= a.w &&
+    a.w >= 2.0 * start.w &&
+    (start.cy + start.h * 0.5 - y).abs() <= a.h * 0.5 &&
+    (if left {
+      start.box.x1() <= 1.0
+    } else {
+      start.box.x2() >= frame.width.to_double() - 1.0
+    }) {
+    return true
+  }
   if margin > a.w / 8.0 {
     return false
   }

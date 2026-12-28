@@ -5,6 +5,7 @@ priv struct MeasuredExit {
   first : PassageSample
   strong : Int32
   advancing : Int32
+  steady : SteadyExit?
 }
 
 ///|
@@ -14,6 +15,7 @@ fn PassageLine::measure_exit(
   sample : PassageSample,
   origin : PassageSample,
   contact : Crossing,
+  version : Int32,
 ) -> MeasuredExit? {
   let prev = path.latest
   guard origin.score >= 0.25 &&
@@ -30,7 +32,7 @@ fn PassageLine::measure_exit(
   }
   // Once a step breaks continuity, the same contact cannot start a new run.
   let current = if prev.seq == contact.before_seq {
-    { first: sample, strong: 0, advancing: 0, }
+    { first: sample, strong: 0, advancing: 0, steady: None, }
   } else {
     guard self.departure is Some(old) else { return None }
     old
@@ -49,6 +51,11 @@ fn PassageLine::measure_exit(
   let moving = sample.seq > current.first.seq && shift >= span / 128.0
   Some({
     first: current.first,
+    steady: if version >= 18 {
+      current.follow_exit(sample, shift, sign * (sample.h - prev.h) * 0.5, span)
+    } else {
+      None
+    },
     strong: if sample.score >= 0.5 {
       current.strong + 1
     } else {

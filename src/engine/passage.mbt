@@ -379,7 +379,7 @@ fn LineRule::advance_passage(
   }
   if version >= 14 &&
     hit is Some(contact) &&
-    self.ambiguous_end(frame, start, track, sample, contact) {
+    self.ambiguous_end(frame, start, track, sample, contact, version) {
     return (fresh, None)
   }
   let (pending, lateral) = match hit {
@@ -424,7 +424,7 @@ fn LineRule::advance_passage(
     self.start[1] == self.end[1] &&
     lateral is None &&
     pending is Some(contact) {
-    state.measure_exit(track, sample, start, contact)
+    state.measure_exit(track, sample, start, contact, version)
   } else {
     None
   }
@@ -537,7 +537,14 @@ fn LineRule::advance_passage(
       (
         (
           departure is Some(measured) &&
-          measured.corroborated(start, sample, alignment)
+          (
+            measured.corroborated(start, sample, alignment) ||
+            (
+              version >= 18 &&
+              clock is Original &&
+              measured.steady_exit(start, sample, alignment)
+            )
+          )
         ) ||
         waiting.slow_departure(sample, crossing, alignment, left, dx, dy) ||
         (
