@@ -31,6 +31,7 @@ priv struct PassageLine {
   first_exit : PassageSample?
   crop_start : PassageSample?
   opening : OpeningExit?
+  departure : MeasuredExit?
   clock : DepartureClock
   origin : (Bool, PassageSample)?
   pending : Crossing?
@@ -322,6 +323,7 @@ fn LineRule::advance_passage(
     first_exit: None,
     crop_start: None,
     opening,
+    departure: None,
     clock: Near,
     pending: None,
     lateral: None,
@@ -350,6 +352,7 @@ fn LineRule::advance_passage(
         first_exit: None,
         crop_start: None,
         opening: None,
+        departure: None,
         clock: Original,
         samples: 0,
       },
@@ -417,8 +420,17 @@ fn LineRule::advance_passage(
   } else {
     None
   }
+  let departure = if version >= 17 &&
+    self.start[1] == self.end[1] &&
+    lateral is None &&
+    pending is Some(contact) {
+    state.measure_exit(track, sample, start, contact)
+  } else {
+    None
+  }
   let waiting = {
     ..state,
+    departure,
     crop_start,
     opening: None,
     clock,
@@ -523,6 +535,10 @@ fn LineRule::advance_passage(
         dy,
       ) &&
       (
+        (
+          departure is Some(measured) &&
+          measured.corroborated(start, sample, alignment)
+        ) ||
         waiting.slow_departure(sample, crossing, alignment, left, dx, dy) ||
         (
           version >= 14 &&
