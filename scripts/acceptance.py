@@ -160,6 +160,10 @@ def demo_page(workspace, comparison, audit, include_clips):
     queue = json.loads(Path("verification/queue-audit-v11.json").read_bytes())
     slow = json.loads(Path("verification/slow-audit-v12.json").read_bytes())
     width = json.loads(Path("verification/width-audit-v13.json").read_bytes())
+    refine = json.loads(Path("verification/refine-audit-v14.json").read_bytes())
+    revised, = refine["reference_changes"]["recovered"]
+    assert revised["evidence"]["raw_contact_us"] == "45913751" and revised["observed"]["pts_us"] == "46306417"
+    assert not refine["passed"] and refine["occupancy"]["passed"] and not refine["reference_changes"]["lost"]
     assert width["passed"] and width["baseline"]["score"]["fp"] == 3
     assert width["candidate"]["score"]["fp"] == 0 and not width["reference_changes"]["lost"]
     assert not slow["passed"] and slow["occupancy"]["passed"]
@@ -172,12 +176,14 @@ def demo_page(workspace, comparison, audit, include_clips):
                        (MARKER.replace("comparison", "queue"), queue),
                        (MARKER.replace("comparison", "slow"), slow),
                        (MARKER.replace("comparison", "width"), width),
+                       (MARKER.replace("comparison", "refine"), refine),
                        (MARKER.replace("comparison", "clips"), clips() if include_clips else None)):
         assert html.count(tag) == 1, f"missing demo placeholder {tag}"
         payload = json.dumps(value, separators=(",", ":")).replace("<", "\\u003c")
         html = html.replace(tag, tag.replace(">null<", ">" + payload + "<"))
     page = workspace / "index.html"
     page.write_text(html, encoding="utf-8")
+    assert page.stat().st_size <= 262144, "workbench exceeds the gateway HTML size limit"
     return page
 
 

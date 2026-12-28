@@ -86,7 +86,7 @@ mv snippet-2 usage/gate_test.mbt
 
 tests=(usage)
 if [[ $version == "$source_version" ]]; then
-  # Older published versions lack the queue and timing review APIs.
+  # The stable release predates the queue and line review APIs.
   mkdir review
   cp "$source_dir/examples/consumer/review/"{moon.pkg,review_test.mbt} review/
   tests+=(review)

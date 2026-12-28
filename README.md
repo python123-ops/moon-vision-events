@@ -6,9 +6,9 @@
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**主分支 0.4.0-rc.1** 支持[排队区占用](CROSSING-AUDIT.md#配置-11-的排队区复测)、[慢车起步越线](CROSSING-AUDIT.md#配置-12-的慢车越线复测)和按机位启用的[车宽筛选](CROSSING-AUDIT.md#配置-13-的车宽筛选)。配置 11–13 需从当前源码构建。Mooncakes 上的 0.3.1 支持到配置 10。
+**主分支 0.4.0-rc.2** 新增[配置 14 的越线复测](CROSSING-AUDIT.md#配置-14-的越线复测)，处理车辆遮挡、重复框、画面边缘裁切和停车后缓慢过线。还可用 `review-line` 检查标注轨迹对统计线位置有多敏感。配置 11–14 需从当前源码构建。Mooncakes 上的 0.3.1 支持到配置 10。
 
-在 22 段 UA-DETRAC 录像中，4 段启用车宽筛选，其余 18 段保持原规则。与配置 12 相比，YOLOX-Tiny 的越线误计从 18 次减至 14 次，YOLOX-S 从 9 次减至 6 次。两者命中数均未变化，累计占用漏报时长均增加 0.28 秒。越线和占用同时达标的片段分别为 15/22 和 16/22。筛选系数根据这些录像调整过，部署前请另取同一机位的录像验证。
+用相同的 22 段 UA-DETRAC 录像对比配置 13 和 14，YOLOX-Tiny 和 YOLOX-S 各多匹配 3 次越线，误计分别从 14 次降至 6 次、从 6 次降至 3 次。越线和占用同时达标的片段分别为 16/22 和 17/22。部分片段去掉误计后总车数偏差反而增大。部署前应在同一机位的其他录像上检查误计、漏计和总数偏差。
 
 **v0.3.1** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
@@ -44,6 +44,7 @@ line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 e
 | 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](CROSSING-AUDIT.md#汇总多个机位) |
 | 统计排队车辆并复核忽略区与延续时间 | [queue](src/engine/queue.mbt) | [check-queue](CROSSING-AUDIT.md#用两段录像检查排队区配置) |
 | 核对慢车起步和超出匹配容差的越线 | [passage](src/engine/passage_v12.mbt) 和 [timing_review](src/evaluation/timing_review.mbt) | [慢车复核](CROSSING-AUDIT.md#在工作台复核慢车) |
+| 检查近线往返、端点和侧边裁切 | [review_line](src/annotation/line_review.mbt) | [统计线位置检查](CROSSING-AUDIT.md#统计线位置检查) |
 | 从车辆轨迹估计最小车宽并核对误计 | [fit_width](src/annotation/width_fit.mbt) 和 [width](src/engine/width.mbt) | [fit-width 示例](CROSSING-AUDIT.md#配置-13-的车宽筛选) |
 | 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](CROSSING-AUDIT.md#用第二段录像验证区域设置) |
 | 管理 SQLite 事务、HTTP 服务和事件投递 | [store](src/internal/store) 和 [cmd](src/cmd) | [班次对账和恢复](#会话对账与故障恢复) |
@@ -58,7 +59,7 @@ docker compose run --build --rm --service-ports acceptance
 
 如果 ECR 拉取基础镜像时返回 429，在当前终端执行 `export PYTHON_IMAGE=docker.io/library/python:3.12-slim-bookworm` 后重试，改用 Docker Hub 的同版本官方镜像。
 
-打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。点击「慢车越线复测」，在差异明细中选择「时间偏差复核」，可以并排查看超出匹配容差的标注和预测。点击「车宽筛选复测」，查看雨天被排除的检测框、消除的 3 次越线误计及增加的占用漏报。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。点击「慢车越线复测」，在差异明细中选择「时间偏差复核」，可以并排查看超出匹配容差的标注和预测。点击「车宽筛选复测」，查看雨天被排除的检测框、消除的 3 次越线误计及增加的占用漏报。点「慢车估时复测」后选「候选找回」，可比较首次碰线、估计越线和人工标注的时间。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
 
 只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
@@ -148,7 +149,7 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 
 - 按 [检测框样例](examples/detections.ndjson) 发送一行 JSON。xyxy 为原图连续像素坐标。seq 在同一会话内从正整数递增。pts_us 为媒体时间，单位微秒。每帧最多 128 框。微秒值可输入安全整数或十进制字符串。响应中的 64 位整数字段使用十进制字符串。
 - 源断开时可提交 kind 为 gap 的 v1 消息，提供 camera_id、session_id 和 reason。分辨率变化、PTS 倒退、帧序列缺口和进程重启都会截断连续段。每路指定一个生产者。重发最近已提交帧会返回 duplicate，内容冲突或来自已退役会话的帧返回 409。
-- 越线方向相对于从 start 指向 end 的线定义。轨迹底边中心必须在连续观察中穿过有限线段，确认条件由配置版本决定。pts_us 是插值的穿越时间，confirmed_pts_us 对应证据框。bundle_id 绑定规则和模型哈希，以历史版本解释当时输出。
+- 越线方向相对于从 start 指向 end 的线定义。轨迹底边中心必须在连续观察中穿过有限线段，确认条件由配置版本决定。`pts_us` 通常是插值的穿越时间，`confirmed_pts_us` 对应确认帧。配置 14 对长时间贴线后起步的部分车辆重新估时，此时 `pts_us` 是估计时刻，`raw_contact_us` 保留原始相交时刻。bundle_id 绑定规则和模型哈希，以历史版本解释当时输出。
 - 事件、待投递记录和输入水位在同一个 SQLite 事务提交。Webhook 收到 2xx 后出队。接收端应先按 event_id 持久化去重，再响应 2xx。网关默认保留七天的已投递事件和观测统计，待投递事件保留到确认。待投递队列上限为一万条，数据库上限为 131072 页。部署时将 SQLite 放在本地持久卷。
 - 默认监听本机回环地址。服务放在共享网络时，通过可信反向代理管理访问，并为生产者设置 MOON_VISION_TOKEN。该可选令牌校验帧写入，查询接口由部署边界控制。
 

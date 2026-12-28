@@ -356,6 +356,7 @@
           <button id="queue-example" hidden>排队区漏报复测</button>
           <button id="slow-example" hidden>慢车越线复测</button>
           <button id="width-example" hidden>车宽筛选复测</button>
+          <button id="refine-example" hidden>慢车估时复测</button>
           <label class="pick primary">导入对比 JSON<input type="file" id="comparison" accept=".json,application/json"></label>
         </div>
       </div>
@@ -462,6 +463,7 @@
   <script type="application/json" id="example-queue">null</script>
   <script type="application/json" id="example-slow">null</script>
   <script type="application/json" id="example-width">null</script>
+  <script type="application/json" id="example-refine">null</script>
   <script>
     "use strict";
     const $ = id => document.getElementById(id);
@@ -477,6 +479,9 @@
       const ms = Math.floor(Number(us) / 1000);
       return pad(Math.floor(ms / 60000)) + ":" + pad(Math.floor(ms / 1000) % 60) + "." + String(ms % 1000).padStart(3, "0");
     };
+    const microseconds = value => typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value) &&
+      Number.isSafeInteger(Number(value));
+    const preciseClock = us => clock(us) + us.padStart(3, "0").slice(-3);
     function notify(id, message = "", error = false) {
       text(id, message);
       $(id).dataset.error = error;
@@ -658,7 +663,7 @@
 
     const csvFields = ["schema_version", "event_id", "camera_id", "session_id", "bundle_id", "model_sha256",
       "segment_first_seq", "kind", "rule_id", "direction", "pts_us", "confirmed_pts_us", "track_id",
-      "evidence_from_seq", "evidence_to_seq", "frame_width", "frame_height", "xyxy"];
+      "evidence_from_seq", "evidence_to_seq", "frame_width", "frame_height", "xyxy", "raw_contact_us"];
     function csvRow(values) {
       return values.map(value => {
         let raw = Array.isArray(value) ? JSON.stringify(value) : String(value ?? "");
@@ -809,7 +814,10 @@
       if (switched) detach("机位或会话已切换，原录像已解除绑定。请选择本会话的录像。", true);
       else if (!clip) evidence("先核对机位和会话，再选择原始录像。录像仅在本机读取。");
       metadata("metadata", [
-        ["机位", event.camera_id], ["会话", event.session_id], ["穿越时间", clock(event.pts_us)],
+        ["机位", event.camera_id], ["会话", event.session_id],
+        ...(microseconds(event.raw_contact_us)
+          ? [["初触时间", preciseClock(event.raw_contact_us)], ["估计时间", preciseClock(event.pts_us)]]
+          : [["穿越时间", clock(event.pts_us)]]),
         ["确认时间", clock(event.confirmed_pts_us)], ["分辨率", event.frame_width + " × " + event.frame_height],
         ["证据帧", event.evidence_from_seq + "–" + event.evidence_to_seq],
         ["统计线", "#" + event.rule_id], ["方向", event.direction === "left_to_right" ? "左 → 右" : "右 → 左"],
@@ -1190,6 +1198,9 @@
               (evidence && (!Number.isInteger(evidence.evidence_from_seq) ||
                 !Number.isInteger(evidence.evidence_to_seq) ||
                 evidence.evidence_to_seq < evidence.evidence_from_seq))) throw new Error("Invalid evidence");
+          const contact = evidence?.raw_contact_us;
+          if (contact !== undefined && (!microseconds(contact) || !microseconds(observed?.pts_us) ||
+              Number(contact) >= Number(observed.pts_us))) throw new Error("Invalid initial contact");
           rows.push({title, side, style, event, reference, observed, evidence});
         }
       }
@@ -1238,7 +1249,14 @@
           cell(row, "#" + event.rule_id);
           direction(row, event.direction);
           cell(row, reference ? clock(reference.pts_us) : "–");
-          cell(row, observed ? clock(observed.pts_us) : "–");
+          if (evidence?.raw_contact_us !== undefined) {
+            const prediction = cell(row, "估计 " + preciseClock(observed.pts_us));
+            const contact = document.createElement("small");
+            contact.textContent = "初触 " + preciseClock(evidence.raw_contact_us);
+            prediction.append(document.createElement("br"), contact);
+          } else {
+            cell(row, observed ? clock(observed.pts_us) : "–");
+          }
           cell(row, side);
           cell(row, evidence ? evidence.evidence_from_seq + "–" + evidence.evidence_to_seq : "–");
           for (const column of row.cells) column.dataset.title = headers[column.cellIndex];
@@ -1330,7 +1348,19 @@
         const {recovered, lost} = changes;
         let summary = "候选版本找回 " + recovered.length + " 条基线漏计，新增漏计 " + lost.length + " 条。";
         if (recovered.length + lost.length === 1) {
-          const {reference, evidence} = recovered[0] || lost[0];
+          const {reference, evidence, observed} = recovered[0] || lost[0];
+          // A revised crossing time can bring the same confirmation inside the matching tolerance.
+          if (recovered.length && evidence?.raw_contact_us !== undefined &&
+              changes.baseline_unmatched.some(prior =>
+                prior.observed?.pts_us === evidence.raw_contact_us &&
+                ["camera_id", "session_id", "rule_id", "direction"].every(k => prior.observed[k] === observed[k]) &&
+                ["segment_first_seq", "evidence_from_seq", "evidence_to_seq"].every(k =>
+                  Number.isInteger(evidence[k]) && prior.evidence?.[k] === evidence[k]) &&
+                Array.isArray(evidence.confirmation_xyxy) && evidence.confirmation_xyxy.length === 4 &&
+                evidence.confirmation_xyxy.every((v, i) =>
+                  Number.isFinite(v) && v === prior.evidence?.confirmation_xyxy?.[i]))) {
+            summary = "重新估计的越线时间与标注匹配。两版的证据帧和确认框一致，未新增确认。";
+          }
           summary += " " + reference.camera_id + " / " + reference.session_id +
             " · 统计线 #" + reference.rule_id + " · 标注时刻 " + duration(reference.pts_us);
           if (evidence) summary += " · 证据帧 " + evidence.evidence_from_seq + "–" + evidence.evidence_to_seq;
@@ -1413,7 +1443,8 @@
       ["rain-example", "example-rain", "UA-DETRAC 雨天 · 配置 9 → 10"],
       ["queue-example", "example-queue", "UA-DETRAC 排队区 · 配置 10 → 11"],
       ["slow-example", "example-slow", "UA-DETRAC 慢车 · 配置 11 → 12"],
-      ["width-example", "example-width", "UA-DETRAC 雨天 · 配置 12 → 13"]
+      ["width-example", "example-width", "UA-DETRAC 雨天 · 配置 12 → 13"],
+      ["refine-example", "example-refine", "UA-DETRAC 慢车 · 配置 13 → 14"]
     ];
     const inputs = [$("comparison"), ...demos.map(([button]) => $(button))];
     async function loadComparison(file, demo, title) {

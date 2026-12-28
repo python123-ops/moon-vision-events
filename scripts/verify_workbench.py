@@ -34,6 +34,7 @@ def check(page, args):
             ids = [item["event"]["event_id"] for item in report["events"]]
         else:
             rows = list(csv.reader(io.StringIO(content)))
+            assert rows[0][-1] == "raw_contact_us" and all(row[-1] == "" for row in rows[1:])
             assert len(rows) == 4 and all(key in row for key, row in zip(ids, rows[1:], strict=True))
     page.locator("#shift-events button").first.click()
     page.click("#demo-video")
@@ -125,6 +126,29 @@ def check(page, args):
     assert all(value in row for value in ("提前 619 毫秒", "00:46.533", "00:45.913", "574–589"))
     assert not note.is_visible()
     capture("timing")
+    page.click("#refine-example")
+    assert "越线指标未达标" in page.locator("#verdict").text_content()
+    assert "未新增确认" in page.locator("#match-summary").text_content()
+    assert not page.locator("#timing-note").is_visible()
+    page.select_option("#change-kind", "候选找回")
+    assert page.locator("#change-rows tr").count() == 1
+    row = page.locator("#change-rows").inner_text()
+    assert all(value in row for value in ("初触 00:45.913751", "估计 00:46.306417", "00:46.533", "574–589"))
+    capture("refine")
+    for contact in (None, 45913751, "-1", "045913751", "4e7", "46306417", "46306418"):
+        invalid = json.loads(page.locator("#example-refine").text_content())
+        invalid["reference_changes"]["recovered"][0]["evidence"]["raw_contact_us"] = contact
+        page.set_input_files("#comparison", {"name": "bad-contact.json", "mimeType": "application/json",
+                                             "buffer": json.dumps(invalid).encode()})
+        page.wait_for_selector("#compare-notice:not(:empty)")
+        assert not page.locator("#report").is_visible(), contact
+        page.click("#refine-example")
+    zero = json.loads(page.locator("#example-refine").text_content())
+    zero["reference_changes"]["recovered"][0]["evidence"]["raw_contact_us"] = "0"
+    page.set_input_files("#comparison", {"name": "initial.json", "mimeType": "application/json",
+                                         "buffer": json.dumps(zero).encode()})
+    page.wait_for_function("() => document.querySelector('#change-rows').innerText.includes('初触 00:00.000000')")
+    assert "未新增确认" not in page.locator("#match-summary").text_content()
     invalid = json.loads(page.locator("#example-slow").text_content())
     invalid["timing_review"][0]["offset_us"] = "0"
     page.set_input_files("#comparison", {"name": "invalid-timing.json", "mimeType": "application/json",
@@ -181,7 +205,13 @@ def check(page, args):
     assert note.is_visible()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     capture("mobile-width")
+    page.click("#refine-example")
+    page.select_option("#change-kind", "候选找回")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    assert "初触 00:45.913751" in page.locator("#change-rows").inner_text()
+    capture("mobile-refine")
     page.click("#slow-example")
+    assert "初触" not in page.locator("#change-rows").inner_text()
     page.select_option("#change-kind", "timing")
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
     assert "574–589" in page.locator("#change-rows").inner_text()

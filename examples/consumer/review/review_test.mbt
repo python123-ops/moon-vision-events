@@ -54,6 +54,30 @@ fn observe(
 }
 
 ///|
+test "line review keeps the original reference and counts a shared return once" {
+  let tracks : Json = {
+    "camera_id": "gate",
+    "session_id": "queue",
+    "width": 100,
+    "height": 100,
+    "fps": 25,
+    "line": [0.1, 0.5, 0.9],
+    "region": [0.1, 0.5, 0.9, 0.9],
+    "frames": [49, 51, 49, 51].mapi((i, bottom) => {
+      let frame : Json = {
+        "frame_no": i + 1,
+        "targets": [{ "track_id": 1, "xyxy": [40, 25, 60, bottom] }],
+      }
+      frame
+    }),
+  }
+  assert_true(
+    @annotation.review_line(tracks.stringify())
+    is { "candidates": [{ "crossings": 3, "reversal_crossings": 3, .. }, ..], .. },
+  )
+}
+
+///|
 test "camera width policy counts rejected detections and preserves elapsed time" {
   let base = gate().bundle
   let rule : @engine.WidthFilter = { min_width_at_bottom: 0.6, horizon_y: 0.0 }

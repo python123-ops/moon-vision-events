@@ -60,7 +60,23 @@ jobs:
           assert result["transitions"]["lost"] == 0
           PY
           "$exe" summarize verification/width-audit-v13.json > _build/verification/width-summary.json
-          for schema in {1..13}; do
+          "$exe" review-line examples/annotation.json > _build/verification/line-review.json
+          rc=0
+          "$exe" summarize verification/refine-audit-v14.json > _build/verification/refine-summary.json || rc=$?
+          test "$rc" -eq 3
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("_build/verification")
+          lines = json.loads((root / "line-review.json").read_text())
+          labels = json.loads((root / "annotation.json").read_text())
+          assert len(lines["candidates"]) == 5
+          assert lines["candidates"][0]["crossings"] == len(labels["crossings"])
+          summary = json.loads((root / "refine-summary.json").read_text())
+          assert not summary["passed"] and summary["transitions"]["recovered"] == 1
+          assert summary["transitions"]["lost"] == 0
+          PY
+          for schema in {1..14}; do
             python3 scripts/verify.py --bundle-schema "$schema" --output "_build/verification/v$schema"
           done
           python3 scripts/acceptance.py --check --output _build/verification/demo
@@ -72,13 +88,13 @@ jobs:
           python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/verification/bundle-switch
           python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/verification/recovery
           python3 scripts/verify.py --suite recovery --bundle-schema 7 --output _build/verification/recovery-v7
-          for schema in {8..13}; do
+          for schema in {8..14}; do
             for suite in bundle-switch recovery; do
               python3 scripts/verify.py --suite "$suite" --bundle-schema "$schema" \
                 --output "_build/verification/$suite-v$schema"
             done
           done
-          for schema in 12 13; do
+          for schema in 12 13 14; do
             cmp "_build/verification/bundle-switch-v$schema/bundle-switch.json" "verification/switch-v$schema.json"
             cmp "_build/verification/recovery-v$schema/recovery.json" "verification/recovery-v$schema.json"
           done

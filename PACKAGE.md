@@ -2,13 +2,15 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.1 source tree adds queue occupancy, slow crossings and camera width filters (schemas 11–13). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.2 source tree adds queue occupancy, slow crossings, camera width filters and departure time estimates (schemas 11–14). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
 To test the candidate from the repository, run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
 
 ### Migrating to 0.4
 
-Existing JSON configurations still work with `@engine.parse_bundle`. For direct MoonBit struct literals, add `queue: None` to `RegionRule`, `width_filter: None` to `Camera` and `width_rejected: 0` to manually constructed `FrameResult` values. In schema 13, `@annotation.fit_width` proposes a filter from labelled tracks. Check its effect on a separate recording before enabling it. `FrameResult.width_rejected` counts discarded boxes in one frame, including repeated detections of the same vehicle.
+Existing JSON configurations still work with `@engine.parse_bundle`. For direct MoonBit struct literals, add `queue: None` to `RegionRule`, `width_filter: None` to `Camera`, `width_rejected: 0` to `FrameResult` and `raw_contact_us: None` to `VisionEvent`. In schema 13, `@annotation.fit_width` proposes a filter from labelled tracks. Check its effect on a separate recording before enabling it. `FrameResult.width_rejected` counts discarded boxes in one frame, including repeated detections of the same vehicle.
+
+In schema 14 the engine may refine the crossing time when a vehicle pauses on the line. When `event.raw_contact_us` is present it holds the measured contact, `event.pts_us` is the departure estimate and `event.confirmed_pts_us` identifies the confirmation frame. Older events omit the optional field. Use `@annotation.review_line` to compare the annotated line with nearby positions without changing the references used for scoring.
 
 ## Install
 
