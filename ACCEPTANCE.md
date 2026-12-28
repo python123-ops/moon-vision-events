@@ -29,7 +29,7 @@ bash scripts/verify_acceptance.sh
 
 [验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。脚本会在本机启动短时测试服务，输出写入 `_build/verification/`。配置 1–16 均检查历史回放，配置 8–16 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。
 
-[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 另行检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装已发布的 0.3.1，验证该版公开 API 和最小示例。新配置 11–16 和 `coverage` 命令需要当前源码。
+如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装已发布的 0.3.1，验证该版公开 API 和最小示例。新配置 11–16 和 `coverage` 命令需要当前源码。
 
 ## 结果适用范围
 
