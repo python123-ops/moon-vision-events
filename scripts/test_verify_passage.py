@@ -18,6 +18,18 @@ EXE = Path("_build/native/release/build/cmd/cmd.exe").resolve()
 
 
 class PassageChecks(unittest.TestCase):
+    def test_refine_requires_the_original_sources_and_scoring_protocol(self):
+        args = SimpleNamespace(base=13, detector="yolox-tiny")
+        root = suite.crossings.ROOT / "verification"
+        reference = suite.load_reference(args, root, "tiny")
+        self.assertEqual(len(reference["scenes"]), 22)
+        self.assertEqual(len(reference["width_sources"]), 4)
+        for change in ({"width_sources": {}}, {"width_fits": {}}, {"scenes": {}},
+                       {"crossing_limits": suite.holdout.LIMITS | {"minimum_f1": 0.8}}):
+            with self.subTest(change=change), patch.object(suite.crossings, "read_json", return_value=reference | change):
+                with self.assertRaisesRegex(ValueError, "unexpected"):
+                    suite.load_reference(args, root, "tiny")
+
     @unittest.skipUnless(EXE.is_file(), "requires a native release build")
     def test_width_example_proposes_an_auditable_camera_or_no_candidate(self):
         tracks = "examples/width-tracks.json"
@@ -55,6 +67,32 @@ class PassageChecks(unittest.TestCase):
             fit = suite.fit_widths(SimpleNamespace(exe=EXE), archive, Path(temp))[NAME]
             self.assertEqual(fit["eligible_tracks"], 3)
             self.assertEqual(fit["source_sha256"], suite.live.sha256(Path(temp) / ua.ANNOTATIONS_FILE))
+            with self.assertRaisesRegex(ValueError, "invalid width profile"):
+                suite.validate_fit(fit | {"source_sha256": "a" * 64}, NAME, Path(temp))
+
+    def check_refinement(self, args, work, inputs, control, filtered, profile):
+        args = SimpleNamespace(exe=args.exe, detector=args.detector, base=13)
+        for pinned, rule in ((control, None), (filtered, profile)):
+            refined = suite.evaluate(args, work, "night", NAME, inputs, None, pinned=pinned, profile=rule)
+            self.assertEqual(refined["width_rejected"], pinned["width_rejected"])
+            self.assertEqual(refined["occupancy"], pinned["occupancy"])
+            before = json.loads((work / "base.json").read_bytes())
+            after = json.loads((work / f"{NAME}-bundle.json").read_bytes())
+            self.assertEqual(before["schema_version"], 13)
+            self.assertEqual(before["cameras"][0].get("width_filter"), rule)
+            self.assertEqual(after, before | {"schema_version": 14})
+        audit = json.loads((work / f"{NAME}.json").read_bytes())
+        with self.assertRaisesRegex(ValueError, "schema 13 baseline"):
+            suite.evaluate(args, work, "night", NAME, inputs, None, pinned=filtered | {"width_rejected": 10},
+                           profile=profile)
+        with patch.object(suite.holdout, "run_audit", return_value=audit):
+            audit["width_rejected"]["candidate"] = "10"
+            with self.assertRaisesRegex(ValueError, "invalid rejected counts"):
+                suite.replay(args, work, NAME, *inputs, width_filter=profile)
+            audit["width_rejected"]["candidate"] = "11"
+            audit["occupancy"]["regions"][0]["candidate"]["observed_us"] = "0"
+            with self.assertRaisesRegex(ValueError, "queue results changed"):
+                suite.replay(args, work, NAME, *inputs, width_filter=profile)
 
     @unittest.skipUnless(EXE.is_file(), "requires a native release build")
     def test_night_queue_masks_preserve_line_evidence_and_failed_audits(self):
@@ -65,7 +103,7 @@ class PassageChecks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp, ZipFile(io.BytesIO(), "w") as archive, \
                 patch.dict(ua.LABELS, {NAME: hashlib.sha256(raw).hexdigest()}):
             work = Path(temp)
-            args = SimpleNamespace(exe=EXE, detector=detector, night_recordings=work, width=False)
+            args = SimpleNamespace(exe=EXE, detector=detector, night_recordings=work, base=11)
             archive.writestr(f"{ua.TEST_XML}/{NAME}.xml", raw)
             _, groups, _ = ua.annotations(tree, NAME, EXE, work)
             source = work / ua.recording_name(NAME, detector)
@@ -88,16 +126,17 @@ class PassageChecks(unittest.TestCase):
                 self.assertEqual(totals[side]["joint_absolute"], 0)
                 self.assertEqual(totals[side]["crossings_absolute"], 1)
 
-            args.width = True
-            control = suite.evaluate(args, work, "night", NAME, inputs, None, pinned_v12=row)
+            args.base = 12
+            control = suite.evaluate(args, work, "night", NAME, inputs, None, pinned=row)
             self.assertEqual(control["width_rejected"], 0)
             self.assertEqual(control["baseline_occupancy"], control["occupancy"])
-            filtered = suite.evaluate(args, work, "night", NAME, inputs, None, pinned_v12=row,
-                                      profile={"horizon_y": 0, "min_width_at_bottom": 0.5})
+            profile = {"horizon_y": 0, "min_width_at_bottom": 0.5}
+            filtered = suite.evaluate(args, work, "night", NAME, inputs, None, pinned=row, profile=profile)
             self.assertEqual(filtered["width_rejected"], 11)
             self.assertEqual(filtered["lost"], 1)
+            self.check_refinement(args, work, inputs, control, filtered, profile)
             with self.assertRaisesRegex(ValueError, "schema 12 baseline"):
-                suite.evaluate(args, work, "night", NAME, inputs, None, pinned_v12=row | {"mask_count": 0})
+                suite.evaluate(args, work, "night", NAME, inputs, None, pinned=row | {"mask_count": 0})
             bad = suite.replay(args, work, NAME, *inputs)
             with patch.object(suite.holdout, "run_audit", return_value=bad), self.assertRaisesRegex(
                     ValueError, "camera width policy changed"):
@@ -106,7 +145,7 @@ class PassageChecks(unittest.TestCase):
             with patch.object(suite.holdout, "run_audit", return_value=bad), self.assertRaisesRegex(
                     ValueError, "unfiltered control changed"):
                 suite.replay(args, work, NAME, *inputs)
-            args.width = False
+            args.base = 11
             with self.assertRaisesRegex(ValueError, "crossing baseline"):
                 suite.evaluate(args, work, "night", NAME, inputs, {})
             with self.assertRaisesRegex(ValueError, "detection digest"):
