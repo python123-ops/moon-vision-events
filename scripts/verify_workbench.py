@@ -5,6 +5,7 @@ import base64
 import csv
 import io
 import json
+from copy import deepcopy
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
@@ -195,12 +196,41 @@ def check(page, args):
     page.wait_for_function("document.querySelector('#change-rows').innerText.includes('00:35.680')")
     assert page.locator("#verdict").text_content() == "候选版本通过"
     assert page.locator("#change-rows tr").count() == 3
+    assert "基线 18 次，候选 17 次" in page.locator("#delay-note").inner_text()
+    assert "157807" in page.locator("#scores").inner_text()
+
+    audit = json.loads(Path("verification/entry-audit-v18.json").read_bytes())
+    for change in ("summary", "median", "missing", "duplicate", "order", "outside", "empty", "extra"):
+        broken = deepcopy(audit)
+        rows = broken["confirmation_trace"]["candidate"]
+        if change == "summary":
+            broken["candidate_confirmation_delay_us"]["p95"] = "1"
+        elif change == "median":
+            broken["baseline_confirmation_delay_us"]["p50"] = "124040"
+        elif change == "missing":
+            rows.pop()
+        elif change == "duplicate":
+            rows[1] = rows[0]
+        elif change == "order":
+            rows.reverse()
+        elif change == "outside":
+            rows[-1]["confirmed_pts_us"] = str(int(audit["occupancy"]["end_us"]) + 1)
+        elif change == "empty":
+            broken["confirmation_trace"] = None
+        elif change == "extra":
+            rows[0]["unknown"] = 0
+        page.set_input_files("#comparison", {"name": change + ".json", "mimeType": "application/json",
+                                             "buffer": json.dumps(broken).encode()})
+        page.wait_for_selector("#comparison:enabled", state="attached")
+        assert "确认延迟" in page.locator("#compare-notice").text_content(), change
+        assert not page.locator("#report").is_visible(), change
     for kind, change, passed in (("occupied", "88.99% → 0.12%", True), ("empty", "2.19% → 99.80%", False)):
         page.set_input_files("#comparison", Path(f"verification/presence-{kind}-v10.json"))
         page.wait_for_function("text => document.querySelector('#audit-regions').innerText.includes(text)", arg=change)
         assert page.locator("#report").is_visible()
         assert (page.locator("#verdict").text_content() == "候选版本通过") == passed
         assert not page.locator("#crossing-evidence").is_visible()
+        assert "仅有延迟汇总" in page.locator("#delay-note").inner_text()
     page.click("#example")
     assert not page.locator("#audit-panel").is_visible()
     assert page.locator("#scenes").is_visible()
@@ -286,7 +316,12 @@ def check(page, args):
     assert "1000 ms" in page.locator("#inspect-limit").inner_text()
     assert "0 / 1" in page.locator("#inspect-line-rows").inner_text()
     strict, normal = json.loads(page.locator("#example-latency").text_content())
-    for altered in [dict(strict, max_p95_ms=1000), dict(normal, max_p95_ms=900)]:
+    unmeasured = deepcopy(normal)
+    unmeasured["cameras"][0]["lines"][0]["confirmation_delay_us"].update(measured_clips=0, worst_p95=None)
+    too_many = deepcopy(normal)
+    too_many["audits"] = too_many["cameras"][0]["audits"] = 20
+    too_many["cameras"][0]["lines"][0]["confirmation_delay_us"]["measured_clips"] = 20
+    for altered in [dict(strict, max_p95_ms=1000), dict(normal, max_p95_ms=900), unmeasured, too_many]:
         inspection_files(altered)
         page.wait_for_selector("#inspect-notice:not(:empty)")
         assert not page.locator("#inspect-body").is_visible()

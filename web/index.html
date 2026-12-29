@@ -431,6 +431,7 @@
           <div class="table">
             <table aria-label="整体指标"><thead><tr><th>指标</th><th>基线</th><th>候选</th><th>变化量</th></tr></thead><tbody id="scores"></tbody></table>
           </div>
+          <p class="body muted hint" id="delay-note"></p>
         </section>
         <section class="panel">
           <div class="row bar"><h2>逐场景对比</h2><small>按基线 → 候选显示，缺少数据用 – 表示</small></div>
@@ -1405,6 +1406,63 @@
       note.hidden = false;
     }
 
+    function validDelaySummary(s, samples, span) {
+      if (!s || s.samples !== samples || !Number.isSafeInteger(samples) || samples < 0) return false;
+      const values = [s.p50, s.p95, s.max];
+      if (!samples) return values.every(value => value === null);
+      return values.every(microseconds) && Number(s.p50) <= Number(s.p95) && Number(s.p95) <= Number(s.max) &&
+        Number(s.max) <= span && (samples > 1 || s.p50 === s.max) && (samples >= 20 || s.p95 === s.max);
+    }
+
+    function checkConfirmations(report) {
+      const trace = report.confirmation_trace, area = report.occupancy;
+      const span = area ? Number(area.end_us) - Number(area.start_us) : Number.MAX_SAFE_INTEGER;
+      const require = ok => { if (!ok) throw new Error("confirmation"); };
+      if (trace !== undefined) require(area && trace && Object.keys(trace).length === 2);
+      for (const side of ["baseline", "candidate"]) {
+        const {matched, added, score} = report[side];
+        const summary = report[side + "_confirmation_delay_us"];
+        require(Array.isArray(matched) && Array.isArray(added) &&
+          matched.length === score.tp && added.length === score.fp &&
+          validDelaySummary(summary, matched.length + added.length, span));
+        if (trace === undefined) continue;
+        const rows = trace[side];
+        require(Array.isArray(rows) && rows.length === summary.samples && rows.length <= 50000 &&
+          Object.keys(summary).length === 4);
+
+        // Count equal predictions separately, including unmatched crossings.
+        const key = e => JSON.stringify([e.rule_id, e.direction, e.pts_us]);
+        const remaining = new Map();
+        for (const e of matched.map(pair => pair.candidate).concat(added)) {
+          require(e.camera_id === area.camera_id && e.session_id === area.session_id &&
+            Number.isInteger(e.rule_id) && e.rule_id > 0 && e.rule_id <= 2147483647 &&
+            ["left_to_right", "right_to_left"].includes(e.direction) &&
+            microseconds(e.pts_us) && Number(e.pts_us) >= Number(area.start_us));
+          const id = key(e);
+          remaining.set(id, (remaining.get(id) || 0) + 1);
+        }
+        let previous = Number(area.start_us);
+        const delays = [];
+        for (const row of rows) {
+          const id = key(row), left = remaining.get(id), confirmed = Number(row.confirmed_pts_us);
+          require(left && Object.keys(row).length === 4 && microseconds(row.confirmed_pts_us) &&
+            confirmed >= previous && confirmed >= Number(row.pts_us) && confirmed <= Number(area.end_us));
+          remaining.set(id, left - 1);
+          previous = confirmed;
+          delays.push(confirmed - Number(row.pts_us));
+        }
+        // Nearest-rank percentiles, identical to report/latency.mbt.
+        const n = delays.length;
+        if (n) {
+          delays.sort((a, b) => a - b);
+          require(Number(summary.p50) === delays[Math.floor((n - 1) / 2)] &&
+            Number(summary.p95) === delays[n - 1 - Math.floor(n / 20)] && Number(summary.max) === delays[n - 1]);
+        }
+      }
+      text("delay-note", trace === undefined ? "仅有延迟汇总，未提供逐次确认记录。" :
+        "已按逐次确认记录复算延迟，基线 " + trace.baseline.length + " 次，候选 " + trace.candidate.length + " 次。");
+    }
+
     function showComparison(report, source) {
       const audit = report.kind === "camera.audit";
       const negative = audit && report.negative_control;
@@ -1424,6 +1482,7 @@
         throw new Error("Invalid compare report");
       }
       showAudit(report);
+      checkConfirmations(report);
       showWidthReview(report, audit);
       showCrossingChanges(report);
       const problem = [];
@@ -1544,10 +1603,13 @@
       $("no-report").hidden = false;
       for (const input of inputs) input.disabled = true;
       try {
+        notify("compare-notice");
         const raw = file ? await file.text() : $(demo).textContent;
         showComparison(JSON.parse(raw), file ? file.name : title);
-      } catch {
-        notify("compare-notice", "无法读取对比报告。请使用 compare 或 audit 命令生成的完整 JSON。", true);
+      } catch (err) {
+        notify("compare-notice", err.message === "confirmation" ?
+          "确认延迟与越线记录不一致，请重新生成对比报告。" :
+          "无法读取对比报告。请使用 compare 或 audit 命令生成的完整 JSON。", true);
       } finally {
         for (const input of inputs) input.disabled = false;
       }
@@ -1607,10 +1669,7 @@
         flag(limit && positive(report.over_limit) && list(report.slowest, 5) &&
           report.slowest.length === Math.min(5, report.over_limit));
         for (const side of ["baseline", "candidate"]) {
-          const s = report[side], times = [s.p50, s.p95, s.max];
-          flag(s.samples === line[side].tp + line[side].fp && (s.samples ?
-            times.every(microseconds) && Number(s.p50) <= Number(s.p95) && Number(s.p95) <= Number(s.max) &&
-              Number(s.max) <= span(clip) : times.every(t => t === null)));
+          flag(validDelaySummary(report[side], line[side].tp + line[side].fp, span(clip)));
         }
         const s = report.candidate;
         flag(Number(s.p95) > limit && report.over_limit > Math.floor(s.samples / 20) && report.over_limit <= s.samples);
@@ -1631,7 +1690,14 @@
           return false;
         }
         const delays = failed.filter(l => l.confirmation_delay_us).map(l => Number(l.confirmation_delay_us.candidate.p95));
-        flag(count(summary.measured_clips) && summary.measured_clips <= audits &&
+        // Only failed lines carry per-clip counts. Each remaining measured clip
+        // must account for at least one prediction outside those failures.
+        const samples = failed.map(l => l.candidate.tp + l.candidate.fp);
+        const known = samples.filter(n => n > 0).length;
+        const remaining = line.references - line.fn_count + line.fp - samples.reduce((a, b) => a + b, 0);
+        const other = summary.measured_clips - known;
+        flag(count(summary.measured_clips) && count(remaining) && count(other) &&
+          other <= audits - failed.length && other <= remaining && (remaining === 0) === (other === 0) &&
           summary.exceeded_clips === delays.length && delays.length <= summary.measured_clips &&
           (summary.measured_clips ? microseconds(summary.worst_p95) : summary.worst_p95 === null) &&
           (delays.length ? Math.max(...delays) === Number(summary.worst_p95) : Number(summary.worst_p95) <= limit));
