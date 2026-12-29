@@ -31,9 +31,9 @@ jobs:
           bash scripts/verify_consumer.sh --packaged
           python3 -m py_compile scripts/*.py examples/receiver.py
           python3 -m unittest discover -s scripts -p 'test_*.py'
-      - name: Rehearse a stable package for release candidates
+      - name: Verify the committed release archive or rehearse a candidate
         run: |
-          if grep -Eq '^version = "[0-9]+\.[0-9]+\.[0-9]+-rc\.[0-9]+"$' moon.mod; then
+          if grep -Eq '^version = "[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?"$' moon.mod; then
             bash scripts/prepare_release.sh
           fi
       - name: Test the published package from a clean consumer

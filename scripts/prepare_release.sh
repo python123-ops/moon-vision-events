@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rehearse a stable package from a committed release candidate, without publishing.
+# Check a committed package or rehearse a candidate. Never publish from this script.
 set -euo pipefail
 unset CDPATH
 if (( $# != 0 )); then
@@ -15,8 +15,8 @@ trap 'rm -rf -- "$work"' EXIT
 mkdir "$work/source"
 git archive "$commit" | tar -x -C "$work/source"
 candidate=$(awk -F'"' '/^version = / {print $2}' "$work/source/moon.mod")
-if [[ ! $candidate =~ ^([0-9]+\.[0-9]+\.[0-9]+)-rc\.[0-9]+$ ]]; then
-  echo "HEAD must be a release candidate (X.Y.Z-rc.N)" >&2
+if [[ ! $candidate =~ ^([0-9]+\.[0-9]+\.[0-9]+)(-rc\.[0-9]+)?$ ]]; then
+  echo "HEAD must be a release or release candidate (X.Y.Z or X.Y.Z-rc.N)" >&2
   exit 1
 fi
 target=${BASH_REMATCH[1]}
@@ -31,6 +31,10 @@ import sys
 commit, rc, target = sys.argv[1:]
 module = "python123-ops/moon-vision-events"
 
+# For a stable release, package exactly the committed files.
+if rc == target:
+    raise SystemExit(0)
+
 
 def replace(name, old, new, count=1):
     path = Path(name)
@@ -42,9 +46,12 @@ def replace(name, old, new, count=1):
 
 replace("moon.mod", f'version = "{rc}"', f'version = "{target}"')
 replace("src/cmd/main.mbt", f"moon-vision-events {rc}", f"moon-vision-events {target}", 2)
-replace("ACCEPTANCE.md", f"当前源码版本为 **{rc}**", f"本地预演版本为 **{target}**")
-replace("README.md", f"**主分支 {rc}**", f"**本地预演包 {target}**")
-replace("PACKAGE.md", f"The {rc} source tree", f"The {target} local preview")
+for name in ("README.md", "PACKAGE.md"):
+    path = Path(name)
+    text = path.read_text(encoding="utf-8")
+    if rc not in text:
+        raise SystemExit(f"missing release candidate version in {name}")
+    path.write_text(text.replace(rc, target), encoding="utf-8")
 replace("PACKAGE.md", "Run the following inside a MoonBit module.",
         "The following command targets the future release. This ZIP is a local preview.")
 install = f"moon add {module}@"
@@ -81,31 +88,49 @@ bash scripts/verify_consumer.sh --archive "$archive"
 python3 - "$work/source" "$archive" "$commit" "$candidate" "$target" <<'PY'
 import hashlib
 import json
+import re
 from pathlib import Path
 import sys
 from zipfile import ZipFile
 
 root, archive = map(Path, sys.argv[1:3])
 commit, candidate, target = sys.argv[3:]
+preview = candidate != target
+module = "python123-ops/moon-vision-events"
 required = {"moon.mod", "README.md", "PACKAGE.md", "LICENSE", "THIRD_PARTY.md"}
+if not preview:
+    guide = (root / "PACKAGE.md").read_text(encoding="utf-8")
+    readme = (root / "README.md").read_text(encoding="utf-8")
+    pin = f"moon add {module}@{target}"
+    if [line for line in guide.splitlines() if line.startswith(f"moon add {module}@")] != [pin] or pin not in readme:
+        raise SystemExit("installation instructions must match the release")
+
 for folder in ("src", "examples"):
     required.update(p.relative_to(root).as_posix() for p in (root / folder).rglob("*")
-                    if p.is_file() and (p.suffix == ".mbt" or p.name == "moon.pkg"))
+                    if p.is_file() and (p.suffix in (".mbt", ".mbti") or p.name == "moon.pkg"))
 with ZipFile(archive) as package:
     names = package.namelist()
     if len(names) != len(set(names)) or not required.issubset(names):
         raise SystemExit("duplicate or missing package files")
     for name in names:
         if name not in required and not name.startswith(("src/", "examples/")):
-            raise SystemExit(f"unexpected file in preview package: {name}")
+            raise SystemExit(f"unexpected file in module package: {name}")
         if package.read(name) != (root / name).read_bytes():
             raise SystemExit(f"archived file differs from source: {name}")
+    for name in ("README.md", "PACKAGE.md", "THIRD_PARTY.md"):
+        for link in re.findall(r"\]\(([^)]+)\)", package.read(name).decode()):
+            path = link.split("#", 1)[0]
+            if not path or path.startswith(("https://", "http://")):
+                continue
+            if path not in names and not any(item.startswith(path + "/") for item in names):
+                raise SystemExit(f"{name} links outside the module archive: {link}")
 
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-out = Path("_build/release-preview")
+out = Path("_build/release-preview" if preview else "_build/release")
 out.mkdir(parents=True, exist_ok=True)
-zip_path = out / f"moon-vision-events-{target}-preview-{commit[:12]}-{digest[:12]}.zip"
-manifest = {"preview_only": True, "module": "python123-ops/moon-vision-events",
+suffix = f"-preview-{commit[:12]}-{digest[:12]}" if preview else f"-{digest[:12]}"
+zip_path = out / f"moon-vision-events-{target}{suffix}.zip"
+manifest = {"preview_only": preview, "module": module,
             "source_commit": commit, "candidate_version": candidate, "target_version": target,
             "archive": zip_path.as_posix(), "sha256": digest, "files": len(names)}
 for path, data in ((zip_path, archive.read_bytes()),
@@ -114,6 +139,6 @@ for path, data in ((zip_path, archive.read_bytes()),
         with path.open("xb") as output:
             output.write(data)
     elif path.read_bytes() != data:
-        raise SystemExit(f"conflicting preview file: {path}")
+        raise SystemExit(f"conflicting package file: {path}")
     print(path)
 PY

@@ -83,6 +83,8 @@ if [[ $mode == --published ]]; then
   if [[ $version == "$source_version" ]]; then
     cmp "$repo/README.md" "$installed/README.md"
     cmp "$repo/PACKAGE.md" "$installed/PACKAGE.md"
+    for file in LICENSE THIRD_PARTY.md; do cmp "$repo/$file" "$installed/$file"; done
+    diff -r "$repo/src" "$installed/src"
   fi
   source_dir=$installed
 fi
@@ -99,7 +101,7 @@ mv snippet-2 usage/gate_test.mbt
 
 tests=(usage)
 if [[ $version == "$source_version" ]]; then
-  # The stable release predates the queue and line review APIs.
+  # Only run source-version tests when the installed API is the same version.
   mkdir review
   cp "$source_dir/examples/consumer/review/"{moon.pkg,review_test.mbt} review/
   tests+=(review)
