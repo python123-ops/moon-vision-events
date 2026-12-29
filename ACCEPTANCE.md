@@ -14,6 +14,8 @@ docker compose run --build --rm --service-ports acceptance
 
 打开[本地工作台](http://127.0.0.1:8787/)。先在「班次对账」核对 3 条事件，点击时间播放证据，再到「机位验收」打开「排队起步」。把时限从 900 毫秒切换到 1000 毫秒，可以看到同一条计数线由「需复核」变成「可切换」。按 Ctrl+C 结束演示。没有 Docker 时，可按下文运行原生测试。
 
+要复现主分支的工作台和 RTSP 修复，将上面克隆命令的 `--branch v0.4.0` 换成 `--branch main`。可直接导入[多档时限报告](verification/latency-v18.json)，或在「模型对比」复核[逐次确认延迟](CAMERA-AUDIT.md#按计数线检查确认延迟)。两种操作都在本地完成。
+
 ## 发布版本核对
 
 | 检查项 | 核对方式 |
@@ -24,7 +26,7 @@ docker compose run --build --rm --service-ports acceptance
 | 4. 安装与使用 | [README](README.md)说明构建、工作台、视频适配器和 HTTP 接入。[包使用指南](PACKAGE.md)提供可执行代码及 0.3.1 升级说明。 |
 | 5. 持续集成 | [Validate 工作流](.github/workflows/validate.yml)执行格式检查、静态检查、构建、测试、注册表安装验证和浏览器回归。查看[运行记录](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml)。 |
 | 6. 最小示例 | [独立示例](examples/consumer)只需合成的 7 帧检测框。执行 `bash scripts/verify_consumer.sh --published` 应输出 `line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5`。 |
-| 7. 测试 | 原生套件包含 189 项 MoonBit 测试，独立调用工程有 8 项测试，安装视频依赖后可运行 101 项 Python 测试。[集成检查](scripts/verify_acceptance.sh)另行验证回放、断流、故障恢复和回滚。 |
+| 7. 测试 | 原生套件包含 189 项 MoonBit 测试，独立调用工程有 8 项测试，安装视频依赖后可运行 101 项 Python 测试，主分支另有 4 项 RTSP 回归测试。[集成检查](scripts/verify_acceptance.sh)另行验证回放、断流、故障恢复和回滚。 |
 | 8. 包发布 | [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 的模块名为 `python123-ops/moon-vision-events`。在已有 MoonBit 模块内执行 `moon update` 和 `moon add python123-ops/moon-vision-events@0.4.0`。 |
 | 9. 许可证 | 原创代码采用 [Apache-2.0](LICENSE)。[第三方声明](THIRD_PARTY.md)列出依赖和素材来源。源码和模块包均不分发评测原片或模型权重。 |
 
@@ -63,7 +65,7 @@ bash scripts/verify_acceptance.sh
 
 ## 验证正式发布包
 
-在 v0.4.0 的 Git 工作树中运行 `bash scripts/prepare_release.sh`。脚本从 HEAD 导出干净副本，核对 CLI 版本、安装命令、模块文件、许可证及文档链接，并在独立工程里运行 ZIP 中的示例。产物位于 `_build/release/`，同名 JSON 记录提交、包版本、文件数与本次打包的 SHA-256。脚本不上传文件。候选版本会在独立副本中预演，输出位于 `_build/release-preview/`。
+在 v0.4.0 的 Git 工作树中运行 `bash scripts/prepare_release.sh`。脚本从 HEAD 导出干净副本，核对 CLI 版本、安装命令、模块文件、许可证及文档链接，并在独立工程里运行 ZIP 中的示例。产物位于 `_build/release/`，同名 JSON 记录提交、包版本、文件数与本次打包的 SHA-256。主分支的文件名同时包含提交和包摘要的前 12 位，便于区分不同提交生成的相同模块包。脚本不上传文件。候选版本会在独立副本中预演，输出位于 `_build/release-preview/`。
 
 [GitHub Release](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 中的模块 ZIP 供库用户使用，完整源码包含工作台、视频适配器和回放报告。下载模块 ZIP 和 `SHA256SUMS` 到同一目录后，用 `sha256sum -c SHA256SUMS` 核对下载内容。也可以把 ZIP 放到仓库根目录，在已安装工具链的环境运行以下检查。
 

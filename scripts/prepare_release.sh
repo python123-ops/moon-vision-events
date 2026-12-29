@@ -128,7 +128,8 @@ with ZipFile(archive) as package:
 digest = hashlib.sha256(archive.read_bytes()).hexdigest()
 out = Path("_build/release-preview" if preview else "_build/release")
 out.mkdir(parents=True, exist_ok=True)
-suffix = f"-preview-{commit[:12]}-{digest[:12]}" if preview else f"-{digest[:12]}"
+# A workbench-only commit can have the same ZIP bytes but a different source manifest.
+suffix = f"{'-preview' if preview else ''}-{commit[:12]}-{digest[:12]}"
 zip_path = out / f"moon-vision-events-{target}{suffix}.zip"
 manifest = {"preview_only": preview, "module": module,
             "source_commit": commit, "candidate_version": candidate, "target_version": target,
