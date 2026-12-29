@@ -316,6 +316,45 @@ def check(page, args):
     assert "1000 ms" in page.locator("#inspect-limit").inner_text()
     assert "0 / 1" in page.locator("#inspect-line-rows").inner_text()
     strict, normal = json.loads(page.locator("#example-latency").text_content())
+    # Exercise the same selector with an array from disk and separate files in reverse order.
+    page.set_input_files("#inspect-files", Path("verification/latency-v18.json"))
+    page.wait_for_function("document.querySelector('#inspect-origin').textContent.includes('本地导入')")
+    page.wait_for_selector("#inspect-budget")
+    assert page.locator("#inspect-threshold option").all_text_contents() == ["900 ms", "1000 ms"]
+    assert "需复核" in page.locator("#inspect-verdict").inner_text()
+    page.select_option("#inspect-threshold", "1")
+    assert "可切换" in page.locator("#inspect-verdict").inner_text()
+
+    intermediate = deepcopy(strict)
+    intermediate["max_p95_ms"] = 910
+    delay = intermediate["cameras"][0]["failed_clips"][0]["failed_lines"][0]["confirmation_delay_us"]
+    delay["slowest"].pop()
+    delay["over_limit"] = 1
+    inspection_files(dict(normal, max_p95_ms=934), intermediate, strict)
+    page.wait_for_function("document.querySelector('#inspect-threshold').options.length === 3")
+    assert page.locator("#inspect-threshold option").all_text_contents() == ["900 ms", "910 ms", "934 ms"]
+    assert "超过时限 2 次" in detail.inner_text()
+    page.select_option("#inspect-threshold", "1")
+    assert "超过时限 1 次" in detail.inner_text()
+    page.select_option("#inspect-threshold", "2")
+    assert "可切换" in page.locator("#inspect-verdict").inner_text()
+    assert not page.locator("#inspect-grid").is_visible()
+    page.select_option("#inspect-threshold", "0")
+    assert "需复核" in page.locator("#inspect-verdict").inner_text()
+    assert "超过时限 2 次" in detail.inner_text()
+
+    other_counts = deepcopy(normal)
+    other_counts["cameras"][0]["lines"][0]["references"] += 1
+    other_clip = deepcopy(intermediate)
+    other_clip["cameras"][0]["failed_clips"][0]["recording_fingerprint"] = "a" * 64
+    for items in [(strict, strict), (strict, batch), (strict, normal, misses), (strict, other_counts),
+                  (strict, other_clip), (strict, dict(normal, candidate_bundle_id="b" * 64))]:
+        inspection_files(*items)
+        page.wait_for_selector("#inspect-notice:not(:empty)")
+        assert "同一批录像" in page.locator("#inspect-notice").inner_text()
+        assert not page.locator("#inspect-body").is_visible()
+        assert not page.locator("#inspect-budget").is_visible()
+
     unmeasured = deepcopy(normal)
     unmeasured["cameras"][0]["lines"][0]["confirmation_delay_us"].update(measured_clips=0, worst_p95=None)
     too_many = deepcopy(normal)

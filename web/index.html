@@ -452,7 +452,7 @@
       <div class="row">
         <div>
           <h1 id="inspection-title">机位验收</h1>
-          <p class="muted hint">导入切换报告，可同时选择对应的覆盖率和漏计报告。文件只在本机读取。</p>
+          <p class="muted hint">单份切换报告可附覆盖率和漏计报告。同一批录像的多档时限报告可一起导入对照。文件只在本机读取。</p>
         </div>
         <div class="tools action">
           <button id="inspect-demo" hidden>缺测样例</button>
@@ -471,7 +471,7 @@
           <div class="bar row">
             <div class="tools"><h2 id="inspect-verdict"></h2><span class="muted" id="inspect-origin"></span>
               <label id="inspect-budget" hidden>确认时限
-                <select id="inspect-threshold"><option value="0">900 ms</option><option value="1">1000 ms</option></select>
+                <select id="inspect-threshold"></select>
               </label>
             </div>
             <small class="mono" id="inspect-versions"></small>
@@ -2079,37 +2079,97 @@
         list.scrollTop = 0;
       }
 
+      // At a looser limit, only failures caused by delay can disappear.
+      // Successful clips are absent from rollout reports, so compare the
+      // per-line totals and the failure evidence available at both limits.
+      function budgetView(batch, limit) {
+        const score = s => [s.tp, s.fp, s.fn_count, s.count_wape];
+        const times = s => [s.samples, s.p50, s.p95, s.max];
+        const cameras = batch.cameras.map(c => {
+          const lines = c.lines.map(l => [l.rule_id, l.references, l.fp, l.fn_count, l.outside_limits,
+            l.regressions, l.confirmation_delay_us.measured_clips, l.confirmation_delay_us.worst_p95]);
+          const clips = [];
+          for (const clip of c.failed_clips) {
+            const failed = [];
+            for (const l of clip.failed_lines) {
+              const delay = l.confirmation_delay_us;
+              const late = delay && Number(delay.candidate.p95) > limit;
+              if (l.regression || !l.absolute_limits_met || late) {
+                failed.push([l.rule_id, score(l.baseline), score(l.candidate), late ?
+                  [times(delay.baseline), times(delay.candidate), delay.slowest
+                    .filter(e => e.confirmed_pts_us - e.pts_us > limit)
+                    .map(e => [e.direction, e.pts_us, e.confirmed_pts_us])] : null]);
+              }
+            }
+            if (!clip.crossings_passed || !clip.occupancy_passed || failed.length) {
+              const regions = clip.failed_regions.map(r => [r.region_id, r.failed_checks, r.unobserved_us,
+                r.false_positive_us, r.false_negative_us]);
+              clips.push([identity(c.camera_id, clip), score(clip.baseline), score(clip.candidate), regions, failed]);
+            }
+          }
+          return [c.camera_id, c.audits, lines, clips];
+        });
+        return JSON.stringify([batch.baseline_bundle_id, batch.candidate_bundle_id, cameras]);
+      }
+
+      function collectChoices(reports) {
+        flag(list(reports, 513));
+        if (reports.filter(r => r.kind === "camera.rollout").length < 2) return [collect(reports)];
+        flag(reports.every(r => r.kind === "camera.rollout" && r.schema_version === 2) &&
+          keys(reports, "max_p95_ms"), "budget");
+        const choices = reports.map(r => collect([r])).sort((a, b) => a.batch.max_p95_ms - b.batch.max_p95_ms);
+        for (let i = 1; i < choices.length; i++) {
+          const current = choices[i].batch, limit = current.max_p95_ms * 1000;
+          flag(budgetView(choices[i - 1].batch, limit) === budgetView(current, limit), "budget");
+        }
+        return choices;
+      }
+
+      const budget = $("inspect-threshold");
       let pending = 0;
-      async function display(read, origin, latencyDemo = false) {
+      async function display(read, origin) {
         const request = ++pending;
-        $("inspect-budget").hidden = !latencyDemo;
+        $("inspect-budget").hidden = true;
+        budget.replaceChildren();
+        budget.onchange = null;
         releaseFilm();
         $("inspect-body").hidden = true;
         $("inspect-empty").hidden = false;
         notify("inspect-notice");
         try {
-          const {batch, cameras, bundle} = collect(await read());
+          const reports = await read();
           if (request !== pending) return;
-          const title = $("inspect-verdict");
-          title.textContent = batch ? (batch.passed ? "可切换" : "需复核") +
-            " · " + batch.ready_cameras + "/" + batch.total_cameras + " 台机位通过" : "单段复核";
-          title.className = !batch ? "" : batch.passed ? "positive" : "warning";
+          const choices = collectChoices(reports);
+          if (choices.length > 1) {
+            budget.replaceChildren(...choices.map(({batch}, i) => new Option(batch.max_p95_ms + " ms", i)));
+            budget.onchange = () => showReport(choices[budget.selectedIndex], selector.selectedIndex);
+            $("inspect-budget").hidden = false;
+          }
           text("inspect-origin", origin);
-          const versions = (batch ? batch.baseline_bundle_id + " → " : "") + bundle;
-          $("inspect-versions").title = versions;
-          text("inspect-versions", versions.replace(/[0-9a-f]{64}/g, h => h.slice(0, 12)));
-          selector.replaceChildren(...cameras.map(({info}, i) => new Option(info.camera_id, i)));
-          selector.selectedIndex = Math.max(0, cameras.findIndex(c => c.entries.length));
-          selector.onchange = () => showSelection(batch, cameras[selector.selectedIndex]);
-          selector.onchange();
+          showReport(choices[0]);
           $("inspect-body").hidden = false;
           $("inspect-empty").hidden = true;
         } catch (err) {
           if (request !== pending) return;
           const error = err.message === "scope" ? "证据与报告不匹配。请核对机位、会话、时间范围、配置与录像指纹。" :
             err.message === "duplicate" ? "同一片段重复导入了相同类型的证据。" :
+            err.message === "budget" ? "请只选择同一批录像和配置生成的切换报告，每个确认时限保留一份。" :
             "无法核对验收报告。请使用当前版本生成的完整 JSON，总大小不超过 32 MiB。";
           notify("inspect-notice", error, true);
+        }
+
+        function showReport({batch, cameras, bundle}, selected) {
+          const title = $("inspect-verdict");
+          title.textContent = batch ? (batch.passed ? "可切换" : "需复核") +
+            " · " + batch.ready_cameras + "/" + batch.total_cameras + " 台机位通过" : "单段复核";
+          title.className = !batch ? "" : batch.passed ? "positive" : "warning";
+          const versions = (batch ? batch.baseline_bundle_id + " → " : "") + bundle;
+          $("inspect-versions").title = versions;
+          text("inspect-versions", versions.replace(/[0-9a-f]{64}/g, h => h.slice(0, 12)));
+          selector.replaceChildren(...cameras.map(({info}, i) => new Option(info.camera_id, i)));
+          selector.selectedIndex = selected ?? Math.max(0, cameras.findIndex(c => c.entries.length));
+          selector.onchange = () => showSelection(batch, cameras[selector.selectedIndex]);
+          selector.onchange();
         }
       }
       $("inspect-files").onchange = e => {
@@ -2135,13 +2195,8 @@
         btn.onclick = () => display(() => JSON.parse(raw), key === "demo" ? "合成轨迹" : "UA-DETRAC · MVI_40854");
       }
       const presets = $("example-latency").textContent;
-      const budget = $("inspect-threshold");
       $("inspect-latency").hidden = presets.trim() === "null";
-      budget.onchange = () => display(() => [JSON.parse(presets)[Number(budget.value)]], "UA-DETRAC · MVI_40714", true);
-      $("inspect-latency").onclick = () => {
-        budget.selectedIndex = 0;
-        budget.onchange();
-      };
+      $("inspect-latency").onclick = () => display(() => JSON.parse(presets), "UA-DETRAC · MVI_40714");
       if (!$("inspect-demo").hidden) $("inspect-demo").click();
     }
     setupInspection();
