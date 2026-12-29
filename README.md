@@ -1,22 +1,29 @@
 # Moon Vision Events
 
-[当前源码验收步骤](ACCEPTANCE.md) · [逐机位检查](CAMERA-AUDIT.md) · [录像复测](CROSSING-AUDIT.md) · [Mooncakes 稳定包](https://mooncakes.io/docs/python123-ops/moon-vision-events) · [稳定版示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md)
+[验收与复现](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/ACCEPTANCE.md) · [逐机位检查](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CAMERA-AUDIT.md) · [录像复测](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md) · [Mooncakes 稳定包](https://mooncakes.io/docs/python123-ops/moon-vision-events) · [稳定版示例](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/PACKAGE.md)
 
 固定机位视觉事件网关。将 RTSP、录像或已有检测框转为车辆越线和区域占用数据。事件可以按录像时间复核，通过 Webhook 投递，并用于评估检测模型或规则的改动。
 
 MoonBit 负责输入验证、流生命周期、MBMOT 跟踪、有限线段确认、时段占用、SQLite 持久化、投递重试和回归评测。Python 适配器用 PyAV 解码、ONNX Runtime CPU 推理。换用第三方检测器时可直接提交 DetectionFrame v1。
 
-**主分支 0.4.0-rc.6** 支持配置 1–18。[配置 18](CROSSING-AUDIT.md#配置-18-的起步确认与侧边误计)缩短排队车辆的越线确认等待，并过滤部分画面侧边裁切引起的误计。工作台「机位验收」可复核缺测、漏计和确认超时。使用 [`check-rollout --max-p95-ms`](CAMERA-AUDIT.md#按计数线检查确认延迟) 可设定统一的确认时限，按录像片段和计数线分别检查。Mooncakes 的 0.3.1 支持配置 1–10，复现新功能请使用本仓库源码。
+**[v0.4.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0)** 支持配置 1–18。[配置 18](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#配置-18-的起步确认与侧边误计)缩短排队车辆的越线确认等待，并过滤部分画面侧边裁切引起的误计。工作台「机位验收」可复核缺测、漏计和确认超时。使用 [`check-rollout --max-p95-ms`](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CAMERA-AUDIT.md#按计数线检查确认延迟) 可设定统一的确认时限，按录像片段和计数线分别检查。从 Mooncakes 安装库即可使用全部 18 种配置。运行工作台和录像评测请下载同版本的完整源码。
 
-在 31 段 UA-DETRAC 固定机位录像的回归检查中，配置 18 保留了配置 17 的全部匹配，减少 1 次误计。两段排队起步录像的 P95 确认延迟分别从 1.306 秒降至 0.934 秒、从 1.103 秒降至 0.863 秒。对其中新增的 9 段[补采标注区间的真实末帧](CROSSING-AUDIT.md#补采真实末帧)后，YOLOX-Tiny 和 YOLOX-S 均有 8 段同时通过越线和占用检查。MVI_40854 在两种模型下仍各有 7 次漏计。
+在 31 段 UA-DETRAC 固定机位录像的回归检查中，配置 18 保留了配置 17 的全部匹配，减少 1 次误计。两段排队起步录像的 P95 确认延迟分别从 1.306 秒降至 0.934 秒、从 1.103 秒降至 0.863 秒。对其中新增的 9 段[补采标注区间的真实末帧](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#补采真实末帧)后，YOLOX-Tiny 和 YOLOX-S 均有 8 段同时通过越线和占用检查。MVI_40854 在两种模型下仍各有 7 次漏计。
 
-**v0.3.1** 支持[逐机位验收](CAMERA-AUDIT.md)和[越线差异复核](CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
+**v0.3.1** 支持[逐机位验收](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CAMERA-AUDIT.md)和[越线差异复核](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md)。可选配置 10 在原有 6 段 YOLOX-Tiny 录像中找回 3 次越线，消除 1 次雨天误计。新增 8 段中，6 段通过越线检查，沿用原运动过滤区时仅 1 段同时通过占用检查。试点前请按机位验证停留车辆是否应计入占用。
 
-[v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](ACCEPTANCE.md#v020-历史验收报告)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](ACCEPTANCE.md#区域占用)的运动过滤结果。
+[v0.2.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.2.0) 提供班次对账、录像复核、占用与缺测查询和模型对比。该版的[验收报告](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/ACCEPTANCE.md#v020-历史验收报告)记录了[配置 7](#越线配置版本-7)的越线规则和[配置 8](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/ACCEPTANCE.md#区域占用)的运动过滤结果。
 
 ## 先运行一个纯 MoonBit 示例
 
-已有 MoonBit 模块时，在模块内运行 `moon add python123-ops/moon-vision-events@0.3.1`，按[调用示例](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/PACKAGE.md)导入 `python123-ops/moon-vision-events/engine`。包内提供 MoonBit 库和原生命令行程序源码。以下脚本和工作台需使用[完整仓库](https://github.com/python123-ops/moon-vision-events)。
+已有 MoonBit 模块时，在模块内运行 `moon add python123-ops/moon-vision-events@0.4.0`，按[调用示例](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/PACKAGE.md)导入 `python123-ops/moon-vision-events/engine`。包内提供 MoonBit 库和原生命令行程序源码。以下脚本和工作台需使用[完整仓库](https://github.com/python123-ops/moon-vision-events)。
+
+要运行仓库中的示例，可先获取固定版本的源码。以下命令从仓库外执行一次。
+
+~~~sh
+git clone --branch v0.4.0 --depth 1 https://github.com/python123-ops/moon-vision-events.git
+cd moon-vision-events
+~~~
 
 目标平台为 Linux x86-64，使用 `moonc v1.0.0-rc3+59b6157b9`。已有工具链和 GCC、OpenSSL 开发头文件时，在仓库根目录运行以下命令。首次安装请看[原生构建和回放](#原生构建和回放)。
 
@@ -32,21 +39,21 @@ bash scripts/verify_consumer.sh
 line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5
 ~~~
 
-用 `bash scripts/verify_consumer.sh --packaged` 检查当前候选包。脚本用 Python 3 标准库解压 `moon package` 生成的 ZIP，在临时项目中验证公开接口、文档示例和许可文件。此命令不会发布包。
+用 `bash scripts/verify_consumer.sh --packaged` 检查本地生成的模块包。脚本用 Python 3 标准库解压 `moon package` 生成的 ZIP，在临时项目中验证公开接口、文档示例和许可文件。此命令不会发布包。
 
 要从 [mooncakes.io](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装并核对实际版本，执行 `bash scripts/verify_consumer.sh --published`。
 
 | 要完成的工作 | MoonBit 源码 | 使用说明 |
 | --- | --- | --- |
 | 从检测框生成越线、占用和缺测记录 | [engine](src/engine) | [输入约定](#接入约定) |
-| 按人工轨迹生成标注，定位遮挡疑点 | [annotation](src/annotation) | [标注示例](CROSSING-AUDIT.md#从人工轨迹生成参考事件) |
-| 对照人工框定位检测中断和空闲区域内的检测 | [diagnose](src/annotation/diagnostics.mbt) | [逐帧复核](CROSSING-AUDIT.md#逐帧复核检测中断) |
-| 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](CROSSING-AUDIT.md#汇总多个机位) |
-| 统计排队车辆并复核忽略区与延续时间 | [queue](src/engine/queue.mbt) | [check-queue](CROSSING-AUDIT.md#用两段录像检查排队区配置) |
-| 核对慢车起步和超出匹配容差的越线 | [passage](src/engine/passage_v12.mbt) 和 [timing_review](src/evaluation/timing_review.mbt) | [慢车复核](CROSSING-AUDIT.md#在工作台复核慢车) |
-| 检查近线往返、端点和侧边裁切 | [review_line](src/annotation/line_review.mbt) | [统计线位置检查](CROSSING-AUDIT.md#统计线位置检查) |
-| 从车辆轨迹估计最小车宽并核对误计 | [fit_width](src/annotation/width_fit.mbt) 和 [width](src/engine/width.mbt) | [fit-width 示例](CROSSING-AUDIT.md#配置-13-的车宽筛选) |
-| 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](CROSSING-AUDIT.md#用第二段录像验证区域设置) |
+| 按人工轨迹生成标注，定位遮挡疑点 | [annotation](src/annotation) | [标注示例](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#从人工轨迹生成参考事件) |
+| 对照人工框定位检测中断和空闲区域内的检测 | [diagnose](src/annotation/diagnostics.mbt) | [逐帧复核](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#逐帧复核检测中断) |
+| 匹配越线事件、验证单个区域和汇总多个机位 | [evaluation](src/evaluation) 和 [report](src/report) | [汇总验收结果](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#汇总多个机位) |
+| 统计排队车辆并复核忽略区与延续时间 | [queue](src/engine/queue.mbt) | [check-queue](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#用两段录像检查排队区配置) |
+| 核对慢车起步和超出匹配容差的越线 | [passage](src/engine/passage_v12.mbt) 和 [timing_review](src/evaluation/timing_review.mbt) | [慢车复核](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#在工作台复核慢车) |
+| 检查近线往返、端点和侧边裁切 | [review_line](src/annotation/line_review.mbt) | [统计线位置检查](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#统计线位置检查) |
+| 从车辆轨迹估计最小车宽并核对误计 | [fit_width](src/annotation/width_fit.mbt) 和 [width](src/engine/width.mbt) | [fit-width 示例](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#配置-13-的车宽筛选) |
+| 在第二段录像上验证区域设置 | [calibrate](src/cmd/calibrate.mbt) | [标定与复测](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CROSSING-AUDIT.md#用第二段录像验证区域设置) |
 | 管理 SQLite 事务、HTTP 服务和事件投递 | [store](src/internal/store) 和 [cmd](src/cmd) | [班次对账和恢复](#会话对账与故障恢复) |
 
 ## 一条命令体验工作台
@@ -59,7 +66,7 @@ docker compose run --build --rm --service-ports acceptance
 
 如果 ECR 拉取基础镜像时返回 429，在当前终端执行 `export PYTHON_IMAGE=docker.io/library/python:3.12-slim-bookworm` 后重试，改用 Docker Hub 的同版本官方镜像。
 
-打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。点击「慢车越线复测」，在差异明细中选择「时间偏差复核」，可以并排查看超出匹配容差的标注和预测。点击「车宽筛选复测」，查看雨天被排除的检测框、消除的 3 次越线误计及增加的占用漏报。点「慢车估时复测」后选「候选找回」，可比较首次碰线、估计越线和人工标注的时间。导入[阴天片段报告](verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
+打开[工作台](http://127.0.0.1:8787/)。在「班次对账」查找 `gate` 的 3 条事件，点击第一条的媒体时间，播放合成录像并核对确认框。切换到「模型对比」载入演示对比，可看到配置 7 找回了侧边裁切的一次越线。点击「双区域验收」可以查看配置 8 和 9 在两个区域的误报和漏报。点击「雨天误计复测」查看配置 9 在第 31–34 帧的误计。点击「排队区漏报复测」查看 MVI_40904 的漏报时长和错误窗口。点击「慢车越线复测」，在差异明细中选择「时间偏差复核」，可以并排查看超出匹配容差的标注和预测。点击「车宽筛选复测」，查看雨天被排除的检测框、消除的 3 次越线误计及增加的占用漏报。点「慢车估时复测」后选「候选找回」，可比较首次碰线、估计越线和人工标注的时间。导入[阴天片段报告](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/cloudy-v10.json)后，可按找回、漏计和误计筛选，核对时间与证据帧。演示使用独立的临时数据库，按 Ctrl+C 结束。端口冲突时先停止其他演示或设置 `GATEWAY_PORT=8789` 并访问对应端口。
 
 只验证并退出可用 `docker compose run --build --rm acceptance --check`。完成[原生构建](#原生构建和回放)后也可执行 `python3 scripts/acceptance.py --check`，这条命令只需 Python 标准库，结果在 `_build/acceptance-demo/`。安装 `requirements.txt` 后，执行 `python3 scripts/acceptance.py --clips` 可打开带合成短片的同一工作台。
 
@@ -164,7 +171,7 @@ _build/native/release/build/cmd/cmd.exe serve examples/bundle.json \
 
 `GET /v1/shift` 按网关写入的 Unix 秒筛选，包含 `from_s`，不含 `to_s`。工作台按浏览器本地时区展示。会话内的媒体时间只用于定位录像。服务按配置、计数线和方向汇总越线，`session_count` 只计算有越线的会话。单页默认 100 条，上限 500 条。首个请求不传 `until`，后续请求带上首个响应的 `until` 和上一页的 `next_cursor` 作为 `after`，持续到 `has_more` 为假。这样可排除后来写入的事件。清理已过期事件、投递和新增缺测仍会影响后续查询。完整导出前会复核总数、唯一 ID 和分组计数。
 
-以下[外部系统示例](examples/shift_report.py)查询最近一小时，每页请求 1 条，输出全班次 JSON。工作台也能导出包含事件编号和证据帧的 CSV。请在有数据时运行，演示需保持启动。
+以下[外部系统示例](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/examples/shift_report.py)查询最近一小时，每页请求 1 条，输出全班次 JSON。工作台也能导出包含事件编号和证据帧的 CSV。请在有数据时运行，演示需保持启动。
 
 ~~~sh
 end=$(( $(date +%s) + 1 ))
@@ -191,13 +198,13 @@ python3 scripts/verify.py --suite recovery --bundle-schema 6 --output _build/ver
 python3 scripts/verify.py --suite load --bundle-schema 6 --load-seconds 180 --unpaced --output _build/verification/load
 ~~~
 
-[四路恢复测试](verification/recovery-v6.json)在接收端离线且有 8 条待投递事件时强制终止网关。预先写入一条接收记录模拟确认丢失，重启后再提交重复帧、冲突帧、断流、跳号和新会话。8 个会话共提交 196 帧，产生 16 条缺测，接收端去重后保存 24 个事件，积压归零。脚本将越线、缺测和占用汇总与离线回放核对，并逐条校验接收内容。配置 6 在断流后重新累积运动证据，靠近统计线的短距离折返可能达不到确认条件。
+[四路恢复测试](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/recovery-v6.json)在接收端离线且有 8 条待投递事件时强制终止网关。预先写入一条接收记录模拟确认丢失，重启后再提交重复帧、冲突帧、断流、跳号和新会话。8 个会话共提交 196 帧，产生 16 条缺测，接收端去重后保存 24 个事件，积压归零。脚本将越线、缺测和占用汇总与离线回放核对，并逐条校验接收内容。配置 6 在断流后重新累积运动证据，靠近统计线的短距离折返可能达不到确认条件。
 
-[加速负载测试](verification/load-unpaced-v6.json)省略帧间等待，用 19.595 秒提交了 7,200 帧合成检测框。样本覆盖 180 秒媒体时间，不含解码和推理。
+[加速负载测试](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/load-unpaced-v6.json)省略帧间等待，用 19.595 秒提交了 7,200 帧合成检测框。样本覆盖 180 秒媒体时间，不含解码和推理。
 
 ## 版本验收
 
-在同一机位升级规则时，用 [`audit` 同时核对越线和各区域占用](CAMERA-AUDIT.md)。任一区域不达标，该机位即未通过。完成原生构建后，以下命令可生成并复跑一组双区域样例。
+在同一机位升级规则时，用 [`audit` 同时核对越线和各区域占用](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/CAMERA-AUDIT.md)。任一区域不达标，该机位即未通过。完成原生构建后，以下命令可生成并复跑一组双区域样例。
 
 ~~~sh
 python3 scripts/acceptance.py --check
@@ -285,7 +292,7 @@ Urban1 按 5 fps 采样 4,687 帧。固定统计线从人工标注轨迹推导�
 - Webhook 接收端离线 600 秒，期间强制终止网关。网关重启后补发同一个事件 ID，接收端仅保存一条记录，积压归零。
 - 演示录像 `night.webm` 已验证解码、推理、事件生成和 RTSP 接入。这段录像还缺少独立的越线标注。配置 6 的[夜间复测](#夜间独立标注复测)使用另一组带标注录像。
 
-[v0.1.0 历史验证结果及复现命令](verification.json)
+[v0.1.0 历史验证结果及复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification.json)
 
 ## 越线配置版本 2
 
@@ -303,7 +310,7 @@ python3 scripts/gram.py --labels _build/data/gram-labels.zip --oracle \
   --sample-stride 1 --compare-bundle-versions --exe "$exe" --output _build/oracle-25fps
 ~~~
 
-[版本 2 实测结果及复现命令](verification/crossing-v2.json)
+[版本 2 实测结果及复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/crossing-v2.json)
 
 ## 越线配置版本 3
 
@@ -338,7 +345,7 @@ PY
 
 同一批 25 fps 记录中，Tiny 的误计由 259 降到 60，F1 从 0.518 升到 0.760。YOLOX-S 的误计由 498 降到 31，F1 从 0.347 升到 0.785，漏计由 9 增到 31，确认延迟 P95 从 78 ms 增到 483 ms。5 fps 下两种模型的计数 WAPE 均上升，六组回放均未达到部署门槛。
 
-[配置 3 实测与复现命令](verification/timed-crossing.json)
+[配置 3 实测与复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/timed-crossing.json)
 
 ## 区域占用配置版本 4
 
@@ -369,7 +376,7 @@ PY
 
 ### 固定模型比较越线规则
 
-[夜间复测](verification/night-v7.json)复用[配置 6 的检测记录和参考轨迹](#夜间独立标注复测)，同一模型的两版规则逐帧读取相同的输入。8 段录像共 147 次参考越线。下表列全画面结果。按忽略区域过滤后，逐片段指标与全画面一致。
+[夜间复测](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/night-v7.json)复用[配置 6 的检测记录和参考轨迹](#夜间独立标注复测)，同一模型的两版规则逐帧读取相同的输入。8 段录像共 147 次参考越线。下表列全画面结果。按忽略区域过滤后，逐片段指标与全画面一致。
 
 | 模型 | 采样率 | 漏计 6 → 7 | 误计 6 → 7 | 配置 7 F1 | 计数 WAPE 6 → 7 | 规则升级 |
 | --- | ---: | ---: | ---: | ---: | ---: | --- |
@@ -382,11 +389,11 @@ PY
 
 固定模型升级规则通过 10/12 组。两组未通过均来自 S 在 25 fps 下的 MVI_40775。该片段原有 2 次漏计和 2 次误计，数量恰好抵消。新规则补回 2 次漏计后仍有 2 次误计，24 次参考越线对应的计数 WAPE 从 0 增至 8.33%，超过逐片段允许的退化幅度。固定配置 7 再把 Tiny 换成 S，6 组均有片段退化，模型升级未通过。两类结论分别保存在 `rule_upgrades_by_model` 和 `detector_upgrade_passed`。
 
-[日间规则对照](verification/crossings-v7.json)共通过 10/18 组，Urban1 离线通过 5/6 组，已有实时采样记录通过 2/6 组，公路原检测器通过 3/6 组。8 组均因绝对指标未达标而失败。另将配置 7 用于[公路检测器对照](verification/detectors-v7.json)，限定标注范围通过 12/12 组，全画面通过 6/12 组。M-30-HD 全画面有 4 组的未匹配预测数增加。两版对照均使用已有录像，夜间样本也参与了规则开发，还需用新机位数据验证。
+[日间规则对照](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/crossings-v7.json)共通过 10/18 组，Urban1 离线通过 5/6 组，已有实时采样记录通过 2/6 组，公路原检测器通过 3/6 组。8 组均因绝对指标未达标而失败。另将配置 7 用于[公路检测器对照](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/detectors-v7.json)，限定标注范围通过 12/12 组，全画面通过 6/12 组。M-30-HD 全画面有 4 组的未匹配预测数增加。两版对照均使用已有录像，夜间样本也参与了规则开发，还需用新机位数据验证。
 
 ### 升级与恢复
 
-[升级回滚测试](verification/switch-v7.json)依次加载配置 1 至 7，再回到配置 1。侧边裁切和断流后折返两个用例在配置 7 下各产生一次事件。回滚后 9 条事件的编号、内容及原配置均可查询。[四路故障恢复](verification/recovery-v7.json)复核了 24 条唯一回执，积压归零。[加速负载测试](verification/load-unpaced-v7.json)用 20.549 秒提交 7,200 帧合成检测框，HTTP 请求到确认的 P95 区间上界为 17 ms，不含视频解码和模型推理。
+[升级回滚测试](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/switch-v7.json)依次加载配置 1 至 7，再回到配置 1。侧边裁切和断流后折返两个用例在配置 7 下各产生一次事件。回滚后 9 条事件的编号、内容及原配置均可查询。[四路故障恢复](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/recovery-v7.json)复核了 24 条唯一回执，积压归零。[加速负载测试](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/load-unpaced-v7.json)用 20.549 秒提交 7,200 帧合成检测框，HTTP 请求到确认的 P95 区间上界为 17 ms，不含视频解码和模型推理。
 
 ~~~sh
 python3 scripts/verify.py --suite bundle-switch --bundle-schema 7 --output _build/acceptance/compat-v7/switch
@@ -396,7 +403,7 @@ python3 scripts/verify.py --suite load --bundle-schema 7 --load-seconds 180 --un
 
 ### 复现配置 7 的录像对照
 
-按[夜间评测](#复现夜间评测)和[公路评测](#复现公路评测)准备检测记录。Urban1 使用[原帧率推理](#源帧率接入与复验)生成两个模型的全帧记录，按下列路径保存。[实时采样命令](verification/gateway-v6.json)见 `capture_commands`，重新采集时采样时刻会随机器负载变化。没有实时记录时可去掉 `--live` 和 `--queue-aware`，只复测 12 组离线记录。
+按[夜间评测](#复现夜间评测)和[公路评测](#复现公路评测)准备检测记录。Urban1 使用[原帧率推理](#源帧率接入与复验)生成两个模型的全帧记录，按下列路径保存。[实时采样命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/gateway-v6.json)见 `capture_commands`，重新采集时采样时刻会随机器负载变化。没有实时记录时可去掉 `--live` 和 `--queue-aware`，只复测 12 组离线记录。
 
 ~~~sh
 python scripts/verify_night.py --bundle-schema 7 --archive _build/data/ua-detrac-orig.zip \
@@ -423,7 +430,7 @@ python scripts/verify_detectors.py --bundle-schema 7 --reuse-recordings _build/a
 | 12.5 fps | 5,584 | 0.9007 | 13.61% | 0.9286 | 10.88% | 4/8 | 40742 |
 | 25 fps | 11,163 | 0.9039 | 11.56% | 0.9181 | 10.20% | 4/8 | 40742 |
 
-[逐片段结果](verification/night-v6.json)显示，三档帧率下 S 的总体 F1 均超过 0.90，计数 WAPE 均高于 10%，且部分片段相对 Tiny 退化超过 0.02。六组升级判定均未通过。表中达标片段数单独统计每段的 F1 和 WAPE，升级判定沿用[版本验收](#版本验收)的整体门槛和退化限制。MVI_40774 和 MVI_40792 各只有 4 次参考越线，一次计数偏差就会改变该段 WAPE 25 个百分点。
+[逐片段结果](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/night-v6.json)显示，三档帧率下 S 的总体 F1 均超过 0.90，计数 WAPE 均高于 10%，且部分片段相对 Tiny 退化超过 0.02。六组升级判定均未通过。表中达标片段数单独统计每段的 F1 和 WAPE，升级判定沿用[版本验收](#版本验收)的整体门槛和退化限制。MVI_40774 和 MVI_40792 各只有 4 次参考越线，一次计数偏差就会改变该段 WAPE 25 个百分点。
 
 全画面和过滤忽略区域两组的逐片段指标一致。过滤组在跟踪前移除中心位于 XML 忽略区域内的框，参考事件保持不变。25 fps 时过滤了 Tiny 的 70,616 个框、S 的 93,029 个框和 8,774 个标注框。人工框对照只输入框，隐藏轨迹编号，沿用同一套关联和确认规则。三档帧率下其 WAPE 分别为 10.20%、10.88% 和 10.88%，说明使用人工框仍存在计数偏差。该对照只用于诊断。
 
@@ -451,11 +458,11 @@ python scripts/verify_night.py --archive _build/data/ua-detrac-orig.zip \
 
 在配置 6 下，分别用 YOLOX-Tiny 和 YOLOX-S 替换 GRAM-RTM 开发包附带的检测器。两侧共用人工轨迹、计数线、采样帧、置信度门槛 0.10、两帧确认规则和 ±500 ms 配对容差。每个机位测试 5、10 和 30 fps。以下结果衡量离线越线精度，采样频率不代表在线推理吞吐量。
 
-[GRAM-RTM 数据集](https://gram.web.uah.es/data/datasets/rtm/index.html)的 M-30 和 M-30-HD 原片均为 30 fps，Urban1 为 25 fps。脚本按原始帧号换算微秒时间，穿越时刻由相邻人工标注位置插值得到。公路默认从图像 1 开始，每 6、3 或 1 帧采样一次。[原检测器与人工框对照](verification/roads-v6.json)中，M-30 在 5 fps 下分别漏计 42 辆和 3 辆。
+[GRAM-RTM 数据集](https://gram.web.uah.es/data/datasets/rtm/index.html)的 M-30 和 M-30-HD 原片均为 30 fps，Urban1 为 25 fps。脚本按原始帧号换算微秒时间，穿越时刻由相邻人工标注位置插值得到。公路默认从图像 1 开始，每 6、3 或 1 帧采样一次。[原检测器与人工框对照](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/roads-v6.json)中，M-30 在 5 fps 下分别漏计 42 辆和 3 辆。
 
 开发包 `README.txt` 指出排除区域的车辆缺少标注。为检验它对结果的影响，每组保留全画面和标注区域两次回放。标注区域组在跟踪前按 `ROI/<机位>-map.jpg` 过滤两侧检测框，沿用 `inROI.m` 的框中心判定。所有人工越线事件都保留。这里评测的是网关越线事件，与原数据集的检测框评分方法不同。
 
-[24 组检测器对照](verification/detectors-v6.json)中，全画面通过 6/12 组，标注区域通过 12/12 组。下表列出 5 fps 的结果。M-30 有 253 个参考事件，M-30-HD 有 233 个。
+[24 组检测器对照](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/detectors-v6.json)中，全画面通过 6/12 组，标注区域通过 12/12 组。下表列出 5 fps 的结果。M-30 有 253 个参考事件，M-30-HD 有 233 个。
 
 | 机位 | 检测器 | 全画面未匹配预测 | 标注区域漏计 | 标注区域误计 | 标注区域 F1 | 标注区域计数 WAPE |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -508,7 +515,7 @@ python scripts/verify_crossings.py --candidate-schema 6 --roads --output _build/
 
 M-30 在 253 个参考事件中仍漏计 44 个，超过 10% 的计数误差上限。换用完全相同时间点的人工框，漏计从配置 5 的 14 个降到 2 个。此对照只用于区分检测和轨迹关联的影响。
 
-[原有 20 组记录](verification/crossings-v6.json)中，配置 6 对配置 5 的升级判定通过 10 组。以配置 4 为共同基线，配置 5 和 6 均通过 9 组。差别来自 Urban1 的 YOLOX-S 25 fps 记录，两个版本的计数 WAPE 都比配置 4 高 6.25 个百分点。人工框和夜间目视估计继续单列。
+[原有 20 组记录](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/crossings-v6.json)中，配置 6 对配置 5 的升级判定通过 10 组。以配置 4 为共同基线，配置 5 和 6 均通过 9 组。差别来自 Urban1 的 YOLOX-S 25 fps 记录，两个版本的计数 WAPE 都比配置 4 高 6.25 个百分点。人工框和夜间目视估计继续单列。
 
 `score` 和 `compare` 先最大化匹配数量，同一机位、会话、计数线和方向内有多种配对时，再最小化总时间偏差。按超过容差的时间间隔分段。单段参考数与候选数的乘积超过 65,536 时，按时间顺序匹配最早可配对事件以限制开销。复核 M-30 的配置 5 时，匹配数仍为 167，平均绝对时间偏差从 69.1 ms 降到 29.8 ms。变化来自配对方式，网关记录的事件时间没有改动。
 
@@ -516,7 +523,7 @@ M-30 在 253 个参考事件中仍漏计 44 个，超过 10% 的计数误差上�
 
 `scripts/video.py --queue-aware --fps 12.5` 适用于 RTSP 或 `--live-replay`。每路最多保留一帧等待推理。队列忙时，在分配帧号前跳过当前图像，位置空出后按原始媒体时间采样。超过 `max_gap_us` 仍记录缺测。该选项与 `--adaptive-fps` 互斥。优先降低确认延迟时，建议先测自适应采样。
 
-[一次完整的 Urban1 实时回放](verification/queue-v6.json)使用 23,435 帧原始图像，每个模型同时运行三种策略并共享四个逻辑 CPU，每路一个推理线程。采样上限为 12.5 fps。实时接收使用配置 5，表中 F1 和计数 WAPE 来自配置 6 对原始记录的复测。延迟为采集时最后至多 4,096 个样本从解码到入库确认的 P95。
+[一次完整的 Urban1 实时回放](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/queue-v6.json)使用 23,435 帧原始图像，每个模型同时运行三种策略并共享四个逻辑 CPU，每路一个推理线程。采样上限为 12.5 fps。实时接收使用配置 5，表中 F1 和计数 WAPE 来自配置 6 对原始记录的复测。延迟为采集时最后至多 4,096 个样本从解码到入库确认的 P95。
 
 | 模型 | 采样 | 入库帧 | 编号后丢帧 | P95 | F1 | 计数 WAPE |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -549,7 +556,7 @@ python scripts/gram_live.py --labels _build/data/gram-labels.zip --images _build
   --queue-aware --bundle-schema 6 --motion-rule examples/urban1-motion.json --output _build/live-tiny-6
 ~~~
 
-[网关实测、运行条件与全量复现命令](verification/gateway-v6.json)
+[网关实测、运行条件与全量复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/gateway-v6.json)
 
 ## 越线配置版本 5
 
@@ -574,7 +581,7 @@ Urban1 使用 144 个参考事件，按原阈值比较配置 4 和 5。F1 至少
 | YOLOX-S | 12.5 | 0.784 → 0.896 | 10 / 19 | 10.42% | 313 ms | 两项未达标 |
 | YOLOX-S | 25 | 0.785 → 0.926 | 8 / 13 | 7.64% | 302 ms | WAPE 较基线上升 6.25 个百分点 |
 
-复用[两轮带标注的实时回放记录](verification/labeled-live-replay.json)，保留原始时间戳和队列缺帧。Tiny 自适应两轮 F1 分别为 0.9003、0.9220，计数 WAPE 分别为 2.08%、4.86%，均通过。Tiny 固定采样的 F1 只有 0.279、0.188。YOLOX-S 两种采样方式都未通过。首轮 Tiny 自适应的区域占用错误时长占比为 23.48%，与配置 4 的局部运动过滤结果一致。两轮均来自同一段录像。
+复用[两轮带标注的实时回放记录](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/labeled-live-replay.json)，保留原始时间戳和队列缺帧。Tiny 自适应两轮 F1 分别为 0.9003、0.9220，计数 WAPE 分别为 2.08%、4.86%，均通过。Tiny 固定采样的 F1 只有 0.279、0.188。YOLOX-S 两种采样方式都未通过。首轮 Tiny 自适应的区域占用错误时长占比为 23.48%，与配置 4 的局部运动过滤结果一致。两轮均来自同一段录像。
 
 M-30 和 M-30-HD 使用 GRAM-RTM 开发包随附的检测记录，沿用 Urban1 的归一化线段和 25 fps 名义时基。原始检测分数超过 1 的按 1 处理。M-30-HD 的 233 次参考越线在三档采样下均通过，5 fps 的 F1 为 0.950，计数 WAPE 为 9.44%。M-30 有 253 次参考越线，5 fps 漏掉 86 次，三档都未通过。两个机位使用的检测器与 Urban1 的 YOLOX 不同。
 
@@ -584,7 +591,7 @@ M-30 和 M-30-HD 使用 GRAM-RTM 开发包随附的检测记录，沿用 Urban1 
 
 四路合成检测框各 10 fps、每帧 24 框，按实际节奏运行 180 秒，7,200 帧全部提交，请求至确认 P95 所在区间上界为 20 ms。另用两路本地 720p RTSP 流、Tiny 自适应上限 5 fps 测试，街景流断开后重连，夜间流在此期间继续推进。两路解码到确认 P95 分别为 86.0、83.3 ms。街景队列丢了 2 帧。独立夜间标注的后续结果见[配置 7 复测](#夜间独立标注复测)。现场机位仍需单独验证。
 
-[逐组越线数据](verification/crossings-v5.json) · [运行环境、网关结果和复现命令](verification/gateway-v5.json)
+[逐组越线数据](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/crossings-v5.json) · [运行环境、网关结果和复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/gateway-v5.json)
 
 ### 复现配置 5
 
@@ -612,7 +619,7 @@ python scripts/verify_crossings.py --urban1-tiny _build/urban1-tiny-5/detections
 python3 scripts/verify_crossings.py --roads --output _build/acceptance/roads
 ~~~
 
-在下文的 `scripts/gram_live.py` 命令中增加 `--bundle-schema 5 --motion-rule examples/urban1-motion.json`，即可在实时队列中使用相同的配置。全量复测命令见[网关报告](verification/gateway-v5.json)的 `reproduction` 字段。重新运行实时队列时，机器负载会影响采样点和丢帧数。
+在下文的 `scripts/gram_live.py` 命令中增加 `--bundle-schema 5 --motion-rule examples/urban1-motion.json`，即可在实时队列中使用相同的配置。全量复测命令见[网关报告](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/gateway-v5.json)的 `reproduction` 字段。重新运行实时队列时，机器负载会影响采样点和丢帧数。
 
 ## 源帧率接入与复验
 
@@ -647,7 +654,7 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
 
 增加 `--rtsp-adaptive-fps` 可对照自适应模式，并从报告的 `gateway_gap_counts` 读取网关实际记录的缺帧和断流次数。
 
-配置 3 的双路 720p 测试将接入、推理和网关限制在 4 个逻辑 CPU，使用 YOLOX-S，每路请求 12.5 fps。固定和自适应各测两轮。开启自适应后，累计队列丢帧由 938 降到 2，网关的 `missing_frames` 由 284 降到 2。确认帧数从 297 降到 251，各路的解码到入库确认 P95 从 503–533 ms 升到 672–699 ms。两轮均记录断流并以新会话恢复。 [自适应采样实测与复现命令](verification/adaptive-rtsp.json)
+配置 3 的双路 720p 测试将接入、推理和网关限制在 4 个逻辑 CPU，使用 YOLOX-S，每路请求 12.5 fps。固定和自适应各测两轮。开启自适应后，累计队列丢帧由 938 降到 2，网关的 `missing_frames` 由 284 降到 2。确认帧数从 297 降到 251，各路的解码到入库确认 P95 从 503–533 ms 升到 672–699 ms。两轮均记录断流并以新会话恢复。 [自适应采样实测与复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/adaptive-rtsp.json)
 
 固定 Urban1 的 144 个参考越线事件、统计线和匹配容差，分别比较三档采样率。每档的配置 1 和 2 使用同一份检测框。
 
@@ -664,7 +671,7 @@ python scripts/verify.py --suite rtsp --bundle-schema 2 --rtsp-detector yolox-s 
 
 两路 720p RTSP 的独立复测均通过断流恢复。将模拟摄像头的编码放到独立 CPU，并将接入、推理和网关限制在 4 个逻辑核时，Tiny 在每路请求 12.5 fps 的测试中，解码到入库确认 P95 分别为 215.1 ms 和 223.9 ms，队列丢帧为 8.6% 和 5.5%。YOLOX-S 在同档帧率的队列丢帧约为 74%。
 
-[完整实测与复现命令](verification/high-rate.json)
+[完整实测与复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/high-rate.json)
 
 ## 带标注的实时回放
 
@@ -692,7 +699,7 @@ python scripts/gram_live.py --labels _build/data/gram-labels.zip \
 | YOLOX-S | 固定 | 9,116–9,152 | 0 | 1.000 | 0.08–0.16 |
 | YOLOX-S | 自适应 | 0 | 0.141–0.152 | 0.903–0.917 | 937.12–937.32 |
 
-两种模型均未达到越线部署门槛。自适应模式下，Tiny 的占用判断有 71.86%–71.90% 的观测时间与标注不符，同一时间轴换成人工框后降到 3.42%–3.57%。首轮 Tiny 有 5,729 帧标注为空闲，其中 5,499 帧在左上角为 (30, 210) 的网格内出现车辆框。可从首帧复核画面左侧车辆与标注的对应关系。 [两轮逐项数据与复现命令](verification/labeled-live-replay.json)
+两种模型均未达到越线部署门槛。自适应模式下，Tiny 的占用判断有 71.86%–71.90% 的观测时间与标注不符，同一时间轴换成人工框后降到 3.42%–3.57%。首轮 Tiny 有 5,729 帧标注为空闲，其中 5,499 帧在左上角为 (30, 210) 的网格内出现车辆框。可从首帧复核画面左侧车辆与标注的对应关系。 [两轮逐项数据与复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/labeled-live-replay.json)
 
 ### 用同一批检测框比较占用规则
 
@@ -719,7 +726,7 @@ python scripts/gram_live.py --labels _build/data/gram-labels.zip \
 
 指定矩形后，两种模型相对原规则都减少了误报，也漏掉了更多真实占用时间。路口排队和停车位统计需要保留静止车辆，应按机位选择规则。示例矩形根据 Urban1 画面和首轮记录划定，两轮使用同一段视频，尚未验证其他机位。固定采样的 YOLOX-S 仅有 0.08–0.16 秒有效观测，不能据此判断效果。
 
-两种采样方式共 8 条记录、44,364 帧，三种规则下的越线匹配结果一致。两种模型的自适应越线表现仍未达到部署门槛。详见[逐条对照数据和复现命令](verification/motion-occupancy.json)。
+两种采样方式共 8 条记录、44,364 帧，三种规则下的越线匹配结果一致。两种模型的自适应越线表现仍未达到部署门槛。详见[逐条对照数据和复现命令](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/verification/motion-occupancy.json)。
 
 另用四路合成检测框单独测试网关，每路 10 fps、每帧 24 个框。配置 3、4 依次各运行 60 秒，均提交 2,400 帧，未出现拒收和缺测。HTTP 请求至提交确认的 P95 所在区间上界分别为 16 ms 和 14 ms。另一次配置 4 测试与离线评分同时运行，区间上界为 30 ms。该测试不含解码和推理，每种条件只测一次。
 

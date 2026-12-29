@@ -22,15 +22,15 @@ Moon Vision Events 的原创代码采用 [Apache-2.0](LICENSE)。第三方库、
 
 ## 视频适配器和测试工具
 
-[requirements.txt](requirements.txt) 固定 [PyAV](https://pypi.org/project/av/15.1.0/)（BSD-3-Clause）、[NumPy](https://github.com/numpy/numpy/blob/v2.2.6/LICENSE.txt)（BSD-3-Clause）和 [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/v1.22.1/LICENSE)（MIT）。使用 [Dockerfile](Dockerfile) 构建的运行镜像会安装这些包。分发镜像时还应保留基础镜像、各安装包及其捆绑组件的许可证和第三方声明。
+[requirements.txt](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/requirements.txt) 固定 [PyAV](https://pypi.org/project/av/15.1.0/)（BSD-3-Clause）、[NumPy](https://github.com/numpy/numpy/blob/v2.2.6/LICENSE.txt)（BSD-3-Clause）和 [ONNX Runtime](https://github.com/microsoft/onnxruntime/blob/v1.22.1/LICENSE)（MIT）。使用 [Dockerfile](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/Dockerfile) 构建的运行镜像会安装这些包。分发镜像时还应保留基础镜像、各安装包及其捆绑组件的许可证和第三方声明。
 
 合成短片通过 PyAV 调用 `libx264`。本地 RTSP 检查另用 [MediaMTX](https://github.com/bluenviron/mediamtx/blob/main/LICENSE)（MIT）和 FFmpeg。FFmpeg 的适用条款取决于编译选项和所含编解码器，分发相关库或程序前应按实际构建核对 [FFmpeg 许可说明](https://ffmpeg.org/legal.html)。工作台浏览器测试使用 [Playwright for Python](https://github.com/microsoft/playwright-python)（Apache-2.0）。
 
 ## 另行获取的模型、录像和数据
 
-[下载脚本](scripts/fetch-demo.py)记录演示素材与模型的来源和文件摘要。工作台的合成演示无需下载这些素材。
+[下载脚本](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/scripts/fetch-demo.py)记录演示素材与模型的来源和文件摘要。工作台的合成演示无需下载这些素材。
 
 - **模型**　[SSD-MobileNetV1-12 模型卡](https://huggingface.co/onnxmodelzoo/ssd_mobilenet_v1_12)标注 Apache-2.0。YOLOX-Tiny 和 YOLOX-S 的 ONNX 权重来自 [Megvii 的 0.1.1rc0 发布页](https://github.com/Megvii-BaseDetection/YOLOX/releases/tag/0.1.1rc0)。[YOLOX 源码许可证](https://github.com/Megvii-BaseDetection/YOLOX/blob/0.1.1rc0/LICENSE)为 Apache-2.0，使用权重时还需核对对应发布说明。
 - **录像**　Wikimedia Commons 的 [Street traffic.webm](https://commons.wikimedia.org/wiki/File:Street_traffic.webm) 和 [Cars driving at night.webm](https://commons.wikimedia.org/wiki/File:Cars_driving_at_night.webm) 均署名 [Editor](https://www.youtube.com/user/Editor)，采用 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)。演示按时间采样，RTSP 测试对录像做缩放和转码。
-- **GRAM-RTM**　[阿尔卡拉大学发布页](https://gram.web.uah.es/data/datasets/rtm/index.html)限定科研用途，图像仅用于测试和报告结果，禁止训练或调参。[区域过滤脚本](scripts/roi.py)参考开发包 `inROI.m` 的框中心判定规则。
+- **GRAM-RTM**　[阿尔卡拉大学发布页](https://gram.web.uah.es/data/datasets/rtm/index.html)限定科研用途，图像仅用于测试和报告结果，禁止训练或调参。[区域过滤脚本](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/scripts/roi.py)参考开发包 `inROI.m` 的框中心判定规则。
 - **UA-DETRAC**　[测试录像及标注的镜像](https://www.kaggle.com/datasets/bratjay/ua-detrac-orig)在 [Kaggle 元数据](https://www.kaggle.com/api/v1/datasets/view/bratjay/ua-detrac-orig)中将许可标为 `Unknown`。复测脚本读取本地归档。再分发或用于其他场景前需向权利人确认授权。

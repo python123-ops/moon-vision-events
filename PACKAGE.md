@@ -2,9 +2,9 @@
 
 A MoonBit library for fixed cameras. Feed it timestamped detection boxes to count directed crossings, measure regional occupancy and keep gaps separate from empty observations. The engine takes detection records directly. Video decoding and model inference are optional adapters.
 
-The stable package (0.3.1) supports bundle schemas 1–10. The 0.4.0-rc.6 source tree adds queue occupancy, slow crossings, camera width filters, departure time estimates, high-rate and opening crossings, and confirmation after a queued start (schemas 11–18). Both target native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
+Moon Vision Events 0.4.0 supports bundle schemas 1–18. Schemas 11–18 add queue occupancy, slow crossings, camera width filters, departure time estimates, high-rate and opening crossings, and confirmation after a queued start. The package targets native MoonBit on Linux x86-64 with `moonc v1.0.0-rc3+59b6157b9`, GCC and OpenSSL development headers.
 
-To test the candidate from the [source repository](https://github.com/python123-ops/moon-vision-events), run `bash scripts/verify_consumer.sh --packaged` with Python 3 installed. The script unpacks the local module ZIP, runs the example below and tests the new APIs from a separate consumer.
+To verify the registry installation from the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.4.0), run `bash scripts/verify_consumer.sh --published`. The script runs the guide example and the standalone consumer against the downloaded module. Use `--packaged` with Python 3 to test the local ZIP before publication.
 
 ### Migrating to 0.4
 
@@ -18,7 +18,7 @@ For a deployment with a timing requirement, `@report.check_rollout(base, candida
 
 Schema 17 can confirm a queued vehicle on a horizontal line using sustained motion after the measured crossing. Check confirmation latency on your own footage before switching. Use `@annotation.crossing_sources` to map references to source frame pairs. Given the same annotations and a validated single-line audit, `@report.review_misses` groups missed references by track and lists ambiguous contacts separately.
 
-Schema 16 checks for a measured crossing between the first two frames of a continuous segment. Use `@evaluation.RegionAudit::coverage` after feeding the observed intervals to locate missing time at the beginning, within or at the end of a clip. The [consumer tests](https://github.com/python123-ops/moon-vision-events/blob/main/examples/consumer/review/review_test.mbt) show how an additional source frame closes a gap.
+Schema 16 checks for a measured crossing between the first two frames of a continuous segment. Use `@evaluation.RegionAudit::coverage` after feeding the observed intervals to locate missing time at the beginning, within or at the end of a clip. The [consumer tests](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/examples/consumer/review/review_test.mbt) show how an additional source frame closes a gap.
 
 ## Install
 
@@ -26,7 +26,7 @@ Run the following inside a MoonBit module.
 
 ~~~sh
 moon update
-moon add python123-ops/moon-vision-events@0.3.1
+moon add python123-ops/moon-vision-events@0.4.0
 ~~~
 
 For the test below, use this `moon.pkg`. Omit `for "test"` when importing the engine in application code.
@@ -39,14 +39,14 @@ import {
 
 ## Count a crossing
 
-This example uses an in-memory detector and a vertical line at the centre of a 128 × 100 image. Coordinates in a rule are fractions of the image dimensions. Bounding boxes use pixel coordinates. Keep the same model digest and increasing sequence numbers and media timestamps within a session.
+This example uses synthetic detections with schema 18 and a vertical line at the centre of a 128 × 100 image. Coordinates in a rule are fractions of the image dimensions. Bounding boxes use pixel coordinates. Keep the same model digest and increasing sequence numbers and media timestamps within a session.
 
 ~~~moonbit
 ///|
 fn count() -> Int raise {
   let model = @engine.sha256_text("synthetic-detector")
   let config : Json = {
-    "schema_version": 10,
+    "schema_version": 18,
     "model_sha256": model,
     "minimum_score": 0.1,
     "stable_frames": 2,
@@ -85,7 +85,7 @@ test "one vehicle crosses the gate" {
 }
 ~~~
 
-Save the example as `gate_test.mbt` in the consuming package and run `moon test --target native`. The [standalone executable](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1/examples/consumer) also checks the crossing time of 250,000 µs and the confirmation time of 400,000 µs.
+Save the example as `gate_test.mbt` in the consuming package and run `moon test --target native`. The [standalone executable](https://github.com/python123-ops/moon-vision-events/tree/v0.4.0/examples/consumer) also checks the crossing time of 250,000 µs and the confirmation time of 400,000 µs.
 
 ## Packages
 
@@ -94,6 +94,6 @@ Save the example as `gate_test.mbt` in the consuming package and run `moon test 
 | `engine` | `Engine::new`, `apply`, `interrupt`, `parse_bundle` and `parse_input` |
 | `evaluation` | `evaluate`, `OccupancyEvaluator::parse` and `RegionAudit::parse` |
 | `annotation` | `annotate` derives reference events and intervals. `diagnose` aligns sampled detections with source labels for frame-by-frame review. |
-| `report` | `summarize` verifies and aggregates camera audit reports. In the current source tree, `check_rollout(base, candidate, reports)` also checks coverage and regression for each configured camera and line. |
+| `report` | `summarize` verifies and aggregates camera audit reports. `check_rollout(base, candidate, reports)` checks coverage and regression for each configured camera and line. |
 
-Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.3.1) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.3.1/THIRD_PARTY.md).
+Get the [release source](https://github.com/python123-ops/moon-vision-events/tree/v0.4.0) for the HTTP gateway, Docker Compose demo, Python video adapters, deployment checks and model evaluation reports. See the [license](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/LICENSE) and [third-party notices](https://github.com/python123-ops/moon-vision-events/blob/v0.4.0/THIRD_PARTY.md).

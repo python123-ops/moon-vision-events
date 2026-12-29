@@ -1,6 +1,34 @@
 # Moon Vision Events 验收与复现
 
-当前源码版本为 **0.4.0-rc.6**。它将逐帧检测结果转换为有方向、时间和证据帧的越线事件，按区域统计占用和缺测，保存投递记录，并对比候选配置和基线。已有检测器可以直接提交检测数据。
+[v0.4.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 将逐帧检测结果转换为有方向、时间和证据帧的越线事件，按区域统计占用和缺测，保存投递记录，并对比候选配置和基线。已有检测器可以直接提交检测数据。
+
+## 快速复现
+
+有 Docker Compose 的 Linux x86-64 主机可以直接运行工作台。首次构建需要联网获取工具链和依赖，演示不需要摄像头或外部视频。
+
+~~~sh
+git clone --branch v0.4.0 --depth 1 https://github.com/python123-ops/moon-vision-events.git
+cd moon-vision-events
+docker compose run --build --rm --service-ports acceptance
+~~~
+
+打开[本地工作台](http://127.0.0.1:8787/)。先在「班次对账」核对 3 条事件，点击时间播放证据，再到「机位验收」打开「排队起步」。把时限从 900 毫秒切换到 1000 毫秒，可以看到同一条计数线由「需复核」变成「可切换」。按 Ctrl+C 结束演示。没有 Docker 时，可按下文运行原生测试。
+
+## 发布版本核对
+
+| 检查项 | 核对方式 |
+| --- | --- |
+| 1. 实现语言与工具链 | [MoonBit 源码](src)实现跟踪、计数、存储、投递与审计。[安装脚本](scripts/install-moon.sh)固定 `moonc v1.0.0-rc3+59b6157b9`，执行 `moonc -v` 可核对版本。 |
+| 2. 公开仓库与提交 | 查看 [v0.4.0 源码](https://github.com/python123-ops/moon-vision-events/tree/v0.4.0)及[提交记录](https://github.com/python123-ops/moon-vision-events/commits/v0.4.0/)。 |
+| 3. 核心功能 | [引擎](src/engine)、[网关](src/cmd)、[评测](src/evaluation)和[报告](src/report)分别负责事件生成、持久化与服务、匹配和切换判定。 |
+| 4. 安装与使用 | [README](README.md)说明构建、工作台、视频适配器和 HTTP 接入。[包使用指南](PACKAGE.md)提供可执行代码及 0.3.1 升级说明。 |
+| 5. 持续集成 | [Validate 工作流](.github/workflows/validate.yml)执行格式检查、静态检查、构建、测试、注册表安装验证和浏览器回归。查看[运行记录](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml)。 |
+| 6. 最小示例 | [独立示例](examples/consumer)只需合成的 7 帧检测框。执行 `bash scripts/verify_consumer.sh --published` 应输出 `line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5`。 |
+| 7. 测试 | 原生套件包含 189 项 MoonBit 测试，独立调用工程有 8 项测试，安装视频依赖后可运行 101 项 Python 测试。[集成检查](scripts/verify_acceptance.sh)另行验证回放、断流、故障恢复和回滚。 |
+| 8. 包发布 | [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 的模块名为 `python123-ops/moon-vision-events`。在已有 MoonBit 模块内执行 `moon update` 和 `moon add python123-ops/moon-vision-events@0.4.0`。 |
+| 9. 许可证 | 原创代码采用 [Apache-2.0](LICENSE)。[第三方声明](THIRD_PARTY.md)列出依赖和素材来源。源码和模块包均不分发评测原片或模型权重。 |
+
+## 核心功能与预期结果
 
 | 要验证的内容 | 入口与预期结果 |
 | --- | --- |
@@ -31,17 +59,29 @@ bash scripts/verify_acceptance.sh
 
 [验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。脚本会在本机启动短时测试服务，输出写入 `_build/verification/`。配置 1–18 均检查历史回放，配置 8–18 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。
 
-如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装已发布的 0.3.1，验证该版公开 API 和最小示例。新配置 11–18 和 `coverage`、`review-misses` 命令需要当前源码。
+如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装 0.4.0，核对版本和两份使用说明，再用独立项目测试公开 API 和最小示例。
 
-## 在本地预演发布
+## 验证正式发布包
 
-在已提交的候选版本上运行 `bash scripts/prepare_release.sh`。脚本从 Git 的 HEAD 导出独立副本，未提交的修改不会打入预演包。它在副本中将版本改为 0.4.0，核对命令行版本、包内容、许可证和示例，并在独立的 MoonBit 工程里使用生成的 ZIP 运行测试。结束后可在 `_build/release-preview/` 查看 ZIP 及记录源提交、包版本和 SHA-256 的同名 JSON。用 `bash scripts/verify_consumer.sh --archive "$zip"` 可对指定的可信本地包复查，其中 `zip` 为文件路径。
+在 v0.4.0 的 Git 工作树中运行 `bash scripts/prepare_release.sh`。脚本从 HEAD 导出干净副本，核对 CLI 版本、安装命令、模块文件、许可证及文档链接，并在独立工程里运行 ZIP 中的示例。产物位于 `_build/release/`，同名 JSON 记录提交、包版本、文件数与本次打包的 SHA-256。脚本不上传文件。候选版本会在独立副本中预演，输出位于 `_build/release-preview/`。
 
-预演不修改当前工作树的版本号，不创建标签，也不上传到 Mooncakes。正式发布后需从注册表安装新版本并复测。
+[GitHub Release](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 中的模块 ZIP 供库用户使用，完整源码包含工作台、视频适配器和回放报告。下载模块 ZIP 和 `SHA256SUMS` 到同一目录后，用 `sha256sum -c SHA256SUMS` 核对下载内容。也可以把 ZIP 放到仓库根目录，在已安装工具链的环境运行以下检查。
 
-## 结果适用范围
+~~~sh
+bash scripts/verify_consumer.sh --archive python123-ops-moon-vision-events-0.4.0.zip
+~~~
 
-固定机位测试覆盖 UA-DETRAC 测试集中 31 段标为稳定的录像。原有 22 段按原固定采样方式复测，另 9 段给出额外推理末帧前后的对照。补采后，后者在两种模型下各有 8 段通过越线与占用联合检查。MVI_40851 使用 Tiny 时误计从 2 次降到 1 次。MVI_40854 在两个模型下均有 7 条未匹配参考。新机位还需要独立录像验证统计线、遮挡和排队车道规则。
+## 录像结果与适用范围
+
+配置 17 与 18 在 31 段 UA-DETRAC 固定机位录像上对照。两种模型、不同帧率合计 84 组、63,738 个输入帧次。排除重复统计的夜间 12.5 fps 回放后，原有 1,298 条匹配全部保留，误计从 22 次降到 21 次，漏计仍为 100 次。具体分组和复测命令见[配置 18 的回放记录](CROSSING-AUDIT.md#配置-18-的起步确认与侧边误计)。
+
+| 联合检查 | YOLOX-Tiny | YOLOX-S |
+| --- | --- | --- |
+| 原有 22 段，原采样 | [16/22](verification/passage-tiny-v18.json) | [17/22](verification/passage-s-v18.json) |
+| 新增 9 段，原采样 | [6/9](verification/unseen-tiny-v18.json) | [6/9](verification/unseen-s-v18.json) |
+| 新增 9 段，补采真实末帧 | [8/9](verification/endpoints-tiny-v18.json) | [8/9](verification/endpoints-s-v18.json) |
+
+整段通过要求每个连续标注区间同时通过越线与占用检查。MVI_40851 的 Tiny 误计从 2 次降至 1 次，MVI_40854 两种模型仍各漏计 7 次。CI 会核对未通过样例的具体失败原因。上述录像参与了规则开发，新机位需用独立录像验证。
 
 现有实时链路证据来自[本地双路 RTSP 回放](verification/rtsp-v10.json)。现场摄像机、现场网络和生产接收端尚未联合实测。项目采用 [Apache-2.0](LICENSE)，依赖、原始数据和模型来源见[第三方声明](THIRD_PARTY.md)。
 
