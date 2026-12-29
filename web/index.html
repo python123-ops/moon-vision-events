@@ -946,6 +946,7 @@
     function feed(kind, cameraId, prev, next, pageLabel) {
       const camera = $(cameraId), session = $(kind + "-session");
       let cursors = ["0"], cursor = "0", serial = 0, dirty = false, loading = false, more = false;
+      let loaded = false;
       const controls = () => {
         $(prev).disabled = loading || dirty || cursors.length <= 1;
         $(next).disabled = loading || dirty || !more;
@@ -975,7 +976,7 @@
           cursor = page.next_cursor;
           const records = live ? page.events : page.gaps;
           more = records.length === pageSize;
-          dirty = false;
+          loaded = true;
           notify(kind + "-notice");
           text(pageLabel, "第 " + pages.length + " 页");
           if (live) {
@@ -991,7 +992,8 @@
         } catch (error) {
           if (serial !== request) return;
           const reason = error.message === "HTTP 404" && scope.session ? "未找到该机位和会话。" : "读取失败。" + error.message;
-          notify(kind + "-notice", reason + (polling ? " 当前显示上次读取结果。" : ""), true);
+          const hint = live && !loaded ? " 将自动重试。" : loaded ? " 当前显示上次读取结果。" : "";
+          notify(kind + "-notice", reason + hint, true);
         } finally {
           if (serial === request) {
             loading = false;
@@ -999,10 +1001,11 @@
           }
         }
       }
-      function reset() {
+      function reset(editing = false) {
         serial++;
-        dirty = true;
-        loading = more = false;
+        // Polling may retry a submitted query, but must never submit a draft.
+        dirty = editing;
+        loaded = loading = more = false;
         cursors = ["0"];
         text(pageLabel, "");
         if (kind === "live") {
@@ -1032,7 +1035,7 @@
         session.placeholder = camera.value ? "全部会话" : "先选择机位";
         query();
       };
-      session.oninput = () => { reset(); notify(kind + "-notice", "会话已更改，请重新查询。"); };
+      session.oninput = () => { reset(true); notify(kind + "-notice", "会话已更改，请重新查询。"); };
       $(kind + "-form").onsubmit = e => { e.preventDefault(); query(); };
       $(prev).onclick = () => load(cursors.slice(0, -1));
       $(next).onclick = () => load([...cursors, cursor]);

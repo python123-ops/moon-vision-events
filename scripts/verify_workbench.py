@@ -58,6 +58,22 @@ def check(page, args):
     page.wait_for_selector("#events tr")
     assert page.locator("#events tr").count() == 3
     capture("events")
+
+    # A failed first request must not leave the new filter stuck in editing mode.
+    endpoint = "**/v1/events?camera=gate&**"
+    page.route(endpoint, lambda route: route.fulfill(status=503), times=1)
+    with page.expect_response(endpoint) as first:
+        page.select_option("#camera", "gate")
+    assert first.value.status == 503
+    page.wait_for_selector("#events tr")
+    assert not page.locator("#live-notice").text_content()
+    assert page.locator("#export").is_enabled()
+    page.fill("#live-session", "unsent")
+    page.evaluate("() => live.refresh()")
+    assert "请重新查询" in page.locator("#live-notice").text_content()
+    assert page.locator("#export").is_disabled()
+    page.select_option("#camera", "")
+    page.wait_for_function("document.querySelectorAll('#events tr').length === 3")
     page.click("button[aria-controls=compare]")
     page.click("#example")
     page.wait_for_selector("#scores tr")
