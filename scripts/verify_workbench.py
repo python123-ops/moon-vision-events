@@ -343,11 +343,30 @@ def check(page, args):
     assert "需复核" in page.locator("#inspect-verdict").inner_text()
     assert "超过时限 2 次" in detail.inner_text()
 
+    # The slowest five can stay identical even if an invalid total grows at a looser limit.
+    departure = json.loads(Path("verification/departure-audit-v18.json").read_bytes())
+    trace = departure["confirmation_trace"]["candidate"]
+
+    def delay_us(event):
+        return int(event["confirmed_pts_us"]) - int(event["pts_us"])
+
+    slower = sorted((event for event in trace if delay_us(event) > 400000), key=delay_us, reverse=True)
+    assert len(slower) == 8 and delay_us(slower[-1]) > 401000
+    many = deepcopy(strict)
+    many["max_p95_ms"] = 400
+    delay = many["cameras"][0]["failed_clips"][0]["failed_lines"][0]["confirmation_delay_us"]
+    delay.update(over_limit=len(slower), slowest=slower[:5])
+    relaxed = dict(many, max_p95_ms=401)
+    inspection_files(many, relaxed)
+    page.wait_for_function("document.querySelector('#inspect-threshold').options.length === 2")
+    assert "超过时限 8 次" in detail.inner_text()
+    growing = deepcopy(relaxed)
+    growing["cameras"][0]["failed_clips"][0]["failed_lines"][0]["confirmation_delay_us"]["over_limit"] += 1
     other_counts = deepcopy(normal)
     other_counts["cameras"][0]["lines"][0]["references"] += 1
     other_clip = deepcopy(intermediate)
     other_clip["cameras"][0]["failed_clips"][0]["recording_fingerprint"] = "a" * 64
-    for items in [(strict, strict), (strict, batch), (strict, normal, misses), (strict, other_counts),
+    for items in [(strict, strict), (strict, batch), (strict, normal, misses), (strict, other_counts), (many, growing),
                   (strict, other_clip), (strict, dict(normal, candidate_bundle_id="b" * 64))]:
         inspection_files(*items)
         page.wait_for_selector("#inspect-notice:not(:empty)")
@@ -360,7 +379,10 @@ def check(page, args):
     too_many = deepcopy(normal)
     too_many["audits"] = too_many["cameras"][0]["audits"] = 20
     too_many["cameras"][0]["lines"][0]["confirmation_delay_us"]["measured_clips"] = 20
-    for altered in [dict(strict, max_p95_ms=1000), dict(normal, max_p95_ms=900), unmeasured, too_many]:
+    bad_median = deepcopy(strict)
+    delay = bad_median["cameras"][0]["failed_clips"][0]["failed_lines"][0]["confirmation_delay_us"]
+    delay["candidate"]["p50"] = "900001"
+    for altered in [dict(strict, max_p95_ms=1000), dict(normal, max_p95_ms=900), unmeasured, too_many, bad_median]:
         inspection_files(altered)
         page.wait_for_selector("#inspect-notice:not(:empty)")
         assert not page.locator("#inspect-body").is_visible()

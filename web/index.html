@@ -1672,14 +1672,16 @@
           flag(validDelaySummary(report[side], line[side].tp + line[side].fp, span(clip)));
         }
         const s = report.candidate;
-        flag(Number(s.p95) > limit && report.over_limit > Math.floor(s.samples / 20) && report.over_limit <= s.samples);
+        flag(Number(s.p95) > limit && report.over_limit > Math.floor(s.samples / 20) &&
+          report.over_limit <= s.samples && (Number(s.p50) > limit) === (report.over_limit > Math.floor(s.samples / 2)));
         let last = Number(s.max);
         for (const [i, e] of report.slowest.entries()) {
           const delay = Number(e.confirmed_pts_us) - Number(e.pts_us);
           flag(e.rule_id === line.rule_id && ["left_to_right", "right_to_left"].includes(e.direction) &&
             microseconds(e.pts_us) && microseconds(e.confirmed_pts_us) && Number(e.pts_us) >= Number(clip.start_us) &&
             Number(e.confirmed_pts_us) <= Number(clip.end_us) && delay > limit && delay <= last &&
-            (i !== 0 || delay === last) && (i !== Math.floor(s.samples / 20) || delay === Number(s.p95)));
+            (i !== 0 || delay === last) && (i !== Math.floor(s.samples / 20) || delay === Number(s.p95)) &&
+            (i !== Math.floor(s.samples / 2) || delay === Number(s.p50)));
           last = delay;
         }
       }
@@ -2083,6 +2085,7 @@
       // Successful clips are absent from rollout reports, so compare the
       // per-line totals and the failure evidence available at both limits.
       function budgetView(batch, limit) {
+        const overruns = [];
         const score = s => [s.tp, s.fp, s.fn_count, s.count_wape];
         const times = s => [s.samples, s.p50, s.p95, s.max];
         const cameras = batch.cameras.map(c => {
@@ -2094,6 +2097,7 @@
             for (const l of clip.failed_lines) {
               const delay = l.confirmation_delay_us;
               const late = delay && Number(delay.candidate.p95) > limit;
+              if (late) overruns.push(delay.over_limit);
               if (l.regression || !l.absolute_limits_met || late) {
                 failed.push([l.rule_id, score(l.baseline), score(l.candidate), late ?
                   [times(delay.baseline), times(delay.candidate), delay.slowest
@@ -2109,7 +2113,8 @@
           }
           return [c.camera_id, c.audits, lines, clips];
         });
-        return JSON.stringify([batch.baseline_bundle_id, batch.candidate_bundle_id, cameras]);
+        const signature = JSON.stringify([batch.baseline_bundle_id, batch.candidate_bundle_id, cameras]);
+        return {signature, overruns};
       }
 
       function collectChoices(reports) {
@@ -2120,7 +2125,10 @@
         const choices = reports.map(r => collect([r])).sort((a, b) => a.batch.max_p95_ms - b.batch.max_p95_ms);
         for (let i = 1; i < choices.length; i++) {
           const current = choices[i].batch, limit = current.max_p95_ms * 1000;
-          flag(budgetView(choices[i - 1].batch, limit) === budgetView(current, limit), "budget");
+          const strict = budgetView(choices[i - 1].batch, limit), relaxed = budgetView(current, limit);
+          // Only the five slowest events are listed. The full count still cannot increase.
+          flag(strict.signature === relaxed.signature &&
+            relaxed.overruns.every((n, j) => n <= strict.overruns[j]), "budget");
         }
         return choices;
       }
