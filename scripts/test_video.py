@@ -1,10 +1,11 @@
-"""Exercise the offline cadence and CLI without loading model or codec libraries."""
+"""Exercise video sampling and reconnects without loading model or codec libraries."""
 
 import io
 import json
 import sys
 import unittest
 from fractions import Fraction
+from threading import Event
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -71,3 +72,68 @@ class FileSamplingTests(unittest.TestCase):
                 video.main()
             self.assertEqual(error.exception.code, 2)
             load.assert_not_called()
+
+
+class LiveSamplingTests(unittest.TestCase):
+    def setUp(self):
+        self.source = self.enterContext(patch.object(video.av, "open"))
+        self.decode = self.source.return_value.__enter__.return_value.decode
+        self.detector = MagicMock(digest="a" * 64, width=416)
+        self.detector.detect.return_value = []
+        self.enterContext(patch.object(video, "load_detector", return_value=self.detector))
+        argv = ["video.py", "rtsp://gate", "--camera", "gate", "--model", "unused",
+                "--seconds", "1", "--reconnects", "1"]
+        self.enterContext(patch.object(sys, "argv", argv))
+        self.enterContext(patch.object(video.time, "sleep"))
+        self.out = self.enterContext(patch.object(sys, "stdout", io.StringIO()))
+        self.err = self.enterContext(patch.object(sys, "stderr", io.StringIO()))
+
+    @staticmethod
+    def frame(ms):
+        return SimpleNamespace(pts=ms, time_base=Fraction(1, 1000), width=128, height=100)
+
+    def test_stop_during_repeated_timestamps(self):
+        def stalled():
+            yield self.frame(100)
+            yield self.frame(100)
+            self.fail("decoder kept reading a stalled stream after cancellation")
+
+        self.decode.return_value = stalled()
+        stop = Event()
+        stream = video.samples("rtsp://gate", True, 0, False, lambda pts: True, stop)
+        self.assertEqual(next(stream)[:2], (1, 0))
+        stop.set()
+        self.assertIsNone(next(stream, None))
+
+    def test_inference_error_does_not_reconnect_or_report_stream_loss(self):
+        self.decode.return_value = [self.frame(100), self.frame(300)]
+        self.detector.detect.side_effect = [[], OSError("inference failed")]
+        with self.assertRaisesRegex(OSError, "inference failed"):
+            video.main()
+        self.assertEqual(self.source.call_count, 1)
+        self.assertEqual(json.loads(self.out.getvalue())["kind"], "frame")
+        self.assertNotIn("RTSP decode interrupted", self.err.getvalue())
+
+    def test_record_failure_keeps_the_original_error_without_emitting_a_gap(self):
+        self.decode.return_value = [self.frame(100)]
+        sys.argv.extend(["--record", "frames.jsonl"])
+        with patch.object(video.Path, "open") as target:
+            output = target.return_value.__enter__.return_value
+            output.flush.side_effect = OSError("recording failed")
+            with self.assertRaisesRegex(OSError, "recording failed"):
+                video.main()
+        output.write.assert_called_once()
+        self.assertEqual(json.loads(output.write.call_args.args[0])["kind"], "frame")
+        self.assertEqual(self.source.call_count, 1)
+        self.assertNotIn("RTSP decode interrupted", self.err.getvalue())
+
+    def test_backwards_pts_reconnects_once_and_duration_ends_without_gap(self):
+        self.decode.side_effect = [[self.frame(100), self.frame(80)], [self.frame(30), self.frame(1030)]]
+        self.assertEqual(video.main(), 0)
+        first, gap, resumed = map(json.loads, self.out.getvalue().splitlines())
+        self.assertEqual((first["kind"], gap["kind"], resumed["kind"]), ("frame", "gap", "frame"))
+        self.assertEqual(gap["reason"], "stream_lost")
+        self.assertEqual(gap["session_id"], first["session_id"])
+        self.assertNotEqual(resumed["session_id"], first["session_id"])
+        self.assertEqual((resumed["seq"], resumed["pts_us"]), (1, 0))
+        self.assertEqual(self.source.call_count, 2)

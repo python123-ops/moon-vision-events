@@ -179,6 +179,9 @@ def samples(source, live, duration, realtime, admit, stop=None, *, short_probe=F
         sequence = 0
         start = time.monotonic()
         for frame in video.decode(video=0):
+            # A stalled PTS can keep the decoder busy without yielding to the producer.
+            if stop is not None and stop.is_set():
+                return
             if frame.pts is None or frame.time_base is None:
                 raise MediaClockError("frame has no presentation timestamp")
             absolute = int(frame.pts * frame.time_base * 1_000_000)
@@ -336,7 +339,18 @@ def run(args, detector, record_file, *, roi=None):
         )
         try:
             connections += 1
-            for sequence, timestamp, frame, decoded_at in source_frames:
+            while True:
+                # Retry source failures only. Inference and output errors must reach the caller.
+                try:
+                    sequence, timestamp, frame, decoded_at = next(source_frames)
+                except StopIteration:
+                    break
+                except (OSError, MediaClockError, queue.Empty, av.error.FFmpegError) as error:
+                    if not live:
+                        raise
+                    reason = str(error) if isinstance(error, MediaClockError) else type(error).__name__
+                    print(f"{args.camera}: RTSP decode interrupted ({reason})", file=sys.stderr)
+                    break
                 skipped_samples += sequence - previous_sequence - 1
                 if previous_sequence == 0:
                     startup_drops += sequence - 1
@@ -377,11 +391,6 @@ def run(args, detector, record_file, *, roi=None):
                 break
         except CaptureComplete:
             break
-        except (OSError, MediaClockError, queue.Empty, av.error.FFmpegError) as error:
-            if not live:
-                raise
-            reason = str(error) if isinstance(error, MediaClockError) else type(error).__name__
-            print(f"{args.camera}: RTSP decode interrupted ({reason})", file=sys.stderr)
         finally:
             source_frames.close()
         emit({
