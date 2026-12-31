@@ -1,32 +1,42 @@
-# Moon Vision Events 验收与复现
+# Moon Vision Events 结项与验收
 
-[v0.4.0](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 将逐帧检测结果转换为有方向、时间和证据帧的越线事件，按区域统计占用和缺测，保存投递记录，并对比候选配置和基线。已有检测器可以直接提交检测数据。
+Moon Vision Events 从固定机位的逐帧检测结果中提取车辆越线事件，记录方向、时间和证据帧，按区域统计占用和缺测。网关保存事件与投递进度，工作台可复核录像、导出班次报表，并比较新旧配置。
+
+## 2026 年 12 月交付版本
+
+- **完整源码**使用 [`acceptance-2026-12`](https://github.com/python123-ops/moon-vision-events/tree/acceptance-2026-12) 标签，包含工作台、RTSP 适配器、命令行程序、测试和回放报告。与正式版相比，结项快照增加了多档时限报告导入和逐次确认延迟复算，修复了首次查询失败后的自动刷新及断流重连问题。
+- **MoonBit 库**使用 [Mooncakes 0.4.0](https://mooncakes.io/docs/python123-ops/moon-vision-events)。[GitHub Release](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 提供同版本模块 ZIP 和校验文件。该 ZIP 的 134 个文件均与结项源码中的对应文件一致。
+- **验证范围**包括 Linux x86-64 原生构建、配置 1–18 回放、恢复与回滚、Chrome 和 Edge 工作台操作。现场部署仍需按机位标定并实测，详见[录像结果与适用范围](#录像结果与适用范围)。
 
 ## 快速复现
 
 有 Docker Compose 的 Linux x86-64 主机可以直接运行工作台。首次构建需要联网获取工具链和依赖，演示不需要摄像头或外部视频。
 
 ~~~sh
-git clone --branch v0.4.0 --depth 1 https://github.com/python123-ops/moon-vision-events.git
+git clone --branch acceptance-2026-12 --depth 1 https://github.com/python123-ops/moon-vision-events.git
 cd moon-vision-events
 docker compose run --build --rm --service-ports acceptance
 ~~~
 
-打开[本地工作台](http://127.0.0.1:8787/)。先在「班次对账」核对 3 条事件，点击时间播放证据，再到「机位验收」打开「排队起步」。把时限从 900 毫秒切换到 1000 毫秒，可以看到同一条计数线由「需复核」变成「可切换」。按 Ctrl+C 结束演示。没有 Docker 时，可按下文运行原生测试。
+打开[本地工作台](http://127.0.0.1:8787/)，依次核对以下结果。
 
-要复现主分支的工作台和 RTSP 修复，将上面克隆命令的 `--branch v0.4.0` 换成 `--branch main`。可直接导入[多档时限报告](verification/latency-v18.json)，或在「模型对比」复核[逐次确认延迟](CAMERA-AUDIT.md#按计数线检查确认延迟)。两种操作都在本地完成。
+1. 在「班次对账」核对 3 条事件。点击第一条事件的媒体时间，再点「播放合成录像」，播放器会定位到 0.400 秒的确认帧。
+2. 在「机位验收」选择「排队起步」。候选配置的 P95 为 933.760 毫秒。时限为 900 毫秒时显示「需复核」，改成 1000 毫秒后显示「可切换」。也可通过「导入验收 JSON」选择仓库里的 [latency-v18.json](verification/latency-v18.json) 重现两档结果。
+3. 在「模型对比」导入 [entry-audit-v18.json](verification/entry-audit-v18.json)。工作台按基线 18 次、候选 17 次确认记录复算延迟，候选 P95 为 157807 微秒。详见[逐次确认延迟](CAMERA-AUDIT.md#按计数线检查确认延迟)。
+
+按 Ctrl+C 结束演示。若只需自动验证，可用 `docker compose run --build --rm acceptance --check`，运行后容器会退出。没有 Docker 时，可按[原生验证步骤](#从干净的源码副本验证)运行。要复现发布时的工作台，将克隆命令中的标签改为 `v0.4.0`。
 
 ## 发布版本核对
 
 | 检查项 | 核对方式 |
 | --- | --- |
 | 1. 实现语言与工具链 | [MoonBit 源码](src)实现跟踪、计数、存储、投递与审计。[安装脚本](scripts/install-moon.sh)固定 `moonc v1.0.0-rc3+59b6157b9`，执行 `moonc -v` 可核对版本。 |
-| 2. 公开仓库与提交 | 查看 [v0.4.0 源码](https://github.com/python123-ops/moon-vision-events/tree/v0.4.0)及[提交记录](https://github.com/python123-ops/moon-vision-events/commits/v0.4.0/)。 |
+| 2. 公开仓库与提交 | 查看[结项源码](https://github.com/python123-ops/moon-vision-events/tree/acceptance-2026-12)及[提交记录](https://github.com/python123-ops/moon-vision-events/commits/acceptance-2026-12/)。 |
 | 3. 核心功能 | [引擎](src/engine)、[网关](src/cmd)、[评测](src/evaluation)和[报告](src/report)分别负责事件生成、持久化与服务、匹配和切换判定。 |
 | 4. 安装与使用 | [README](README.md)说明构建、工作台、视频适配器和 HTTP 接入。[包使用指南](PACKAGE.md)提供可执行代码及 0.3.1 升级说明。 |
 | 5. 持续集成 | [Validate 工作流](.github/workflows/validate.yml)执行格式检查、静态检查、构建、测试、注册表安装验证和浏览器回归。查看[运行记录](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml)。 |
 | 6. 最小示例 | [独立示例](examples/consumer)只需合成的 7 帧检测框。执行 `bash scripts/verify_consumer.sh --published` 应输出 `line.crossed count=1 direction=left_to_right pts_us=250000 confirmed_us=400000 evidence=3-5`。 |
-| 7. 测试 | 原生套件包含 189 项 MoonBit 测试，独立调用工程有 8 项测试，安装视频依赖后可运行 101 项 Python 测试，主分支另有 4 项 RTSP 回归测试。[集成检查](scripts/verify_acceptance.sh)另行验证回放、断流、故障恢复和回滚。 |
+| 7. 测试 | 结项快照通过 189 项 MoonBit 测试、105 项 Python 测试和 8 项独立调用测试。Python 套件包含正式版的 101 项测试和新增的 4 项 RTSP 回归测试。[集成检查](scripts/verify_acceptance.sh)另行验证回放、断流、故障恢复和回滚。 |
 | 8. 包发布 | [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 的模块名为 `python123-ops/moon-vision-events`。在已有 MoonBit 模块内执行 `moon update` 和 `moon add python123-ops/moon-vision-events@0.4.0`。 |
 | 9. 许可证 | 原创代码采用 [Apache-2.0](LICENSE)。[第三方声明](THIRD_PARTY.md)列出依赖和素材来源。源码和模块包均不分发评测原片或模型权重。 |
 
@@ -59,13 +69,22 @@ bash scripts/verify_consumer.sh --packaged
 bash scripts/verify_acceptance.sh
 ~~~
 
-[验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。脚本会在本机启动短时测试服务，输出写入 `_build/verification/`。配置 1–18 均检查历史回放，配置 8–18 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。
+[验证脚本](scripts/verify_acceptance.sh)与 [GitHub Actions](.github/workflows/validate.yml) 使用同一套回放和集成检查。配置 1–18 均检查历史回放，配置 8–18 均检查恢复和切换。部分故意截短或漏计的样例应返回 3，脚本会核对具体失败原因。需要打开工作台时，在完成原生构建后运行 `python3 scripts/acceptance.py --clips`。
+
+结项复测使用合成输入和仓库内的审计记录。以下文件由验证脚本写入 `_build/verification/`，可用来核对本次运行的结果。
+
+| 输出文件 | 结项复测结果 |
+| --- | --- |
+| `demo/acceptance.json` | 24 帧、3 个会话、3 条唯一回执。重复提交未重复入账，跨缺帧误计和待投递数均为 0 |
+| `budget-900.json`、`budget-1000.json` | 同一片段分别为 `review` 和 `ready`，与[两档时限报告](verification/latency-v18.json)一致 |
+| `recovery-v18/recovery.json` | 恢复后收到 24 条唯一回执，待投递数为 0 |
+| `bundle-switch-v18/bundle-switch.json` | 依次切换至配置 18 再回滚到 1，保留 42 条事件，事件 ID 不变 |
 
 如未安装视频依赖，Python 单测会跳过 PNG 区域图解码。按 [README](README.md#原生构建和回放) 安装 `requirements.txt` 可在本地运行全部测试。[主分支 CI](https://github.com/python123-ops/moon-vision-events/actions/workflows/validate.yml) 还会在装有视频依赖的容器中执行区域图测试，并检查 Docker Compose 和浏览器复核流程。打包测试从 ZIP 解压后运行独立调用项目。运行 `bash scripts/verify_consumer.sh --published` 则从 [Mooncakes](https://mooncakes.io/docs/python123-ops/moon-vision-events) 安装 0.4.0，核对版本和两份使用说明，再用独立项目测试公开 API 和最小示例。
 
 ## 验证正式发布包
 
-在 v0.4.0 的 Git 工作树中运行 `bash scripts/prepare_release.sh`。脚本从 HEAD 导出干净副本，核对 CLI 版本、安装命令、模块文件、许可证及文档链接，并在独立工程里运行 ZIP 中的示例。产物位于 `_build/release/`，同名 JSON 记录提交、包版本、文件数与本次打包的 SHA-256。主分支的文件名同时包含提交和包摘要的前 12 位，便于区分不同提交生成的相同模块包。脚本不上传文件。候选版本会在独立副本中预演，输出位于 `_build/release-preview/`。
+在结项标签或 v0.4.0 的 Git 工作树中运行 `bash scripts/prepare_release.sh`。脚本从 HEAD 导出干净副本，核对 CLI 版本、安装命令、模块文件、许可证及文档链接，并在独立工程里运行 ZIP 中的示例。产物位于 `_build/release/`，同名 JSON 记录提交、包版本、文件数与本次打包的 SHA-256。结项快照生成的文件名同时包含提交和包摘要的前 12 位，便于区分不同提交生成的相同模块包。脚本不上传文件。候选版本会在独立副本中预演，输出位于 `_build/release-preview/`。
 
 [GitHub Release](https://github.com/python123-ops/moon-vision-events/releases/tag/v0.4.0) 中的模块 ZIP 供库用户使用，完整源码包含工作台、视频适配器和回放报告。下载模块 ZIP 和 `SHA256SUMS` 到同一目录后，用 `sha256sum -c SHA256SUMS` 核对下载内容。也可以把 ZIP 放到仓库根目录，在已安装工具链的环境运行以下检查。
 
@@ -74,6 +93,8 @@ bash scripts/verify_consumer.sh --archive python123-ops-moon-vision-events-0.4.0
 ~~~
 
 ## 录像结果与适用范围
+
+以下数据来自随仓库发布的录像评测报告。结项复测核对了审计结果，未重新运行整套视频推理。
 
 配置 17 与 18 在 31 段 UA-DETRAC 固定机位录像上对照。两种模型、不同帧率合计 84 组、63,738 个输入帧次。排除重复统计的夜间 12.5 fps 回放后，原有 1,298 条匹配全部保留，误计从 22 次降到 21 次，漏计仍为 100 次。具体分组和复测命令见[配置 18 的回放记录](CROSSING-AUDIT.md#配置-18-的起步确认与侧边误计)。
 
